@@ -139,19 +139,22 @@ class TestBuildContext:
 
     @patch("gh_safe_repo.commands._common.GitHubClient")
     @patch("gh_safe_repo.commands._common.ConfigManager")
-    def test_owner_mismatch_hints_both_account_switches(self, MockConfig, MockClient, capsys):
-        """#121: name `gh auth switch -u` and the per-command GH_TOKEN override."""
+    @pytest.mark.parametrize("label", ["The GH CLI token", "$GITHUB_TOKEN", "$GH_TOKEN"])
+    def test_owner_mismatch_states_the_fact(self, MockConfig, MockClient, capsys, label):
+        """#179: one line naming the token, its account and the repo; no remedy."""
         mock_client = MagicMock()
         mock_client.get_owner.return_value = "alice"
+        mock_client.token_label = label
         MockClient.return_value = mock_client
         MockConfig.return_value = MagicMock()
 
-        with pytest.raises(SystemExit):
-            build_context(self._make_args(), expected_owner="bob")
+        with pytest.raises(SystemExit) as exc_info:
+            build_context(self._make_args(), expected_owner="bob", target="bob/project")
+        assert exc_info.value.code == 1
         err = capsys.readouterr().err
-        assert "Owner 'bob' does not match authenticated user 'alice'" in err
-        assert "gh auth switch -u bob" in err
-        assert "GH_TOKEN=$(gh auth token --user bob) gh-safe-repo" in err
+        assert err.strip() == (
+            f"Error: {label} for alice cannot create bob/project. Nothing was created."
+        )
 
     @patch("gh_safe_repo.commands._common.GitHubClient")
     @patch("gh_safe_repo.commands._common.ConfigManager")
@@ -299,7 +302,9 @@ class TestCreateFlagValidation:
         """#121: the SSH identity check compares with the token's account."""
         mock_transport = MagicMock()
         self._run_local_create(tmp_path, mock_transport, extra_args=["--yes"])
-        mock_transport.preflight.assert_called_once_with(expected_user="alice")
+        mock_transport.preflight.assert_called_once_with(
+            expected_user="alice", target="alice/my-repo",
+        )
 
     def test_ssh_identity_mismatch_aborts_before_repo_creation(self, tmp_path, capsys):
         """A key for another account fails at preflight: exit 1, no repo."""
@@ -316,7 +321,7 @@ class TestCreateFlagValidation:
         MockRepo.return_value.apply.assert_not_called()
         mock_client.push_local.assert_not_called()
         err = capsys.readouterr().err
-        assert "as 'bob'" in err and "for 'alice'" in err
+        assert "The SSH key for bob cannot push to alice/my-repo. Nothing was created." in err
 
     def test_credential_failure_aborts_before_repo_creation(self, tmp_path):
         """When pushing and git creds are missing, the run must fail
@@ -602,37 +607,40 @@ class TestFixFlagValidation:
                     "permissions": {"admin": False, "push": True, "pull": True},
                 }
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="rootnotez", plan_name="free",
+                    client=mock_client, owner="acct-b", plan_name="free",
                     is_paid_plan=False, config=MagicMock(),
+                    token_label="The GH CLI token",
                 )
                 with pytest.raises(SystemExit) as exc_info:
                     main()
                 assert exc_info.value.code == 1
-        # The clarified message names the active account and covers read-only use.
         err = capsys.readouterr().err
-        assert "rootnotez" in err
-        assert "read or modify" in err
+        assert err.strip().endswith(
+            "Error: The GH CLI token for acct-b does not have admin access "
+            "to some-org/some-repo."
+        )
 
-    def test_404_reports_access_ambiguity(self, capsys):
-        """A 404 should not be reported as a flat 'does not exist'; it must also
-        name the active account and flag the private/not-visible possibility."""
-        with patch("sys.argv", ["gh-safe-repo", "fix", "ariesq/private-repo", "--dry-run"]):
+    @pytest.mark.parametrize("label", ["The GH CLI token", "$GITHUB_TOKEN"])
+    def test_404_names_the_token_and_account(self, capsys, label):
+        """#179: a 404 is "cannot access", naming the token and its account;
+        no remedy, and no lookup of other accounts."""
+        with patch("sys.argv", ["gh-safe-repo", "fix", "acct-a/private-repo", "--dry-run"]):
             with patch("gh_safe_repo.commands.fix.build_context") as mock_ctx:
                 mock_client = MagicMock()
                 mock_client.get_repo_data.side_effect = APIError(
-                    "GET /repos/ariesq/private-repo returned 404", status_code=404
+                    "GET /repos/acct-a/private-repo returned 404", status_code=404
                 )
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="rootnotez", plan_name="free",
-                    is_paid_plan=False, config=MagicMock(),
+                    client=mock_client, owner="acct-b", plan_name="free",
+                    is_paid_plan=False, config=MagicMock(), token_label=label,
                 )
                 with pytest.raises(SystemExit) as exc_info:
                     main()
                 assert exc_info.value.code == 1
         err = capsys.readouterr().err
-        assert "does not exist" in err   # e2e contract preserved
-        assert "not visible" in err
-        assert "rootnotez" in err
+        assert err.strip() == (
+            f"Error: {label} for acct-b cannot access acct-a/private-repo."
+        )
 
     def test_plugins_constructed_with_canonical_owner(self):
         """fix plugins must receive the canonical owner derived from repo_data."""
@@ -2188,8 +2196,9 @@ class TestCreateVerification:
                  patch("builtins.input",
                        side_effect=lambda prompt: print(prompt, end="") or (answer or "")):
                 ctx.return_value = MagicMock(
-                    client=client, owner="alice", plan_name="free",
+                    client=client, owner="alice", user="alice", plan_name="free",
                     is_paid_plan=False, config=make_config(),
+                    token_label="The GH CLI token",
                 )
                 try:
                     main()
@@ -2965,6 +2974,27 @@ class TestNothingPushedIsNotSuccess:
         assert 'git commit -m "Initial commit"' in out
         assert "Push it again" not in out
         assert "gh-safe-repo fix alice/demo --yes" in out
+
+
+class TestCopySourceNotAccessible:
+    """#179: a source the token can't see is "cannot access", not "does not exist"."""
+
+    def test_source_404_names_the_token_and_exits_1(self, capsys):
+        helper = TestCreateVerification()
+        client = helper._client()
+        code, mocks, client, _ = helper._run(
+            client=client, source=("copy", "bob/private-src"),
+            extra_patches=[patch("gh_safe_repo.commands.create.discover_transport")],
+        )
+        err = capsys.readouterr().err
+        assert code == 1
+        assert (
+            "Error: The GH CLI token for alice cannot access bob/private-src. "
+            "Nothing was created."
+        ) in err
+        assert "does not exist" not in err
+        mocks["RepositoryPlugin"].return_value.apply.assert_not_called()
+        client.copy_repo.assert_not_called()
 
 
 class TestCopyFromEmptySource:

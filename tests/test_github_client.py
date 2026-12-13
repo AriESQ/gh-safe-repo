@@ -39,15 +39,28 @@ class TestAuthentication:
             client = GitHubClient()
             assert client._use_gh is False
             assert client._token == "env_token_abc"
+            assert client.token_label == "$GITHUB_TOKEN"
             mock_run.assert_not_called()
 
     def test_uses_gh_cli_token_when_no_env_var(self, monkeypatch):
         monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+        monkeypatch.delenv("GH_TOKEN", raising=False)
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = make_completed_process(stdout="ghp_token123\n")
             client = GitHubClient()
             assert client._use_gh is True
             assert client._token == "ghp_token123"
+            assert client.token_label == "The GH CLI token"
+
+    def test_gh_token_env_is_named(self, monkeypatch):
+        """#179: `gh auth token` returns GH_TOKEN when set; name the variable."""
+        monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+        monkeypatch.setenv("GH_TOKEN", "ghp_from_env")
+        with patch("subprocess.run") as mock_run:
+            mock_run.return_value = make_completed_process(stdout="ghp_from_env\n")
+            client = GitHubClient()
+        assert client.token_label == "$GH_TOKEN"
+        assert "ghp_from_env" not in client.token_label
 
     def test_raises_auth_error_with_no_credentials(self, monkeypatch):
         monkeypatch.delenv("GITHUB_TOKEN", raising=False)

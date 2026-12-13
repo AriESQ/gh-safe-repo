@@ -48,6 +48,7 @@ from ._common import (
     add_create_args,
     confirm,
     build_context,
+    credential_message,
     check_repo_exists,
     error,
     format_plan_json,
@@ -323,7 +324,7 @@ def run(args):
             args.local_path, owner, repo_name, dry_run=args.dry_run,
         )
 
-    ctx = build_context(args, owner)
+    ctx = build_context(args, owner, target=f"{owner}/{repo_name}")
     config = ctx.config
     client = ctx.client
     is_paid_plan = ctx.is_paid_plan
@@ -388,7 +389,10 @@ def run(args):
     if args.from_repo and not args.dry_run:
         try:
             if not check_repo_exists(client, from_owner, from_repo):
-                error(f"Source repo '{from_owner}/{from_repo}' does not exist.")
+                error(credential_message(
+                    ctx.token_label, ctx.user, "cannot access",
+                    f"{from_owner}/{from_repo}", nothing_created=True,
+                ))
                 sys.exit(1)
             source_default_branch = client.get_default_branch(from_owner, from_repo)
             source_data = client.get_repo_data(from_owner, from_repo)
@@ -608,7 +612,9 @@ def run(args):
     # create only targets the authenticated user, so that is ctx.user.
     if args.local_path or args.from_repo:
         try:
-            client.transport.preflight(expected_user=ctx.user)
+            client.transport.preflight(
+                expected_user=ctx.user, target=f"{owner}/{repo_name}",
+            )
         except AuthError as e:
             error(str(e))
             sys.exit(1)

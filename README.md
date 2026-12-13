@@ -214,10 +214,9 @@ The repo is initialized so a default branch exists (branch protection needs
 one), then the auto-generated `README.md` is deleted so you start clean. Set
 `auto_init = true` in config to keep it. The owner must match your
 authenticated account; this guards against mistakes on multi-account
-systems. If the owner is another account logged in to `gh`, the error
-suggests `gh auth switch -u <owner>`, or its token for one run:
-`GH_TOKEN=$(gh auth token --user <owner>) gh-safe-repo ...` (a
-`GITHUB_TOKEN` already in the environment takes priority over both).
+systems. Otherwise the run stops with `The GH CLI token for <user> cannot
+create <owner/repo>. Nothing was created.` (see [Which account
+pushes](#which-account-pushes)).
 
 ### Push an existing local project
 
@@ -788,30 +787,42 @@ does for git itself.
 
 #### Which account pushes
 
-The API calls run as the token's account; the push runs as whichever
-account your git credential belongs to. With two accounts on one machine
-these can differ. `gh` stores `git_protocol` per host, not per account, so
-both accounts always share one protocol.
+gh-safe-repo makes GitHub API calls with the GH CLI token (or
+`$GITHUB_TOKEN`). It pushes code with git, using the GH CLI's
+`git_protocol` setting: over SSH with your SSH key, over HTTPS with your
+git credential helper. The GH CLI's own helper uses the same token as the
+API calls; other helpers use whatever account they stored. The API token
+and the push credential must both belong to the account that owns the
+repository. `gh` stores `git_protocol` per host, not per account, so two
+accounts on one machine always share one protocol.
+
+gh-safe-repo never switches accounts and does not look for other `gh`
+accounts. When the credential in use can't do the job, the error says
+which credential, for which account, and stops:
+
+| Error | Meaning |
+|---|---|
+| `The GH CLI token for <user> cannot access <owner/repo>.` | `audit`/`fix` (or `copy`'s source): GitHub answered 404. The repo is missing, or private and not visible to `<user>`. |
+| `The GH CLI token for <user> does not have admin access to <owner/repo>.` | `audit`/`fix` need admin even to read settings. |
+| `The GH CLI token for <user> cannot create <owner/repo>. Nothing was created.` | `new`/`push`/`copy`: the owner is not `<user>`. |
+| `The SSH key for <login> cannot push to <owner/repo>. Nothing was created.` | `push`/`copy` over SSH: the key belongs to another account (or is a deploy key). |
+
+When the token comes from an environment variable, the error names it
+(`$GITHUB_TOKEN` or `$GH_TOKEN`) instead of `The GH CLI token`. It prints
+the variable's name, never its value.
 
 - **SSH:** before creating the repo, the credential check runs `ssh -T
   git@github.com` with the same ssh command the push will use and reads
   which account the key belongs to (`Hi <login>!`). If that is not the
   token's account (compared case-insensitively), the run stops with exit
-  `1` and nothing is created. The error suggests a per-directory
-  `core.sshCommand` (via `includeIf`), a one-run `GIT_SSH_COMMAND`, an
-  `IdentityFile` under `Host github.com` in `~/.ssh/config`, or HTTPS. A
-  `Host` alias is not used: gh-safe-repo always connects to
-  `git@github.com`. If the answer can't be read (a custom `GIT_SSH`
+  `1` and nothing is created. A `Host` alias is not used: gh-safe-repo
+  always connects to `git@github.com`. If the answer can't be read (a custom `GIT_SSH`
   program, an unexpected banner), a warning says the account was not
   checked and the plain access check from before runs instead.
 - **HTTPS:** not checked. `gh auth git-credential` (set up by `gh auth
-  setup-git`) follows `GH_TOKEN`, so with `GH_TOKEN=$(gh auth token --user
-  <owner>)` both sides use that account. Other helpers (osxkeychain, Git
-  Credential Manager) return whatever account they stored. The token-in-URL
-  fallback always uses the API token.
-
-The simplest setup that avoids a mismatch is one `GH_CONFIG_DIR` per
-account plus `core.sshCommand` set per directory with `includeIf`.
+  setup-git`) uses the same token as the API calls, including `GH_TOKEN`.
+  Other helpers (osxkeychain, Git Credential Manager) return whatever
+  account they stored. The token-in-URL fallback always uses the API token.
 
 ### `push <path> <owner/repo>`
 

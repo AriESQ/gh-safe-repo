@@ -54,6 +54,8 @@ class CLIContext:
     is_paid_plan: bool
     config: ConfigManager
     user: str = ""
+    # How errors name the API token (#179); see GitHubClient.token_label.
+    token_label: str = "The GH CLI token"
 
 
 def parse_repo_arg(arg):
@@ -77,13 +79,14 @@ def parse_repo_arg(arg):
     return owner, repo
 
 
-def build_context(args, expected_owner, require_owner_match=True):
+def build_context(args, expected_owner, require_owner_match=True, target=None):
     """Authenticate, load config, validate owner, detect plan. Returns CLIContext.
 
     When require_owner_match is True (default, used by create), the repo owner
     must match the authenticated user — a UX guard for multi-account systems.
     When False (used by fix), the check is skipped; callers should verify
     permissions separately (e.g. admin access on the target repo).
+    `target` (`owner/repo`) names the repo in the owner-mismatch error.
     """
     # Load config
     try:
@@ -111,7 +114,10 @@ def build_context(args, expected_owner, require_owner_match=True):
         sys.exit(1)
 
     if require_owner_match and actual_owner.lower() != expected_owner.lower():
-        error(owner_mismatch_message(expected_owner, actual_owner))
+        error(credential_message(
+            client.token_label, actual_owner, "cannot create",
+            target or expected_owner, nothing_created=True,
+        ))
         sys.exit(1)
 
     # Detect plan level
@@ -130,20 +136,20 @@ def build_context(args, expected_owner, require_owner_match=True):
         is_paid_plan=is_paid_plan,
         config=config,
         user=actual_owner,
+        token_label=client.token_label,
     )
 
 
-def owner_mismatch_message(expected_owner, actual_owner):
-    """The `new`/`push`/`copy` owner-check error, with both ways to switch (#121)."""
-    return (
-        f"Owner '{expected_owner}' does not match authenticated user '{actual_owner}'.\n"
-        f"  If '{expected_owner}' is another account logged in to gh, either:\n"
-        f"  - make it the active account: gh auth switch -u {expected_owner}\n"
-        f"  - or use its token for one run: "
-        f"GH_TOKEN=$(gh auth token --user {expected_owner}) gh-safe-repo ...\n"
-        "  Over SSH the push uses your SSH key, not the token; the pre-flight "
-        "checks that the key belongs to the same account."
-    )
+def credential_message(token_label, user, action, target, nothing_created=False):
+    """One-line access error (#179): which credential, for which account,
+    cannot do what to which repo. States the fact only: no remedy, and no
+    lookup of other accounts. `token_label` is a name ("The GH CLI token",
+    "$GITHUB_TOKEN"), never a token value.
+    """
+    msg = f"{token_label} for {user} {action} {target}."
+    if nothing_created:
+        msg += " Nothing was created."
+    return msg
 
 
 def acting_user_note(target_owner, user):

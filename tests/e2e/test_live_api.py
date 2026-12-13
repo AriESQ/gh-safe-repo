@@ -180,7 +180,7 @@ class TestFixNonexistentRepo:
         r = run("fix", f"{gh_owner}/gsr-e2e-does-not-exist-xyz")
         assert r.returncode == 1
         combined = (r.stderr + r.stdout).lower()
-        assert "does not exist" in combined
+        assert f"cannot access {gh_owner}/gsr-e2e-does-not-exist-xyz".lower() in combined
 
 
 class TestPreflightScanAbort:

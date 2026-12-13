@@ -572,27 +572,32 @@ class TestSshIdentityPreflight:
         with patch("subprocess.run", return_value=ssh_answer(HI.format("AliCE"))):
             t.preflight(expected_user="alice")
 
-    def test_mismatch_raises_with_remediation(self):
+    def test_mismatch_states_the_fact(self):
+        """#179: one line, the key's account and the target; no remedy."""
         t = make_transport(protocol="ssh", source_dir="/work/b")
         with patch("subprocess.run", return_value=ssh_answer(HI.format("acct-a"))):
             with pytest.raises(AuthError) as exc_info:
+                t.preflight(expected_user="acct-b", target="acct-b/project")
+        assert str(exc_info.value) == (
+            "The SSH key for acct-a cannot push to acct-b/project. Nothing was created."
+        )
+
+    def test_mismatch_without_target_names_the_owner(self):
+        t = make_transport(protocol="ssh")
+        with patch("subprocess.run", return_value=ssh_answer(HI.format("acct-a"))):
+            with pytest.raises(AuthError) as exc_info:
                 t.preflight(expected_user="acct-b")
-        msg = str(exc_info.value)
-        assert "as 'acct-a'" in msg and "for 'acct-b'" in msg
-        assert "Nothing was created" in msg
-        assert "includeIf" in msg and "core.sshCommand" in msg
-        assert "~/.ssh/config" in msg
-        assert "git_protocol https" in msg and "GH_TOKEN" in msg
-        assert "GIT_SSH_COMMAND=" in msg
-        assert "gh auth switch -u acct-a" in msg
-        assert "/work/b" in msg
+        assert "cannot push to a repository owned by acct-b" in str(exc_info.value)
 
     def test_deploy_key_is_refused(self):
         t = make_transport(protocol="ssh")
         with patch("subprocess.run", return_value=ssh_answer(HI.format("alice/other"))):
             with pytest.raises(AuthError) as exc_info:
-                t.preflight(expected_user="alice")
-        assert "deploy key for alice/other" in str(exc_info.value)
+                t.preflight(expected_user="alice", target="alice/project")
+        assert str(exc_info.value) == (
+            "The SSH key is a deploy key for alice/other, so it cannot push to "
+            "alice/project. Nothing was created."
+        )
 
     def test_greeting_on_stdout_is_read_too(self):
         t = make_transport(protocol="ssh")

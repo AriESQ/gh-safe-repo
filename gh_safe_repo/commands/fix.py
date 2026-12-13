@@ -26,6 +26,7 @@ from ._common import (
     add_common_args,
     add_mutation_args,
     build_context,
+    credential_message,
     error,
     format_plan_json,
     info,
@@ -171,14 +172,9 @@ def run(args, audit=False):
         repo_data = client.get_repo_data(owner, repo_name)
     except APIError as e:
         if e.status_code == 404:
-            error(
-                f"Repository '{owner}/{repo_name}' does not exist, or it is "
-                f"private and not visible to your active GitHub account "
-                f"('{ctx.owner}').\n"
-                "  - If it exists under a different account, you may be "
-                "authenticated as the wrong GitHub account.\n"
-                "  - To create it, use `gh-safe-repo new`."
-            )
+            error(credential_message(
+                ctx.token_label, ctx.owner, "cannot access", f"{owner}/{repo_name}",
+            ))
         else:
             error(f"Failed to fetch repository info: {e}")
         sys.exit(1)
@@ -206,12 +202,10 @@ def run(args, audit=False):
 
     # Verify the authenticated user has admin access (required to change settings)
     if not repo_data.get("permissions", {}).get("admin", False):
-        error(
-            f"You do not have admin permissions on '{owner}/{repo_name}' as "
-            f"GitHub account '{ctx.owner}'. Admin access is required to read or "
-            "modify repository settings — you may be authenticated as the wrong "
-            "account."
-        )
+        error(credential_message(
+            ctx.token_label, ctx.owner, "does not have admin access to",
+            f"{owner}/{repo_name}",
+        ))
         sys.exit(1)
 
     is_public = not repo_data.get("private", True)

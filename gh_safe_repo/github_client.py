@@ -1,6 +1,7 @@
 """
 GitHub API client wrapping `gh api` via subprocess.
-Auth priority: GITHUB_TOKEN env var > gh auth token > error.
+Auth priority: GITHUB_TOKEN env var > gh auth token (which itself returns
+GH_TOKEN when set) > error. `token_source` / `token_label` record which.
 
 Git transport (push/clone/preflight) lives in git_transport.GitTransport.
 Callers must assign `self.transport` before invoking copy_repo / push_local /
@@ -27,6 +28,13 @@ from .local_repo import is_git_checkout
 # (#171). Never --mirror: a mirror clone also holds GitHub's read-only
 # refs/pull/*, which GitHub rejects as hidden refs, and a mirror push deletes
 # destination refs the source lacks (#168).
+# How error messages name the API token, by its source (#179).
+TOKEN_LABELS = {
+    "GITHUB_TOKEN": "$GITHUB_TOKEN",
+    "GH_TOKEN": "$GH_TOKEN",
+    "gh": "The GH CLI token",
+}
+
 COPY_REFSPECS = ("refs/heads/*:refs/heads/*", "refs/tags/*:refs/tags/*")
 
 
@@ -54,6 +62,8 @@ class GitHubClient:
         self.debug = debug
         self._token = None
         self._use_gh = False
+        # Where the token came from: "GITHUB_TOKEN", "GH_TOKEN" or "gh".
+        self.token_source = None
         self._user_data = None
         self._repo_cache = {}
         self.transport: Optional[GitTransport] = None
@@ -63,6 +73,11 @@ class GitHubClient:
     def token(self) -> str:
         """The API token (GITHUB_TOKEN env or gh auth). For transport wiring."""
         return self._token
+
+    @property
+    def token_label(self) -> str:
+        """How errors name the token (#179): a variable name, never its value."""
+        return TOKEN_LABELS.get(self.token_source, TOKEN_LABELS["gh"])
 
     def _require_transport(self) -> GitTransport:
         if self.transport is None:
@@ -78,6 +93,7 @@ class GitHubClient:
         token = os.environ.get("GITHUB_TOKEN", "")
         if token:
             self._token = token
+            self.token_source = "GITHUB_TOKEN"
             return
 
         # Fall back to the active gh CLI session.
@@ -91,6 +107,8 @@ class GitHubClient:
             if token:
                 self._token = token
                 self._use_gh = True
+                # `gh auth token` returns GH_TOKEN itself when it is set.
+                self.token_source = "GH_TOKEN" if os.environ.get("GH_TOKEN") else "gh"
                 return
 
         raise AuthError(

@@ -24,7 +24,7 @@ class TestWrongOwner:
     def test_wrong_owner_exits_1(self):
         r = run("new", "definitelynotarealuserxyz/my-repo", "--dry-run")
         assert r.returncode == 1
-        assert "does not match" in r.stderr.lower() or "does not match" in r.stdout.lower()
+        assert "cannot create definitelynotarealuserxyz/my-repo" in r.stderr
 
 
 class TestPushNonexistentPath:

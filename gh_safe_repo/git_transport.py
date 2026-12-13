@@ -183,14 +183,17 @@ class GitTransport:
 
     # ------------------------------------------------------------- preflight
 
-    def preflight(self, expected_user: Optional[str] = None) -> None:
+    def preflight(
+        self, expected_user: Optional[str] = None, target: Optional[str] = None,
+    ) -> None:
         """Probe `<host>` with the same transport the next operation will use.
 
         Over SSH with `expected_user` (the API token's login), this is the
         identity probe (#121): `ssh -T git@<host>` through the push's own ssh
         command, which proves the key authenticates *and* names the account
         it authenticates as. A key for another account than the token's
-        raises AuthError before the repo is created. It replaces the
+        raises AuthError before the repo is created; `target` (`owner/repo`)
+        names the repo in that error (#179). It replaces the
         `ls-remote` probe instead of adding a second connection, because
         every connection costs a touch on a FIDO (`*-SK`) key.
 
@@ -207,7 +210,7 @@ class GitTransport:
         if self.protocol == "ssh" and expected_user:
             login, detail = self.ssh_identity()
             if login is not None:
-                self._check_ssh_identity(login, expected_user)
+                self._check_ssh_identity(login, expected_user, target)
                 return
             # An answer we can't read: never weaker than before #121. Warn,
             # then run the plain access check (one more touch on a `*-SK`
@@ -282,43 +285,24 @@ class GitTransport:
         first = output.splitlines()[0] if output else "no output"
         return None, f"exit {result.returncode}, ssh said: {first}"
 
-    def _check_ssh_identity(self, login: str, expected_user: str) -> None:
-        """Raise AuthError unless the SSH key's account is the API user."""
+    def _check_ssh_identity(
+        self, login: str, expected_user: str, target: Optional[str] = None,
+    ) -> None:
+        """Raise AuthError unless the SSH key's account is the API user.
+
+        One-line fact, no remedy (#179), like the API-side access errors.
+        """
+        target = target or f"a repository owned by {expected_user}"
         if "/" in login:
             raise AuthError(
-                f"Your SSH key for {self.host} is a deploy key for {login}, "
-                f"so it cannot push to a new repository for "
-                f"'{expected_user}'. Nothing was created.\n"
-                + self._ssh_identity_remedies(expected_user)
+                f"The SSH key is a deploy key for {login}, so it cannot push "
+                f"to {target}. Nothing was created."
             )
         if login.lower() == expected_user.lower():
             return
         raise AuthError(
-            f"Your SSH key authenticates to {self.host} as '{login}', but the "
-            f"API token is for '{expected_user}'. The repo would be created "
-            f"as '{expected_user}' and pushed as '{login}', so the push would "
-            "fail or run as the wrong account. Nothing was created.\n"
-            + self._ssh_identity_remedies(expected_user)
-            + f"\n  - Or, if '{login}' is the account you meant, switch the "
-            f"token to it: `gh auth switch -u {login}`."
-        )
-
-    def _ssh_identity_remedies(self, user: str) -> str:
-        found = f"`{self.ssh_command}`" if self.ssh_command else "not set"
-        return (
-            f"  Use the SSH key for '{user}' (core.sshCommand in "
-            f"{self.source_dir}: {found}):\n"
-            "  - per directory: set core.sshCommand (e.g. `ssh -i "
-            "~/.ssh/<key> -o IdentitiesOnly=yes`) in a git config that "
-            "includeIf loads for this directory;\n"
-            "  - for one run: GIT_SSH_COMMAND='ssh -i ~/.ssh/<key> -o "
-            "IdentitiesOnly=yes' gh-safe-repo ...;\n"
-            f"  - in ~/.ssh/config: IdentityFile under `Host {self.host}` "
-            f"(gh-safe-repo always connects to git@{self.host}, so a "
-            "separate Host alias is not used);\n"
-            "  - or push over HTTPS, where gh's credential helper follows "
-            "GH_TOKEN: `gh config set -h github.com git_protocol https` "
-            "then `gh auth setup-git`."
+            f"The SSH key for {login} cannot push to {target}. "
+            "Nothing was created."
         )
 
     def _raise_ssh_failure(self, stderr: str, tool: str = "git") -> None:

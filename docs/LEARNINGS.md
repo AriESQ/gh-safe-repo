@@ -216,7 +216,7 @@ Technical notes accumulated during development. Moved from CLAUDE.md to keep the
 
 **`fix --debug` emits the resolved repo identity (id, full_name, owner_type) after fetching repo data.** When multiple repos share the same name under different owners (e.g. `user/quest` and `org/quest`), the standard debug output (`[debug] GET /repos/{owner}/{repo}`) doesn't confirm which concrete repo was resolved. The identity line (`[debug] repo: owner/repo (id=N, owner_type=User|Organization)`) makes this immediately visible.
 
-**A 404 on `GET /repos/{owner}/{repo}` is ambiguous and the error message must say so.** GitHub returns 404 (not 403) for private repos a credential can't see — deliberate, to avoid disclosing their existence. So a 404 means *either* the repo doesn't exist *or* it's private and the active credential can't see it. This bites multi-account users: with the wrong `gh` account active (e.g. `rootnotez` active while the repo is private under the inactive `AriESQ` persona), the old message ("Repository '...' does not exist. Use create...") was a misdiagnosis. The fix names the active account (`ctx.owner`, already fetched via `GET /user` in `build_context`) and hints the user may be authenticated as the wrong account. We deliberately do **not** parse `gh auth status` to name the *right* account (fragile, no JSON output) and do **not** print explicit `gh auth switch` / `GITHUB_TOKEN` commands — just the hint. The message keeps the `does not exist` substring so the e2e contract (`tests/e2e/test_live_api.py`) holds.
+**A 404 on `GET /repos/{owner}/{repo}` is ambiguous and the error message must say so.** GitHub returns 404 (not 403) for private repos a credential can't see — deliberate, to avoid disclosing their existence. So a 404 means *either* the repo doesn't exist *or* it's private and the active credential can't see it. This bites multi-account users: with the wrong `gh` account active (e.g. `acct-b` active while the repo is private under the inactive `acct-a`), the old message ("Repository '...' does not exist. Use create...") was a misdiagnosis. The fix names the active account (`ctx.owner`, already fetched via `GET /user` in `build_context`) and hints the user may be authenticated as the wrong account. We deliberately do **not** parse `gh auth status` to name the *right* account (fragile, no JSON output) and do **not** print explicit `gh auth switch` / `GITHUB_TOKEN` commands — just the hint. (Superseded by #179: the message is now `The GH CLI token for <user> cannot access <owner/repo>.`)
 
 **Auditing a public repo you don't own is not feasible via the API path — deferred.** `fix` requires `permissions.admin`, and that's not just to *modify*: most settings/security read endpoints (branch protection, `actions/permissions`, security-and-analysis) return 403/404 without admin, so even a read-only `--dry-run` audit of a non-owned public repo would have most plugins fail to fetch state. Hence `fix` keeps the admin gate and the message reads "required to read or modify". A genuine third-party audit would be a different, file/clone-based feature (closer to `scan`), not a small change to `fix`.
 
@@ -598,6 +598,108 @@ cause:
   elsewhere. `GitTransport.auth_hint()` adds the directory and the
   discovered `core.sshCommand` (or "not set") to publickey failures; a
   missed-touch hint takes priority when both apply.
+
+## SSH Key Account vs. Token Account (#121)
+
+Persona P9 (two accounts under one `GH_CONFIG_DIR`) was first written up as
+"the git protocol follows the active account". It doesn't, because there is
+no per-account protocol:
+
+- **`git_protocol` is per host.** gh's Go source (`internal/config/config.go`,
+  `completeLogin`) writes `hosts.github.com.git_protocol` at host level on
+  `gh auth login -p`; `gh auth status` prints that one value next to every
+  account on the host; `gh auth switch` does not touch it. The review doc's
+  sample status with `ssh` for one account and `https` for the other is
+  impossible (correction note added to its P9 section).
+  `_gh_get_protocol()` was already right.
+- **`gh auth git-credential` honours `GH_TOKEN`.** The helper asks
+  `AuthConfig.ActiveToken`, which returns an env token first, so on HTTPS
+  `GH_TOKEN=$(gh auth token --user acct-b) gh-safe-repo push ...` makes the
+  API *and* the push use `acct-b`, provided the env reaches git (it does:
+  `transport.env()` starts from `os.environ`). osxkeychain and GCM return
+  whatever they stored, so HTTPS is still unchecked. The token-in-URL path
+  always uses the API token.
+
+The real gap was SSH: the push uses whichever key ssh picks, and the old
+`git ls-remote` probe against a nonexistent repo passes for any key that
+authenticates, since "Repository not found" comes back either way. The repo
+was then created as the token's account and the push failed (or, worse,
+succeeded as the other account if it had write access).
+
+What `preflight(expected_user=...)` does over SSH now:
+
+- **Replace, not add.** `ssh -T git@github.com` both authenticates and
+  names the account (`Hi <login>! You've successfully authenticated...`,
+  exit 1 by design; `Hi owner/repo!` for a deploy key). Running it instead
+  of `ls-remote` keeps one connection, so one `*-SK` touch. It is safe to
+  replace because a key that authenticates as the token's account can push
+  to a repo that account is about to create; the only thing `ls-remote`
+  proved beyond that was "the git transport works", and the push itself
+  runs through `run_remote()` with its own retry and recovery text.
+- **Same ssh command as git.** git runs `GIT_SSH_COMMAND` through the shell
+  as `sh -c '<cmd> "$@"' '<cmd>' <args>`; `ssh_probe_command()` does the
+  same with `-T git@<host>`, using `transport.env()`, so `core.sshCommand`
+  from `source_dir` applies. A bare `GIT_SSH` (plink, wrappers) has its own
+  argv rules, so no probe is attempted there.
+- **`GIT_SSH_COMMAND` precedence fixed on the way.** git prefers the env
+  var over `core.sshCommand`; `discover_transport()` used to read only the
+  config and then `env()` overwrote the env var with it. Now the env var
+  wins, which also makes the one-run `GIT_SSH_COMMAND=... gh-safe-repo`
+  remediation actually work.
+- **Missed touch retried once** (same rule as `run_remote()`, #79). The old
+  `ls-remote` preflight never retried.
+- **Unreadable answer → warn and fall back to `ls-remote`.** A banner from
+  a jump host, a wrapper, `ssh` not on PATH or `GIT_SSH`: we can't tell the
+  account, but failing the run would break setups that worked before #121.
+  Continuing with no check at all would be weaker than before. Falling back
+  keeps the pre-#121 guarantee, costs a second touch only on this rare
+  path, and the warning names the account the key should belong to.
+  Recognizable failures (publickey, host key, timeout) still raise the same
+  AuthErrors as before, via the shared `_raise_ssh_failure()`.
+- **Compared with the API user, not the target owner.** `create` only
+  targets the authenticated user anyway (owner check), so `ctx.user` (new
+  `CLIContext` field) is the comparison. Case-insensitive: logins are.
+
+Also in #121: the owner-mismatch error printed `gh auth switch -u
+<owner>` and `GH_TOKEN=$(gh auth token --user <owner>) gh-safe-repo ...`
+(removed again in #179, see below), and `fix`/`audit` print
+`Auditing <owner>/<repo> as <user>...` when the token's account is not the
+owner. That line goes through `info()`, so `--json` stdout is unchanged.
+
+Not verified live: the exact `Hi` text under a second real account with a
+distinct key, and the deploy-key wording. Unit tests mock `ssh -T`.
+
+## Account Errors State Facts, Not Fixes (#179)
+
+A live P9 + P1 run (two accounts in one `gh` config, the wrong one active,
+per-directory SSH key via `includeIf`) hit `audit`'s 404 message, which
+hinted at "the wrong account" without saying which credential failed. The
+user couldn't tell a GH CLI problem from an SSH problem, and each verb had
+its own wording (`f889147`, #121).
+
+- **One line, one shape:** `<credential> for <account> cannot
+  access|create <owner/repo>.` / `does not have admin access to`, and
+  `The SSH key for <login> cannot push to <owner/repo>.`, via
+  `credential_message()` and `_check_ssh_identity()`. Create-path errors add
+  `Nothing was created.`
+- **No remedies, no account lookup.** The tool does not call `gh auth
+  status` or `gh auth token --user`, and never suggests `gh auth switch`:
+  the right account may not be logged in to `gh` at all (an SSH key alone
+  doesn't make one), so a suggestion would often be wrong. gh's own
+  multi-account note (`cli/docs/multiple-accounts.md`, v2.40.0) declines
+  "automatic account switching based on some context (e.g. `pwd`, `git
+  remote`)", and so do we.
+- **Name the token by source, never by value.** `GitHubClient.token_source`
+  is `GITHUB_TOKEN`, `GH_TOKEN` (`gh auth token` returns it when set) or
+  `gh`; `token_label` renders `$GITHUB_TOKEN` / `$GH_TOKEN` / `The GH CLI
+  token`. Say "GH CLI token", not "GitHub token".
+- **The README's `GH_CONFIG_DIR`-per-account advice was wrong.** `includeIf`
+  switches git config only; it can't set an environment variable, so in an
+  ordinary shell nothing picks the config dir per directory. It described
+  an agent-hook setup, not a terminal one.
+- The 404 message no longer contains "does not exist"; the e2e assertions
+  (`test_live_api.py`, `test_auth_errors.py`) now match `cannot access` /
+  `cannot create`.
 
 ## Three-Way Merge for `fix` / `audit` (PRESERVE, `--all`)
 

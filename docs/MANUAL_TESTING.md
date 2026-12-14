@@ -107,7 +107,7 @@ gh-safe-repo new wronguser/my-repo --dry-run
 **Expected:**
 
 ```
-Error: Owner 'wronguser' does not match authenticated user 'YOUR_USERNAME'
+Error: The GH CLI token for YOUR_USERNAME cannot create wronguser/my-repo. Nothing was created.
 ```
 
 ### 0.6b Non-admin repo is rejected (fix)
@@ -119,7 +119,7 @@ gh-safe-repo fix some-org/repo-you-cannot-admin --dry-run
 **Expected:**
 
 ```
-Error: You do not have admin permissions on 'some-org/repo-you-cannot-admin'. Admin access is required to modify repository settings.
+Error: The GH CLI token for YOUR_USERNAME does not have admin access to some-org/repo-you-cannot-admin.
 ```
 
 ### 0.6c Org repo with admin access is accepted (fix)

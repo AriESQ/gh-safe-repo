@@ -42,12 +42,20 @@ def _c(code, text):
 
 @dataclass
 class CLIContext:
-    """Centralises auth + config + owner + plan detection for create/fix."""
+    """Centralises auth + config + owner + plan detection for create/fix.
+
+    `owner` and `user` are both the API token's login. `user` names that
+    role explicitly (the acting account, #121); `owner` is kept because
+    `create` uses it as the canonical-cased repo owner.
+    """
     client: GitHubClient
     owner: str
     plan_name: str
     is_paid_plan: bool
     config: ConfigManager
+    user: str = ""
+    # How errors name the API token (#179); see GitHubClient.token_label.
+    token_label: str = "The GH CLI token"
 
 
 def parse_repo_arg(arg):
@@ -71,13 +79,14 @@ def parse_repo_arg(arg):
     return owner, repo
 
 
-def build_context(args, expected_owner, require_owner_match=True):
+def build_context(args, expected_owner, require_owner_match=True, target=None):
     """Authenticate, load config, validate owner, detect plan. Returns CLIContext.
 
     When require_owner_match is True (default, used by create), the repo owner
     must match the authenticated user — a UX guard for multi-account systems.
     When False (used by fix), the check is skipped; callers should verify
     permissions separately (e.g. admin access on the target repo).
+    `target` (`owner/repo`) names the repo in the owner-mismatch error.
     """
     # Load config
     try:
@@ -105,9 +114,10 @@ def build_context(args, expected_owner, require_owner_match=True):
         sys.exit(1)
 
     if require_owner_match and actual_owner.lower() != expected_owner.lower():
-        error(
-            f"Owner '{expected_owner}' does not match authenticated user '{actual_owner}'"
-        )
+        error(credential_message(
+            client.token_label, actual_owner, "cannot create",
+            target or expected_owner, nothing_created=True,
+        ))
         sys.exit(1)
 
     # Detect plan level
@@ -125,7 +135,28 @@ def build_context(args, expected_owner, require_owner_match=True):
         plan_name=plan_name,
         is_paid_plan=is_paid_plan,
         config=config,
+        user=actual_owner,
+        token_label=client.token_label,
     )
+
+
+def credential_message(token_label, user, action, target, nothing_created=False):
+    """One-line access error (#179): which credential, for which account,
+    cannot do what to which repo. States the fact only: no remedy, and no
+    lookup of other accounts. `token_label` is a name ("The GH CLI token",
+    "$GITHUB_TOKEN"), never a token value.
+    """
+    msg = f"{token_label} for {user} {action} {target}."
+    if nothing_created:
+        msg += " Nothing was created."
+    return msg
+
+
+def acting_user_note(target_owner, user):
+    """`as <user>` for the fix/audit header when the token's account is not the owner."""
+    if user and target_owner and user.lower() != target_owner.lower():
+        return f" as {user}"
+    return ""
 
 
 def add_common_args(parser, *, json_flag=True, json_help=None, global_defaults=False):
@@ -483,8 +514,9 @@ def _print_banner(title, inner, colour, file=None):
     # Banner lines can name a local branch or path: sanitize before measuring.
     inner = "\n".join(safe_display(line) for line in inner.split("\n"))
     width = max(len(line) for line in inner.splitlines()) + 2
-    top    = f"╭─ {title} " + "─" * (width - len(title) - 3) + "╮"
-    bottom = "╰" + "─" * (width + 1) + "╯"
+    # Content rows are "│ " + width + " │" = width + 4 columns; match them.
+    top    = f"╭─ {title} " + "─" * (width - len(title) - 1) + "╮"
+    bottom = "╰" + "─" * (width + 2) + "╯"
     print(f"\n{colour}{top}{_RESET}", file=out)
     for line in inner.splitlines():
         print(f"{colour}│{_RESET} {line.ljust(width)} {colour}│{_RESET}", file=out)

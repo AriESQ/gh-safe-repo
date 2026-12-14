@@ -9,6 +9,50 @@ since the initial release.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-13
+
+### Added
+- `push`/`copy` over SSH now check which account the SSH key belongs to
+  before creating the repo (#121). The credential pre-flight runs `ssh -T
+  git@github.com` through the same ssh command the push uses and compares
+  the `Hi <login>!` answer, case-insensitively, with the API token's
+  account. A key for another account (or a deploy key) exits `1` with
+  nothing created: `The SSH key for <login> cannot push to <owner/repo>.
+  Nothing was created.` This replaces the SSH `git
+  ls-remote` probe, so a hardware key still needs one touch, and a missed
+  touch is now retried once here too. If the answer can't be read, a
+  warning says so and the previous `ls-remote` check runs instead. HTTPS is
+  not checked.
+- `fix`/`audit` name the acting account in the header when it is not the
+  repo's owner: `Auditing acme/widgets as alice...`. `--json` output is
+  unchanged (the header goes to stderr there, as before).
+
+### Changed
+- Account and credential errors are one line that names the credential, its
+  account and the repo, with no suggested fix (#179). The tool does not look
+  up or switch to other `gh` accounts. The credential is named `The GH CLI
+  token`, `$GITHUB_TOKEN` or `$GH_TOKEN` (the variable name, never its
+  value):
+  - `audit`/`fix` on a 404: `The GH CLI token for <user> cannot access
+    <owner/repo>.` (was "does not exist, or it is private and not
+    visible ...").
+  - `audit`/`fix` without admin: `The GH CLI token for <user> does not have
+    admin access to <owner/repo>.`
+  - `new`/`push`/`copy` owner mismatch: `The GH CLI token for <user> cannot
+    create <owner/repo>. Nothing was created.` (was "Owner 'X' does not
+    match authenticated user 'Y'").
+  - `copy` source not visible: `The GH CLI token for <user> cannot access
+    <src>. Nothing was created.` (was "Source repo ... does not exist").
+- README: "Which account pushes" no longer recommends one `GH_CONFIG_DIR`
+  per account (`includeIf` can't set an environment variable, so nothing
+  selects it per directory). It now states which credential each side uses.
+
+### Fixed
+- A `GIT_SSH_COMMAND` in the environment now wins over `core.sshCommand`,
+  as it does in git. Before, the discovered `core.sshCommand` overwrote it
+  for the push.
+- The closing "Done" banner's top and bottom borders were 2 and 1 columns shorter than its content rows, so the right edge did not line up.
+
 ## [0.15.1] - 2026-11-27
 
 ### Fixed

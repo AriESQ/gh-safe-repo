@@ -9,6 +9,8 @@ since the initial release.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-13
+
 ### Added
 - `push`/`copy` over SSH now check which account the SSH key belongs to
   before creating the repo (#121). The credential pre-flight runs `ssh -T

@@ -7,7 +7,9 @@ for auth: `GitHubClient`, `discover_transport`, `GitTransport.preflight`,
 temp git repos. What each persona should do, and what is not covered, is in
 docs/2026-11-27_auth-persona-matrix-scope.md.
 
-P9 (two gh accounts, #121) is deliberately absent until #121 lands.
+Over SSH the credential pre-flight is the identity probe `ssh -T
+git@github.com` (#121), recorded as the "ssh-T" connection; HTTPS keeps the
+`git ls-remote` probe. P9 (two gh accounts) asserts the one-line #179 errors.
 """
 
 import dataclasses
@@ -81,6 +83,13 @@ def scoped(tmp_path):
     return scope, repo
 
 
+def _error_line(outcome):
+    """The single `Error:` line on stderr (errors are one line, #179)."""
+    lines = [line for line in outcome.err.splitlines() if line.startswith("Error:")]
+    assert len(lines) == 1, outcome.err
+    return lines[0]
+
+
 def _tokens_absent(outcome, *tokens):
     for token in tokens:
         assert token not in outcome.text, "token leaked into output"
@@ -94,8 +103,8 @@ class TestP2SoloSsh:
     def test_push_succeeds_over_ssh(self, run, src):
         o = run(P2, "push", str(src), "alice/dst")
         assert o.code == 0, o.err
-        assert [op.verb for op in o.world.net] == ["ls-remote", "push"]
-        assert all(op.url.startswith("git@github.com:") for op in o.world.net)
+        assert [op.verb for op in o.world.net] == ["ssh-T", "push"]
+        assert all(op.url.startswith("git@github.com") for op in o.world.net)
         assert o.world.ops("push")[0].url == "git@github.com:alice/dst.git"
         assert "GIT_SSH_COMMAND" not in o.world.ops("push")[0].env
         assert origin_url(src) == "git@github.com:alice/dst.git"
@@ -106,7 +115,7 @@ class TestP2SoloSsh:
         assert o.code == 0, o.err
         assert [(op.verb, op.url) for op in o.world.net] == [
             ("clone", "git@github.com:alice/src.git"),        # pre-flight scan clone
-            ("ls-remote", "git@github.com:gh-safe-repo-preflight/nonexistent.git"),
+            ("ssh-T", "git@github.com"),                       # identity probe
             ("clone", "git@github.com:alice/src.git"),        # --mirror
             ("push", "git@github.com:alice/dst.git"),
         ]
@@ -139,7 +148,7 @@ class TestSkKeyIncludeIf:
         scope, repo = scoped
         o = run(sk_persona(name, str(scope)), "push", str(repo), "alice/dst")
         assert o.code == 0, o.err
-        preflight, push = o.world.ops("ls-remote")[0], o.world.ops("push")[0]
+        preflight, push = o.world.ops("ssh-T")[0], o.world.ops("push")[0]
         assert preflight.env["GIT_SSH_COMMAND"] == SK_COMMAND
         assert push.env["GIT_SSH_COMMAND"] == SK_COMMAND
         # The push ran from a temp clone where includeIf no longer matches.
@@ -210,14 +219,28 @@ class TestSkKeyTouch:
         assert "git remote add origin git@github.com:alice/dst.git" in o.err
         assert "gh-safe-repo fix alice/dst --yes" in o.err
 
-    def test_missed_touch_at_preflight_creates_nothing(self, run, scoped):
+    def test_missed_touch_at_preflight_is_retried_once(self, run, scoped):
+        """Since #121 the SSH pre-flight is `ssh -T`, which retries a missed
+        touch once like run_remote() (F9 resolved)."""
         scope, repo = scoped
         p = dataclasses.replace(sk_persona("P1", str(scope)), script=("sk_missed",))
+        o = run(p, "push", str(repo), "alice/dst")
+        assert o.code == 0, o.err
+        assert "Touch it when it blinks" in o.err
+        assert [(op.verb, op.outcome) for op in o.world.net] == [
+            ("ssh-T", "sk_missed"), ("ssh-T", "ok"), ("push", "ok")]
+        assert o.world.ops("ls-remote") == []
+
+    def test_two_missed_touches_at_preflight_create_nothing(self, run, scoped):
+        scope, repo = scoped
+        p = dataclasses.replace(sk_persona("P1", str(scope)),
+                                script=("sk_missed", "sk_missed"))
         o = run(p, "push", str(repo), "alice/dst")
         assert o.code == 1
         assert not o.created
         assert "security key did not confirm" in o.err
-        assert len(o.world.ops("ls-remote")) == 1   # preflight is not retried
+        assert len(o.world.ops("ssh-T")) == 2
+        assert o.world.ops("ls-remote") == []
         assert o.world.ops("push") == []
 
     def test_preflight_timeout_waiting_for_touch(self, run, scoped):
@@ -226,8 +249,9 @@ class TestSkKeyTouch:
         o = run(p, "push", str(repo), "alice/dst")
         assert o.code == 1
         assert not o.created
-        assert "timed out after 45s" in o.err
+        assert "ssh -T git@github.com timed out after 45s" in o.err
         assert "security key" in o.err
+        assert o.world.ops("push") == []
 
 
 # ---------------------------------------------------------------- P3
@@ -371,12 +395,162 @@ class TestP5Sso:
     def test_push_to_org_is_refused_by_owner_check(self, run, src):
         o = run(P5, "push", str(src), "acme/dst")
         assert o.code == 1
-        assert "does not match authenticated user 'alice'" in o.err
+        assert not o.created
+        assert _error_line(o) == (
+            "Error: The GH CLI token for alice cannot create acme/dst. Nothing was created.")
         assert o.world.net == []
 
     def test_personal_push_unaffected(self, run, src):
         o = run(P5, "push", str(src), "alice/dst")
         assert o.code == 0, o.err
+
+
+# ---------------------------------------------------------------- P9
+
+# Two accounts in one gh config; `acct-a` is active, the target is `acct-b`'s.
+# The fake knows only the active account: the tool must never look the other
+# one up, switch to it, or suggest doing so (#179).
+P9 = Persona("P9 two gh accounts, acct-a active", login="acct-a",
+             gh_token="gho_acct_a_oauth",
+             repos={"acct-a/src": {}, "acct-b/src": {}})
+
+
+def _no_account_lookup(outcome):
+    """No `gh auth switch`, no `gh auth status`, no `gh auth token --user`."""
+    for call in outcome.world.ran("gh", "auth"):
+        assert call.argv[2] == "token", call.argv
+        assert not {"--user", "-u", "--hostname", "-h"} & set(call.argv), call.argv
+
+
+class TestP9TwoAccounts:
+    @pytest.mark.parametrize("verb", ["new", "push", "copy"])
+    def test_create_for_other_account_is_refused(self, run, src, verb):
+        args = {"new": [], "push": [str(src)], "copy": ["acct-a/src"]}[verb]
+        o = run(P9, verb, *args, "acct-b/dst")
+        assert o.code == 1
+        assert not o.created
+        assert _error_line(o) == (
+            "Error: The GH CLI token for acct-a cannot create acct-b/dst. "
+            "Nothing was created.")
+        assert o.world.net == []
+        assert not [m for m, _ in o.world.api if m != "GET"]
+        _no_account_lookup(o)
+
+    @pytest.mark.parametrize("verb", ["audit", "fix"])
+    def test_repo_invisible_to_active_account(self, run, verb):
+        o = run(P9, verb, "acct-b/private-proj")
+        assert o.code == 1
+        assert _error_line(o) == (
+            "Error: The GH CLI token for acct-a cannot access acct-b/private-proj.")
+        assert o.world.api == [("GET", "/user"), ("GET", "/repos/acct-b/private-proj")]
+        _no_account_lookup(o)
+
+    @pytest.mark.parametrize("verb", ["audit", "fix"])
+    def test_repo_visible_without_admin(self, run, verb):
+        p = dataclasses.replace(P9, repos={
+            "acct-b/shared": {"private": False, "permissions": {"admin": False}}})
+        o = run(p, verb, "acct-b/shared")
+        assert o.code == 1
+        assert _error_line(o) == (
+            "Error: The GH CLI token for acct-a does not have admin access to "
+            "acct-b/shared.")
+        assert "Auditing acct-b/shared as acct-a..." in o.out
+        assert not [m for m, _ in o.world.api if m != "GET"]
+        _no_account_lookup(o)
+
+    @pytest.mark.parametrize("env,label", [
+        pytest.param({"GITHUB_TOKEN": "ghp_acct_a_pat"}, "$GITHUB_TOKEN", id="GITHUB_TOKEN"),
+        pytest.param({"GH_TOKEN": "ghp_acct_a_pat"}, "$GH_TOKEN", id="GH_TOKEN"),
+        pytest.param({"GITHUB_TOKEN": "ghp_acct_a_pat", "GH_TOKEN": "ghp_acct_a_other"},
+                     "$GITHUB_TOKEN", id="both-GITHUB_TOKEN-wins"),
+    ])
+    def test_errors_name_the_env_token(self, run, src, env, label):
+        p = dataclasses.replace(P9, env=env)
+        o = run(p, "push", str(src), "acct-b/dst")
+        assert _error_line(o) == (
+            f"Error: {label} for acct-a cannot create acct-b/dst. Nothing was created.")
+        o = run(p, "audit", "acct-b/private-proj")
+        assert _error_line(o) == (
+            f"Error: {label} for acct-a cannot access acct-b/private-proj.")
+        _tokens_absent(o, *p.tokens)
+        _no_account_lookup(o)
+
+    def test_ssh_key_for_other_account_creates_nothing(self, run, src):
+        """The token is acct-a's, the default SSH key is acct-b's: before
+        #121 the ls-remote pre-flight passed and the push failed after
+        creation."""
+        p = dataclasses.replace(P9, ssh_account="acct-b")
+        o = run(p, "push", str(src), "acct-a/dst")
+        assert o.code == 1
+        assert not o.created
+        assert _error_line(o) == (
+            "Error: The SSH key for acct-b cannot push to acct-a/dst. "
+            "Nothing was created.")
+        assert [op.verb for op in o.world.net] == ["ssh-T"]
+        _no_account_lookup(o)
+
+    def test_ssh_key_for_other_account_on_copy(self, run):
+        p = dataclasses.replace(P9, ssh_account="acct-b")
+        o = run(p, "copy", "acct-b/src", "acct-a/dst")
+        assert o.code == 1
+        assert not o.created
+        assert _error_line(o) == (
+            "Error: The SSH key for acct-b cannot push to acct-a/dst. "
+            "Nothing was created.")
+        assert [op.verb for op in o.world.net] == ["clone", "ssh-T"]
+
+    def test_includeif_key_for_the_token_account_succeeds(self, run, scoped):
+        """The per-directory key is acct-a's, the default key acct-b's: the
+        probe runs through core.sshCommand, so it sees acct-a."""
+        scope, repo = scoped
+        p = dataclasses.replace(P9, ssh_command=SK_COMMAND, ssh_command_scope=str(scope))
+        o = run(p, "push", str(repo), "acct-a/dst")
+        assert o.code == 0, o.err
+        probe = o.world.ops("ssh-T")[0]
+        assert probe.env["GIT_SSH_COMMAND"] == SK_COMMAND
+        assert [op.verb for op in o.world.net] == ["ssh-T", "push"]
+
+    def test_deploy_key_creates_nothing(self, run, src):
+        p = dataclasses.replace(P9, ssh_account="acct-a/other-repo")
+        o = run(p, "push", str(src), "acct-a/dst")
+        assert o.code == 1
+        assert not o.created
+        assert _error_line(o) == (
+            "Error: The SSH key is a deploy key for acct-a/other-repo, so it "
+            "cannot push to acct-a/dst. Nothing was created.")
+
+    def test_key_account_casing_is_ignored(self, run, src):
+        p = dataclasses.replace(P9, login="AcctA", ssh_account="accta",
+                                repos={})
+        o = run(p, "push", str(src), "AcctA/dst")
+        assert o.code == 0, o.err
+
+    def test_unreadable_answer_warns_and_falls_back_to_ls_remote(self, run, src):
+        p = dataclasses.replace(P9, script=("garbled",))
+        o = run(p, "push", str(src), "acct-a/dst")
+        assert o.code == 0, o.err
+        assert ("Warning: could not tell which GitHub account your SSH key "
+                "authenticates as (exit 255, ssh said: Connection closed by "
+                "140.82.112.3 port 22). Falling back to a plain access check; "
+                "make sure the key belongs to 'acct-a'.") in " ".join(o.err.split())
+        assert [op.verb for op in o.world.net] == ["ssh-T", "ls-remote", "push"]
+
+    def test_git_ssh_program_skips_probe_with_warning(self, run, src):
+        """GIT_SSH names a program with unknown argument conventions."""
+        p = dataclasses.replace(P9, env={"GIT_SSH": "/usr/local/bin/ssh-wrapper"})
+        o = run(p, "push", str(src), "acct-a/dst")
+        assert o.code == 0, o.err
+        assert "GIT_SSH is set, so the ssh command line is unknown" in o.err
+        assert [op.verb for op in o.world.net] == ["ls-remote", "push"]
+
+    def test_https_has_no_identity_probe(self, run, src):
+        """gh's credential helper follows the API token; HTTPS is not probed."""
+        p = dataclasses.replace(P9, gh_protocol="https", ssh_account="acct-b",
+                                credential_helpers=("!/usr/bin/gh auth git-credential",))
+        o = run(p, "push", str(src), "acct-a/dst")
+        assert o.code == 0, o.err
+        assert [op.verb for op in o.world.net] == ["ls-remote", "push"]
+        _no_account_lookup(o)
 
 
 # ---------------------------------------------------------------- P12
@@ -429,8 +603,9 @@ class TestInvariants:
         and transport env, and run exactly once, before the push."""
         o, _, _ = self._push(run, tmp_path, key)
         assert o.code == 0, o.err
-        assert [op.verb for op in o.world.net] == ["ls-remote", "push"]
         pre, push = o.world.net
+        ssh = push.url.startswith("git@")
+        assert (pre.verb, push.verb) == ("ssh-T" if ssh else "ls-remote", "push")
         assert pre.url.split("github.com")[0] == push.url.split("github.com")[0]
         for var in ("GIT_SSH_COMMAND", "GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE",
                     "GCM_GUI_PROMPT"):

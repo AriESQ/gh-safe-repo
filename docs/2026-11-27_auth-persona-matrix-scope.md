@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-27
 **Issue:** #122 (Recommendation D of `docs/2026-05-06_auth-architecture-review.md`)
-**Status:** Parked. The scaffold works and runs with the normal suite (no network, no token). This document says what is covered, what isn't, and what was found on the way.
+**Status:** Parked. The scaffold works and runs with the normal suite (no network, no token). Updated 2026-12-13 for v0.16.0: the SSH identity pre-flight (#121, PR #173), the one-line credential errors (#179), and P9. This document says what is covered, what isn't, and what was found on the way.
 
 ## What was built
 
@@ -12,9 +12,11 @@
     - `gh auth token`, `gh config get … git_protocol` and `gh api …` are faked.
     - `git config --get core.sshCommand` and `git config --get-all credential.helper` are faked, and honour the `includeIf` scope of whichever directory git runs in.
     - Git commands that reach GitHub (`ls-remote`, `push`, `clone <url>`) are faked. The outcome is **computed from the URL and env the code actually passed**, not scripted per test. An SK-key persona gets `Permission denied (publickey)` if `GIT_SSH_COMMAND` is missing from the push env. A no-helper HTTPS persona raises "would block on a username prompt" if `GIT_TERMINAL_PROMPT=0` is missing. A GCM persona with an expired token raises "would open a browser" if `GCM_INTERACTIVE=false` is missing. `script=` can force outcomes for the first N connections (missed touch, timeout, SAML, and so on).
+    - The SSH identity probe is faked: `ssh -T git@github.com`, or `sh -c '<sshCommand> "$@"' … -T git@github.com` when `core.sshCommand` is set (how `GitTransport.ssh_probe_command` mirrors git). It is recorded as an `ssh-T` connection and answers `Hi <ssh_account>!` on stderr with exit 1, like GitHub; `ssh_account` defaults to the token's login and may be another login or an `owner/repo` deploy key. An SK persona whose probe doesn't run through its sshCommand gets `Permission denied (publickey)`. `script=` outcomes apply here too (`sk_missed`, `timeout`, `publickey`, and `garbled`, an answer with no greeting). Any other `ssh`/`sh` call fails the test, so real ssh never runs.
+    - A push over SSH to an owner other than the key's account gets GitHub's `Permission to … denied to <account>`.
     - Everything else runs for real, so `push` really bare-clones a temp repo and really rewires the user's `.git/config`.
-  - `drive()` runs `gh-safe-repo push|copy … --yes --config <tmp ini>` through `cli.main()`.
-- `tests/test_auth_personas.py`: 45 tests plus 4 strict `xfail`s that record findings.
+  - `drive()` runs `gh-safe-repo new|push|copy|fix|audit … --config <tmp ini>` through `cli.main()`, with `--yes` on every verb but `audit`. `fix`/`audit` are driven only as far as their access checks.
+- `tests/test_auth_personas.py`: 66 tests plus 2 strict `xfail`s that record findings (F2, F6).
 
 **Mock boundary.** `GitHubClient`, `build_context` (owner check, `/user`), `check_repo_exists`, `discover_transport`, `GitTransport.preflight/run/run_remote`, `push_local`, `copy_repo`, `clone_for_scan`, `_abort_on_push_failure` and `print_success` all run unmodified. Four things are replaced, because none of them touch git transport and each has its own test file:
 
@@ -23,7 +25,7 @@
 - `verify_create`
 - `SecurityScanner` (a stub returning no findings; `run_preflight_scan` still runs, so `clone_for_scan` is exercised)
 
-**Sanity check.** With a throwaway pytest plugin that drops one var from `GitTransport.env()`, the persona file fails as follows (all pass unmutated):
+**Sanity check** (measured 2026-11-27, before the SSH probe replaced `ls-remote`)**.** With a throwaway pytest plugin that drops one var from `GitTransport.env()`, the persona file fails as follows (all pass unmutated):
 
 | Var dropped | Failing tests |
 |---|---:|
@@ -41,10 +43,10 @@ Legend: ✅ covered in `test_auth_personas.py` · ◐ partly · ❌ not covered 
 |---|---|
 | **Fake** | `ssh_command=SK_COMMAND`, `ssh_command_scope=<home>/alt-account`, `ssh_key_needs_command=True` (the Apple agent can't sign; only the sshCommand path works). The repo lives inside the scope. |
 | **Commands** | `push <scope>/proj alice/dst`; `copy alice/src alice/dst` from inside and from outside the scope |
-| **Expected** | `push` succeeds, and `GIT_SSH_COMMAND` reaches the preflight *and* the push even though the push runs from a temp dir outside the scope. `copy` inside the scope succeeds. `copy` outside the scope exits 1 at the scan clone, before creation, with `Likely cause:` naming the cwd and `core.sshCommand: not set`. Missed touch on push: retried once ("Touch it when it blinks"), then success. Two misses: exit 1, repo created but empty, recovery commands printed. Missed touch at preflight: exit 1, nothing created, no retry. Preflight timeout: "timed out after 45s" plus the security-key hint. |
+| **Expected** | `push` succeeds, and `GIT_SSH_COMMAND` reaches the preflight *and* the push even though the push runs from a temp dir outside the scope. `copy` inside the scope succeeds. `copy` outside the scope exits 1 at the scan clone, before creation, with `Likely cause:` naming the cwd and `core.sshCommand: not set`. The `ssh -T` probe and the push both carry `GIT_SSH_COMMAND`. Missed touch on push: retried once ("Touch it when it blinks"), then success. Two misses: exit 1, repo created but empty, recovery commands printed. Missed touch at the `ssh -T` pre-flight: retried once, then success (since #121); two misses: exit 1, nothing created. Pre-flight timeout: "ssh -T git@github.com timed out after 45s" plus the security-key hint. |
 | **Status** | ✅ `TestSkKeyIncludeIf` (shared with P10), `TestSkKeyTouch`, `TestInvariants[P1]` |
 | **Existing pieces** | `test_git_transport.py`: `TestDiscoverTransport::test_captures_ssh_command_from_source_dir`, `TestEnv`, `TestPreflightSsh::test_propagates_ssh_command_into_preflight_subprocess`, `TestRunRemote`, `TestCredentialHints`. `test_cli.py`: `test_from_scan_clone_publickey_names_ssh_config_dir`, `test_failed_local_push_exits_1_with_recovery` (both with `copy_repo`/`push_local` mocked). |
-| **Gap** | Item 3 of the review (identity alignment: an `includeIf` key for the wrong account) is P8/P9 territory and is deferred with #121. 🔒 The real stderr of a missed touch on current OpenSSH. |
+| **Gap** | Identity alignment (an `includeIf` key for the wrong account) is covered under P9. 🔒 The real stderr of a missed touch on current OpenSSH. |
 
 ### P2: Solo developer, SSH agent (regression canary)
 
@@ -52,7 +54,7 @@ Legend: ✅ covered in `test_auth_personas.py` · ◐ partly · ❌ not covered 
 |---|---|
 | **Fake** | Defaults: `gh_protocol=ssh`, agent key works, no sshCommand, no helper |
 | **Commands** | `push`, `copy`, and `push` with `GITHUB_TOKEN` also exported |
-| **Expected** | Exit 0. Connections are `ls-remote` then `push` (`copy`: scan clone, `ls-remote`, mirror clone, mirror push), all `git@github.com:`. No `GIT_SSH_COMMAND` injected. `origin` becomes `git@github.com:alice/dst.git`. With `GITHUB_TOKEN` exported there is still no token in any git argv. |
+| **Expected** | Exit 0. Connections are the `ssh -T` identity probe then `push` (`copy`: scan clone, `ssh -T`, bare clone, push), all to `git@github.com`. No `GIT_SSH_COMMAND` injected. `origin` becomes `git@github.com:alice/dst.git`. With `GITHUB_TOKEN` exported there is still no token in any git argv. |
 | **Status** | ✅ `TestP2SoloSsh`, `TestInvariants[P2]` |
 | **Existing pieces** | `TestDiscoverTransportMode::test_auto_never_injects_token_for_ssh`; `test_github_client.py::test_copy_repo_uses_ssh_url_when_configured`, and the `push_local` tests (per-call). |
 
@@ -84,7 +86,7 @@ Legend: ✅ covered in `test_auth_personas.py` · ◐ partly · ❌ not covered 
 |---|---|
 | **Fake** | `sso_orgs=("acme",)`. Any SSH or helper connection to `acme/*` returns GitHub's SAML message. The token is SSO-authorized, so the API works. |
 | **Commands** | `copy acme/src alice/dst`; `push PATH acme/dst`; `push PATH alice/dst` |
-| **Expected** | `copy` from the SSO org exits 1 at the **scan clone**, before the preflight and before creation, with git's SAML text passed through. `push` to the org is refused by the owner check before any git op. A personal push is unaffected. |
+| **Expected** | `copy` from the SSO org exits 1 at the **scan clone**, before the preflight and before creation, with git's SAML text passed through. `push` to the org is refused by the owner check before any git op, with exactly `The GH CLI token for alice cannot create acme/dst. Nothing was created.` (#179). A personal push is unaffected. |
 | **Status** | ✅ `TestP5Sso` (current behaviour; F5 for the missing hint) |
 | **Gap** | Rec B's "probe the real target repo for SSO" was never built, and with the owner check it is only reachable through `copy` sources, which the scan clone already probes. 🔒 Needs a GHEC org with SAML; a free test account cannot provide one. |
 
@@ -98,13 +100,16 @@ Legend: ✅ covered in `test_auth_personas.py` · ◐ partly · ❌ not covered 
 | **Status** | ✅ `TestP6AppToken` (current behaviour; see F3) |
 | **Gap** | The review treats P6 as "architecturally identical to P4" once Rec C landed. For this tool it isn't: the owner check needs `/user`, and creation is `POST /user/repos`, which an installation can't use. 🔒 Confirm the 403 with a real app installation. |
 
-### P9: Two gh accounts, one host (#121): placeholder
+### P9: Two gh accounts, one host (#121, #179)
 
-Not written, on purpose. #121 is being fixed in parallel and changes the expected behaviour (SSH identity probe in the preflight, owner-mismatch hint). Once it lands, add:
-
-- **Fake.** Two tokens with two logins. `GH_TOKEN` overrides the active account. `ssh -T git@github.com` returns `Hi <login>!` for whichever key `GIT_SSH_COMMAND` / the default selects. `FakeWorld._git` needs an `ssh` branch, or `_connect` grows a "which account does this key auth as" field.
-- **Cases.** Key matches token (success). Key for the other account (fails before creation, with the `includeIf` / host-alias / HTTPS hint). HTTPS with the gh helper following `GH_TOKEN` (success). Owner mismatch (hint names `gh auth switch -u` and the `GH_TOKEN=$(gh auth token --user …)` override). Touch budget: the identity probe replaces `ls-remote` on SSH, so one touch, with the retry kept.
-- **Note for #121.** `GitHubClient._authenticate` reads `GITHUB_TOKEN` first and never reads `GH_TOKEN` itself. The `GH_TOKEN=…` override works only because the fake and real `gh auth token` echo it back. If both are set, `GITHUB_TOKEN` wins (F7).
+| | |
+|---|---|
+| **Fake** | `login="acct-a"` (the active gh account), repos under `acct-a/` and `acct-b/`. The fake knows only the active account's tokens: there is nothing for the tool to look up, and the tests assert it never tries. `ssh_account` sets what `ssh -T` greets the key as (another login, or `acct-a/other-repo` for a deploy key). `env` adds `GITHUB_TOKEN` / `GH_TOKEN`. |
+| **Commands** | `new`/`push`/`copy … acct-b/dst`; `audit`/`fix acct-b/…`; `push`/`copy` with an SSH key for `acct-b`; `push` with an `includeIf` key for `acct-a`; HTTPS with the gh helper |
+| **Expected** | Owner ≠ active account on `new`/`push`/`copy`: exit 1, no git op, no write API call, exactly `The GH CLI token for acct-a cannot create acct-b/dst. Nothing was created.` `audit`/`fix` on a repo the active account can't see: exit 1, `The GH CLI token for acct-a cannot access acct-b/private-proj.` after only `GET /user` and `GET /repos/…`. Visible without admin: `… does not have admin access to acct-b/shared.`, with the header `Auditing acct-b/shared as acct-a...`. With `$GITHUB_TOKEN` or `$GH_TOKEN` set the errors name the variable instead (`GITHUB_TOKEN` wins when both are set, F7), and no token value is printed. SSH key for `acct-b` with `acct-a`'s token: the `ssh -T` probe is the only connection, exit 1, `The SSH key for acct-b cannot push to acct-a/dst. Nothing was created.` (`copy`: after the scan clone). Deploy key: `The SSH key is a deploy key for acct-a/other-repo, so it cannot push to acct-a/dst. Nothing was created.` Key account casing is ignored. An `includeIf` key for `acct-a` succeeds because the probe runs through `core.sshCommand`. Unreadable `ssh -T` answer: a warning, then the `ls-remote` check, then the push. `GIT_SSH` set: the probe is skipped with a warning, `ls-remote` runs. HTTPS: no identity probe (`ls-remote`, push). In every case there is no `gh auth switch`, no `gh auth status`, and no `gh auth token --user/--hostname`: no switching, no lookup of other accounts, no remediation hints. |
+| **Status** | ✅ `TestP9TwoAccounts` |
+| **Existing pieces** | `test_git_transport.py` identity-probe unit tests (#121); `test_cli.py` / `test_fix.py` message tests (#179) |
+| **Gap** | 🔒 Real `ssh -T` output per key and the pre-#121 failure shape (push denied after creation) need the test account below. HTTPS helpers other than gh's return whatever account they stored, and the tool does not check them (by design). |
 
 ### P10: Linux desktop with FIDO/SK key
 
@@ -133,7 +138,7 @@ P7 (GHES), P8 (identity vs auth split, folded into #121), P11 (Windows), P13 (1P
 
 ### Matrix-wide invariants (`TestInvariants`, parametrized over every working persona)
 
-1. **Preflight matches the push (Gap 2).** Exactly one `ls-remote`, before the push. It uses the same scheme and credential path (SSH, plain HTTPS, or token URL) and the same `GIT_SSH_COMMAND` / `GIT_TERMINAL_PROMPT` / `GCM_*` values.
+1. **Preflight matches the push (Gap 2).** Exactly one pre-flight connection, before the push: `ssh -T git@github.com` over SSH (#121), `git ls-remote` otherwise. It uses the same scheme and credential path (SSH, plain HTTPS, or token URL) and the same `GIT_SSH_COMMAND` / `GIT_TERMINAL_PROMPT` / `GCM_*` values.
 2. **No token leaks.** No persona token appears in stdout or stderr, and the user's `origin` never contains `x-access-token`.
 
 ## Findings: documented behaviour vs. code
@@ -187,15 +192,16 @@ Source was not changed. Each finding that has an executable form is a strict `xf
 - The review says `gh auth token` is tried first and `GITHUB_TOKEN` second. The code (`github_client.py:69`) and README use `GITHUB_TOKEN` first.
 - `GH_TOKEN` is honoured only because `gh auth token` echoes it, and `GITHUB_TOKEN` beats it when both are set. That matters for the #121 workaround (`GH_TOKEN=$(gh auth token --user b)`).
 - Doc-only. Raise it with whoever picks up #121.
+- *Since #179 the errors name the variable that supplied the token (`$GITHUB_TOKEN`, `$GH_TOKEN`, or "The GH CLI token"), so the precedence is visible to the user. `test_errors_name_the_env_token[both-GITHUB_TOKEN-wins]` pins it.*
 
 **F8. Stale GCM credential gets advice to install GCM.**
 - With any helper configured, an HTTPS auth failure says "Run `gh auth setup-git` … or install Git Credential Manager." For P12, whose GCM credential expired, that is the wrong advice.
 - The review's remediation (re-authenticate GCM, `GCM_CREDENTIAL_STORE`) isn't surfaced. Minor; not xfailed, because the right text is a design call.
 
-**F9. The preflight doesn't use `run_remote()`.**
+**F9. The preflight doesn't use `run_remote()`.** *Resolved by #121 (v0.16.0) for SSH: the `ssh -T` probe retries a missed touch once, like `run_remote()`. `test_missed_touch_at_preflight_is_retried_once` and `test_two_missed_touches_at_preflight_create_nothing` assert it. The HTTPS `ls-remote` probe has no touch to retry.*
 - A missed touch at the preflight exits 1 (safely, before creation), while the same miss during the push is retried once. CLAUDE.md says "remote git ops go through `transport.run_remote()`".
 - Strictly, the preflight is the exception: it is a probe, and a miss there costs a full re-run including the scan.
-- Worth a deliberate decision, especially since #121 plans to replace this probe with an identity probe on SSH. Asserted as current behaviour (`test_missed_touch_at_preflight_creates_nothing`).
+- Worth a deliberate decision, especially since #121 plans to replace this probe with an identity probe on SSH.
 
 ## Mockable vs. needs a real account
 
@@ -230,7 +236,7 @@ Nothing in the current suite needs the account. CI stays token-free.
 ## Next steps when this is picked up
 
 1. Fix F6 (cheap); its strict xfail flips when fixed. F1 is done (#168, v0.15.1).
-2. Add P9 personas once #121 (PR #173) merges. Its SSH pre-flight becomes `ssh -T git@github.com` instead of `ls-remote`, so `FakeWorld` needs an `ssh -T` handler (`Hi <login>!`) before the SSH personas pass on top of it.
+2. ~~Add P9 personas once #121 merges~~ Done 2026-12-13 (`TestP9TwoAccounts`, `FakeWorld._ssh`).
 3. Decide F4 and F8 wording; add `Likely cause:` for SAML (F5) and the workflow-scope rejection.
 4. Correct the review doc (§1a token order, P5 trace, P6 "identical to P4", P4 "no gh installed") and the LEARNINGS P6 claim.
 5. Build the live tier once the test account exists.

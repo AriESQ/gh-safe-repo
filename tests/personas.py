@@ -9,13 +9,14 @@ replacement that dispatches on argv:
 - `gh auth token`, `gh config get ... git_protocol`, `gh api ...` are faked.
 - `git config --get core.sshCommand` / `--get-all credential.helper` are
   faked, honouring `ssh_command_scope` the way `includeIf "gitdir:..."` does.
-- git commands that talk to GitHub (`ls-remote`, `push`, `clone <url>`) are
-  faked. Their outcome is computed from the persona *and the env and URL the
+- git commands that talk to GitHub (`ls-remote`, `push`, `clone <url>`) and
+  the SSH identity probe (`ssh -T git@github.com`, or `sh -c '<sshCommand>
+  "$@"' ... -T git@github.com` when core.sshCommand is set) are faked. Their outcome is computed from the persona *and the env and URL the
   code actually passed*, so a change that stops propagating GIT_SSH_COMMAND or
   GIT_TERMINAL_PROMPT=0 fails here even if every unit test still passes.
 - Everything else (local git on the test's temp repos) runs for real.
 
-`drive()` runs `gh-safe-repo push|copy ... --yes` through `cli.main()` with
+`drive()` runs `gh-safe-repo new|push|copy|fix|audit ...` through `cli.main()` with
 the world installed. The settings plugins, the Actions-usage warnings,
 post-apply verification and the secret scanner are replaced: none of them
 touch git transport, and each has its own test file.
@@ -88,6 +89,14 @@ STDERR = {
         "fatal: could not read Username for 'https://github.com': "
         "terminal prompts disabled"
     ),
+    # A push over SSH with a key for another account than the repo's owner.
+    "denied": (
+        "ERROR: Permission to {slug}.git denied to {account}.\n"
+        "fatal: Could not read from remote repository."
+    ),
+    # Only meaningful for `ssh -T`: an answer without a `Hi <login>!` line
+    # and without a recognizable failure, so the probe falls back to ls-remote.
+    "garbled": "Connection closed by 140.82.112.3 port 22",
     "workflow_scope": (
         " ! [remote rejected] main -> main (refusing to allow an OAuth App to "
         "create or update workflow `.github/workflows/ci.yml` without "
@@ -128,6 +137,9 @@ class Persona:
     token_scopes: Tuple[str, ...] = ("repo",)
     pushes_workflows: bool = False                  # the pushed code has .github/workflows/*
     sso_orgs: Tuple[str, ...] = ()                  # orgs enforcing SAML SSO for this key/helper
+    # What `ssh -T git@github.com` greets the key as: a login, or
+    # "owner/repo" for a deploy key. None = the token's `login`.
+    ssh_account: Optional[str] = None
     repos: Dict[str, dict] = field(default_factory=dict)   # existing "owner/repo" -> repo JSON
     # Forced outcomes for the first git connections, in order ("auto" = compute).
     # Keys of STDERR, "ok", or "timeout".
@@ -150,8 +162,8 @@ class Call:
 @dataclass
 class NetOp:
     """One git connection to GitHub."""
-    verb: str            # "ls-remote" | "push" | "clone"
-    url: str
+    verb: str            # "ls-remote" | "push" | "clone" | "ssh-T"
+    url: str             # for "ssh-T": "git@github.com"
     cwd: Optional[str]   # the directory git ran in (-C or cwd)
     env: Dict[str, str]
     outcome: str
@@ -201,6 +213,8 @@ class FakeWorld:
             faked = self._git(argv, kwargs, env)
             if faked is not None:
                 return faked
+        if argv[0] in ("ssh", "sh"):
+            return self._ssh(argv, kwargs, env)
         return REAL_RUN(cmd, *args, **kwargs)
 
     # ------------------------------------------------------------------ gh
@@ -300,6 +314,43 @@ class FakeWorld:
             raise AssertionError(f"persona {self.p.name}: unexpected git fetch {argv}")
         return None
 
+    # ----------------------------------------------------------------- ssh
+
+    def _ssh(self, argv, kwargs, env):
+        """`ssh -T git@github.com`, as GitTransport.ssh_probe_command builds it.
+
+        Plain `ssh -T git@host` when no ssh command is set; otherwise
+        `sh -c '<cmd> "$@"' '<cmd>' -T git@host`, the way git runs
+        GIT_SSH_COMMAND. Anything else is a test bug: real ssh must never run.
+        """
+        if argv[0] == "ssh" and argv[1:] == ["-T", "git@github.com"]:
+            used = None
+        elif (argv[0] == "sh" and argv[1] == "-c" and len(argv) == 6
+              and argv[4:] == ["-T", "git@github.com"]):
+            used = argv[3]
+        else:
+            raise AssertionError(f"persona {self.p.name}: unexpected command {argv}")
+        where = kwargs.get("cwd") or os.getcwd()
+        outcome = self._script.pop(0) if self._script else "auto"
+        if outcome == "auto":
+            p = self.p
+            if not p.ssh_key_works or (p.ssh_key_needs_command and used != p.ssh_command):
+                outcome = "publickey"
+            else:
+                outcome = "ok"
+        self.net.append(NetOp("ssh-T", "git@github.com", where, env, outcome))
+        if outcome == "timeout":
+            raise subprocess.TimeoutExpired(argv, kwargs.get("timeout") or 0)
+        if outcome == "ok":
+            # GitHub's greeting goes to stderr, with exit status 1.
+            greeting = (f"Hi {self.p.ssh_account or self.p.login}! You've successfully "
+                        "authenticated, but GitHub does not provide shell access.")
+            return _completed(argv, 1, "", greeting, kwargs.get("check", False))
+        # ssh itself prints no `fatal:` lines; those are git's.
+        stderr = "\n".join(line for line in STDERR[outcome].splitlines()
+                           if not line.startswith("fatal:"))
+        return _completed(argv, 255, "", stderr, kwargs.get("check", False))
+
     def _in_scope(self, where):
         if self.p.ssh_command_scope is None:
             return True
@@ -318,7 +369,9 @@ class FakeWorld:
             return _completed(argv, 0, "", "", kwargs.get("check", False))
         if outcome == "not_found":
             outcome = "not_found_ssh" if url.startswith("git@") else "not_found_https"
-        stderr = STDERR[outcome].format(url=url, owner=_slug(url).split("/")[0])
+        stderr = STDERR[outcome].format(url=url, owner=_slug(url).split("/")[0],
+                                        slug=_slug(url),
+                                        account=self.p.ssh_account or self.p.login)
         return _completed(argv, 128, "", stderr, kwargs.get("check", False))
 
     def _decide(self, verb, url, env):
@@ -350,6 +403,9 @@ class FakeWorld:
         if owner in p.sso_orgs and not token_in_url:
             return "sso"
         if verb == "push":
+            account = (p.ssh_account or p.login).lower()
+            if url.startswith("git@") and account != owner.lower():
+                return "denied"
             if token_in_url and p.pushes_workflows and "workflow" not in p.token_scopes:
                 return "workflow_scope"
             return "ok"
@@ -397,7 +453,11 @@ def _stub_scanner():
 
 
 def drive(persona, argv, *, tmp_path, monkeypatch, capsys, cwd=None, plan="free"):
-    """Run `gh-safe-repo <argv> --yes` as `persona`; return an Outcome."""
+    """Run `gh-safe-repo <argv> --yes` as `persona`; return an Outcome.
+
+    `new`/`push`/`copy` run through the stubbed plugins below. `fix`/`audit`
+    are only driven to their access checks, which come before any plugin.
+    """
     from gh_safe_repo.cli import main
     from gh_safe_repo.diff import Plan
     from gh_safe_repo.verify import Verification
@@ -417,6 +477,7 @@ def drive(persona, argv, *, tmp_path, monkeypatch, capsys, cwd=None, plan="free"
     ini.write_text("\n".join(lines) + "\n")
 
     world = FakeWorld(persona, plan=plan)
+    yes = [] if argv[0] == "audit" else ["--yes"]    # audit never prompts
     mod = "gh_safe_repo.commands.create"
     plugin_names = ("RepositoryPlugin", "ActionsPlugin", "BranchProtectionPlugin",
                     "SecurityPlugin", "TagProtectionPlugin", "ReleasesPlugin")
@@ -424,7 +485,7 @@ def drive(persona, argv, *, tmp_path, monkeypatch, capsys, cwd=None, plan="free"
                patch(f"{mod}.SecurityScanner", return_value=_stub_scanner()),
                patch(f"{mod}.actions_usage.plan_warnings", return_value=[]),
                patch(f"{mod}.verify_create", return_value=Verification()),
-               patch("sys.argv", ["gh-safe-repo", *argv, "--yes", "--config", str(ini)])]
+               patch("sys.argv", ["gh-safe-repo", *argv, *yes, "--config", str(ini)])]
     plugins = {name: patch(f"{mod}.{name}") for name in plugin_names}
     for p in patches:
         p.start()

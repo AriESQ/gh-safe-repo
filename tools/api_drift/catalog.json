@@ -4,8 +4,8 @@
   "spec_source": "github/rest-api-description descriptions/api.github.com/api.github.com.2022-11-28.json",
   "snapshot": {
     "info_version": "1.1.4",
-    "taken": "2026-10-27",
-    "source_ref": "github/rest-api-description@a5c38c137866bd959dcb7a5457c5181ee1224c0f"
+    "taken": "2026-12-14",
+    "source_ref": "github/rest-api-description@b773c8cab42a20659b8aa3a5f26704a23e7bebb2"
   },
   "endpoints": [
     {
@@ -29,7 +29,7 @@
         "status_codes": ["201", "304", "400", "401", "403", "404", "422"],
         "response_fields": ["allow_auto_merge", "allow_forking", "allow_merge_commit", "allow_rebase_merge", "allow_squash_merge", "allow_update_branch", "anonymous_access_enabled", "archive_url", "archived", "assignees_url", "blobs_url", "branches_url", "clone_url", "code_of_conduct", "collaborators_url", "comments_url", "commits_url", "compare_url", "contents_url", "contributors_url", "created_at", "custom_properties", "default_branch", "delete_branch_on_merge", "deployments_url", "description", "disabled", "downloads_url", "events_url", "fork", "forks", "forks_count", "forks_url", "full_name", "git_commits_url", "git_refs_url", "git_tags_url", "git_url", "has_discussions", "has_downloads", "has_issues", "has_pages", "has_projects", "has_pull_requests", "has_wiki", "homepage", "hooks_url", "html_url", "id", "is_template", "issue_comment_url", "issue_events_url", "issues_url", "keys_url", "labels_url", "language", "languages_url", "license", "master_branch", "merge_commit_message", "merge_commit_title", "merges_url", "milestones_url", "mirror_url", "name", "network_count", "node_id", "notifications_url", "open_issues", "open_issues_count", "organization", "owner", "parent", "permissions", "private", "pull_request_creation_policy", "pulls_url", "pushed_at", "releases_url", "security_and_analysis", "size", "source", "squash_merge_commit_message", "squash_merge_commit_title", "ssh_url", "stargazers_count", "stargazers_url", "statuses_url", "subscribers_count", "subscribers_url", "subscription_url", "svn_url", "tags_url", "teams_url", "temp_clone_token", "template_repository", "topics", "trees_url", "updated_at", "url", "use_squash_pr_title_as_default", "visibility", "watchers", "watchers_count", "web_commit_signoff_required"],
         "response_required": ["archive_url", "archived", "assignees_url", "blobs_url", "branches_url", "clone_url", "collaborators_url", "comments_url", "commits_url", "compare_url", "contents_url", "contributors_url", "created_at", "default_branch", "deployments_url", "description", "disabled", "downloads_url", "events_url", "fork", "forks", "forks_count", "forks_url", "full_name", "git_commits_url", "git_refs_url", "git_tags_url", "git_url", "has_discussions", "has_issues", "has_pages", "has_projects", "has_wiki", "homepage", "hooks_url", "html_url", "id", "issue_comment_url", "issue_events_url", "issues_url", "keys_url", "labels_url", "language", "languages_url", "license", "merges_url", "milestones_url", "mirror_url", "name", "network_count", "node_id", "notifications_url", "open_issues", "open_issues_count", "owner", "private", "pulls_url", "pushed_at", "releases_url", "size", "ssh_url", "stargazers_count", "stargazers_url", "statuses_url", "subscribers_count", "subscribers_url", "subscription_url", "svn_url", "tags_url", "teams_url", "trees_url", "updated_at", "url", "watchers", "watchers_count"],
-        "request_fields": ["allow_auto_merge", "allow_merge_commit", "allow_rebase_merge", "allow_squash_merge", "auto_init", "delete_branch_on_merge", "description", "gitignore_template", "has_discussions", "has_downloads", "has_issues", "has_projects", "has_wiki", "homepage", "is_template", "license_template", "merge_commit_message", "merge_commit_title", "name", "private", "squash_merge_commit_message", "squash_merge_commit_title", "team_id"],
+        "request_fields": ["allow_auto_merge", "allow_merge_commit", "allow_rebase_merge", "allow_squash_merge", "auto_init", "delete_branch_on_merge", "description", "gitignore_template", "has_discussions", "has_downloads", "has_issues", "has_projects", "has_wiki", "hash_algorithm", "homepage", "is_template", "license_template", "merge_commit_message", "merge_commit_title", "name", "private", "squash_merge_commit_message", "squash_merge_commit_title", "team_id"],
         "request_required": ["name"],
         "deprecated": false
       }
@@ -186,7 +186,7 @@
         "evidence": "docs/2026-10-22_github-api-read-shapes.md; docs/2026-11-01_security-settings-availability.md"
       },
       "spec": {
-        "status_codes": ["204"],
+        "status_codes": ["202", "204"],
         "response_fields": [],
         "response_required": [],
         "request_fields": [],

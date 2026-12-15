@@ -34,6 +34,10 @@ from unittest.mock import MagicMock, patch
 
 REAL_RUN = subprocess.run
 
+# URL forms the tool produces for github.com: SSH, plain HTTPS, and
+# token-injected HTTPS (https://x-access-token:TOKEN@github.com/...).
+_GITHUB_URL = re.compile(r"^(?:git@github\.com:|https://(?:[^@/]+@)?github\.com/)")
+
 # Env vars that change git or gh behaviour. Cleared before every persona run
 # so the developer's or CI runner's own values never leak in (#137).
 CLEARED_ENV = (
@@ -299,7 +303,7 @@ class FakeWorld:
             return self._connect("push", url, where, env, argv, kwargs)
         if sub == "clone":
             positional = [a for a in rest if not a.startswith("-")]
-            if positional and "github.com" in positional[0]:
+            if positional and _GITHUB_URL.match(positional[0]):
                 url, dest = positional[0], positional[1]
                 result = self._connect("clone", url, where, env, argv, kwargs)
                 if result.returncode:

@@ -1464,3 +1464,52 @@ repo's Actions policy, the artifact round trip, `gh release view`'s
   `--mirror` recovery failed exactly like the original run.
 - `tests/test_github_client.py` runs the real `copy_repo` against local repos
   with pull refs, patching only `GitTransport.remote_url` to return paths.
+
+## Forks: GitHub Holds Workflows, the API Says `enabled: true` (#186)
+
+- GitHub's docs: "Workflows don't run in forked repositories by default. You
+  must enable GitHub Actions in the **Actions** tab of the forked repository"
+  (`data/reusables/developer-site/pull_request_forked_repos_link.md`).
+  Scheduled workflows are disabled on public forks too
+  (`data/reusables/actions/scheduled-workflows-disabled.md`).
+- What the docs leave out, seen live on fresh public forks in an org (2026-12-20):
+  - The Actions tab shows "Workflows aren't being run on this forked
+    repository … we have disabled them from running on this fork" and an
+    "I understand my workflows, go ahead and enable them" button. Settings →
+    Actions → General shows "Allow all actions" throughout.
+  - `GET /actions/permissions` returns `enabled: true`, `allowed_actions: all`.
+    The hold isn't in any permissions field.
+  - The held workflows have **no** record in `GET /actions/workflows`
+    (`total_count: 0`), even though the default branch has workflow files.
+    The `disabled_fork` workflow state in the REST description didn't appear:
+    there was no record to carry a state.
+- `PUT /actions/permissions` releases the hold. `fix` sends it with
+  `"enabled": true` (required by the endpoint) to change `allowed_actions`.
+  The security log then shows `repo.actions_enabled` with the same
+  `request_id` as `repo.update_actions_settings`. Every workflow record
+  appears in that second as `active`, and the Actions tab drops the banner.
+  `audit` (reads only) leaves the hold in place.
+- So "tighten the policy" on a fork means "arm upstream's workflows". This
+  is the same trap as #94 (changing the policy on a disabled repo switches it
+  on), except the API reads `enabled: true` here, so the existing disabled
+  check never fires.
+- Hold signature for detection: `fork: true` + workflow files on the default
+  branch + zero workflow records. Not yet isolated: whether the
+  selected-actions, workflow-permissions or fork-PR-approval PUTs release
+  the hold on their own, and how private forks look.
+- No other API shows the hold either. GraphQL (`fpt` schema) has
+  `Workflow.state` with `DISABLED_FORK`, but `Repository` has no `workflows`
+  connection (the only one is on `ProjectV2`) and no Actions settings, so a
+  held fork with no workflow records or runs has nothing to query. REST
+  `2026-03-10` matches `2022-11-28` for `actions/permissions` (`enabled` is
+  still required in the PUT), `actions/workflows` and `.../enable`. `gh`
+  pins `X-GitHub-Api-Version: 2022-11-28` (`cli/api/http_client.go`), and the
+  tool doesn't override it. The hold isn't in any API description, so it can
+  change without a version bump: keep a post-apply "workflow count rose"
+  check as a general guard.
+- Investigation aids: the personal security log (Settings → Security log)
+  takes `repo:"owner/name"` (quoted, or `/` escaped; unquoted matches
+  nothing) and exports newline-delimited JSON. Exports carry `hashed_token`
+  (a one-way hash of the gh token, not a credential), `token_id`,
+  `token_scopes` and `user_agent`, but no IPs. `request_id` ties together
+  events from one API call.

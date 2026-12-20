@@ -376,10 +376,11 @@ def format_plan_json(plan, verification=None):
     Every change carries the merge context: ``tier`` ("security" /
     "preference" / null), ``github_default`` (what a fresh repo holds, null
     when unknown) and ``weakened`` (true on an UPDATE that restores a
-    security control someone relaxed). ``summary`` gains ``"preserve"`` when
-    the plan has PRESERVE rows. ``warnings`` (always present, often empty)
-    is the plan's advisory list (#111), e.g. actions a policy change would
-    block; warnings never change what is applied or the exit code.
+    security control someone relaxed below GitHub's default). ``summary``
+    gains ``"preserve"`` when the plan has PRESERVE rows. ``warnings``
+    (always present, often empty) is the plan's advisory list (#111), e.g.
+    actions a policy change would block; warnings never change what is
+    applied or the exit code.
     """
     counts = plan.count_by_type()
     doc = {

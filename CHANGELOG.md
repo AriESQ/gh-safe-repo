@@ -9,6 +9,14 @@ since the initial release.
 
 ## [Unreleased]
 
+### Fixed
+- `fix`/`audit` no longer mark a row `⚠ weakened from default` (`"weakened":
+  true` in `--json`) when the repo's value is stricter than GitHub's default
+  but weaker than the configured one, e.g. `fork_pr_approval_policy =
+  first_time_contributors` (#185). The marker now means what it says: the
+  current value is weaker than GitHub's default. The row is still an
+  `UPDATE`.
+
 ## [0.16.0] - 2026-12-13
 
 ### Added

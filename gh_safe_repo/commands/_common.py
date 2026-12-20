@@ -12,7 +12,7 @@ from typing import Optional
 
 from ..config_manager import ConfigManager
 from ..diff import Change, ChangeCategory, ChangeType, Plan
-from ..display import safe_display
+from ..display import display_width, pad, safe_display
 from ..errors import APIError, AuthError, ConfigError
 from ..github_client import GitHubClient
 from ..security_scanner import FindingCategory, SecurityScanner, Severity, _view_hint
@@ -514,13 +514,15 @@ def _print_banner(title, inner, colour, file=None):
     out = file or sys.stdout
     # Banner lines can name a local branch or path: sanitize before measuring.
     inner = "\n".join(safe_display(line) for line in inner.split("\n"))
-    width = max(len(line) for line in inner.splitlines()) + 2
+    # Measure in terminal columns, not code points: a branch name or path
+    # can hold CJK or emoji (two columns each).
+    width = max(display_width(line) for line in inner.splitlines()) + 2
     # Content rows are "│ " + width + " │" = width + 4 columns; match them.
-    top    = f"╭─ {title} " + "─" * (width - len(title) - 1) + "╮"
+    top    = f"╭─ {title} " + "─" * (width - display_width(title) - 1) + "╮"
     bottom = "╰" + "─" * (width + 2) + "╯"
     print(f"\n{colour}{top}{_RESET}", file=out)
     for line in inner.splitlines():
-        print(f"{colour}│{_RESET} {line.ljust(width)} {colour}│{_RESET}", file=out)
+        print(f"{colour}│{_RESET} {pad(line, width)} {colour}│{_RESET}", file=out)
     print(f"{colour}{bottom}{_RESET}\n", file=out)
 
 

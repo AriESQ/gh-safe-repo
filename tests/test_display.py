@@ -28,7 +28,7 @@ from gh_safe_repo.commands._common import (
 )
 from gh_safe_repo.config_manager import ConfigManager
 from gh_safe_repo.diff import Change, ChangeCategory, ChangeType, Plan, PlanWarning
-from gh_safe_repo.display import safe_display
+from gh_safe_repo.display import display_width, pad, safe_display
 from gh_safe_repo.errors import APIError
 from gh_safe_repo.git_transport import GitTransport
 from gh_safe_repo.github_client import LocalWiring
@@ -464,7 +464,7 @@ class TestBannerBorders:
     def _widths(self, out):
         lines = [self.ANSI.sub("", l) for l in out.splitlines() if l.strip()]
         assert lines[0].startswith("╭") and lines[-1].startswith("╰")
-        return {len(l) for l in lines}
+        return {display_width(l) for l in lines}
 
     @pytest.mark.parametrize("coloured", [False, True])
     @pytest.mark.parametrize("call", [
@@ -482,3 +482,27 @@ class TestBannerBorders:
         out = capsys.readouterr().out
         assert ("\x1b[" in out) is coloured
         assert len(self._widths(out)) == 1
+
+    @pytest.mark.parametrize("branch", ["feat/日本語", "feat/🚀", "cafe\u0301"])
+    def test_wide_and_combining_characters(self, capsys, monkeypatch, branch):
+        """A branch name in the banner can take 2 columns (CJK, emoji) or 0
+        (combining mark) per code point; the borders follow the columns."""
+        for name in TOOL_CODES:
+            monkeypatch.setattr(_common, name, "")
+        print_success("me", "repo", local_push=True, wiring=LocalWiring(branch=branch))
+        out = capsys.readouterr().out
+        assert branch in out
+        assert len(self._widths(out)) == 1
+
+
+class TestDisplayWidth:
+    @pytest.mark.parametrize("text, width", [
+        ("", 0), ("abc", 3), ("日本", 4), ("🚀", 2), ("cafe\u0301", 4),
+        ("⚠", 1),
+    ])
+    def test_width(self, text, width):
+        assert display_width(text) == width
+
+    def test_pad(self):
+        assert pad("日本", 6) == "日本  "
+        assert pad("abcdef", 3) == "abcdef"

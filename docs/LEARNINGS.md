@@ -1497,6 +1497,16 @@ repo's Actions policy, the artifact round trip, `gh release view`'s
   branch + zero workflow records. Not yet isolated: whether the
   selected-actions, workflow-permissions or fork-PR-approval PUTs release
   the hold on their own, and how private forks look.
+- No other API shows the hold either. GraphQL (`fpt` schema) has
+  `Workflow.state` with `DISABLED_FORK`, but `Repository` has no `workflows`
+  connection (the only one is on `ProjectV2`) and no Actions settings, so a
+  held fork with no workflow records or runs has nothing to query. REST
+  `2026-03-10` matches `2022-11-28` for `actions/permissions` (`enabled` is
+  still required in the PUT), `actions/workflows` and `.../enable`. `gh`
+  pins `X-GitHub-Api-Version: 2022-11-28` (`cli/api/http_client.go`), and the
+  tool doesn't override it. The hold isn't in any API description, so it can
+  change without a version bump: keep a post-apply "workflow count rose"
+  check as a general guard.
 - Investigation aids: the personal security log (Settings → Security log)
   takes `repo:"owner/name"` (quoted, or `/` escaped; unquoted matches
   nothing) and exports newline-delimited JSON. Exports carry `hashed_token`

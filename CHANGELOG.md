@@ -9,6 +9,12 @@ since the initial release.
 
 ## [Unreleased]
 
+## [0.16.2] - 2026-12-21
+
+### Changed
+- Source code is formatted with Black (#190). No change in behaviour;
+  this release gives the reformatted code its own version number.
+
 ## [0.16.1] - 2026-12-21
 
 ### Fixed

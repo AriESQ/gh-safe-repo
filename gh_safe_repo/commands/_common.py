@@ -12,7 +12,7 @@ from typing import Optional
 
 from ..config_manager import ConfigManager
 from ..diff import Change, ChangeCategory, ChangeType, Plan
-from ..display import safe_display
+from ..display import display_width, pad, safe_display
 from ..errors import APIError, AuthError, ConfigError
 from ..github_client import GitHubClient
 from ..security_scanner import FindingCategory, SecurityScanner, Severity, _view_hint
@@ -376,10 +376,11 @@ def format_plan_json(plan, verification=None):
     Every change carries the merge context: ``tier`` ("security" /
     "preference" / null), ``github_default`` (what a fresh repo holds, null
     when unknown) and ``weakened`` (true on an UPDATE that restores a
-    security control someone relaxed). ``summary`` gains ``"preserve"`` when
-    the plan has PRESERVE rows. ``warnings`` (always present, often empty)
-    is the plan's advisory list (#111), e.g. actions a policy change would
-    block; warnings never change what is applied or the exit code.
+    security control someone relaxed below GitHub's default). ``summary``
+    gains ``"preserve"`` when the plan has PRESERVE rows. ``warnings``
+    (always present, often empty) is the plan's advisory list (#111), e.g.
+    actions a policy change would block; warnings never change what is
+    applied or the exit code.
     """
     counts = plan.count_by_type()
     doc = {
@@ -513,13 +514,15 @@ def _print_banner(title, inner, colour, file=None):
     out = file or sys.stdout
     # Banner lines can name a local branch or path: sanitize before measuring.
     inner = "\n".join(safe_display(line) for line in inner.split("\n"))
-    width = max(len(line) for line in inner.splitlines()) + 2
+    # Measure in terminal columns, not code points: a branch name or path
+    # can hold CJK or emoji (two columns each).
+    width = max(display_width(line) for line in inner.splitlines()) + 2
     # Content rows are "│ " + width + " │" = width + 4 columns; match them.
-    top    = f"╭─ {title} " + "─" * (width - len(title) - 1) + "╮"
+    top    = f"╭─ {title} " + "─" * (width - display_width(title) - 1) + "╮"
     bottom = "╰" + "─" * (width + 2) + "╯"
     print(f"\n{colour}{top}{_RESET}", file=out)
     for line in inner.splitlines():
-        print(f"{colour}│{_RESET} {line.ljust(width)} {colour}│{_RESET}", file=out)
+        print(f"{colour}│{_RESET} {pad(line, width)} {colour}│{_RESET}", file=out)
     print(f"{colour}{bottom}{_RESET}\n", file=out)
 
 

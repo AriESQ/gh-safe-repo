@@ -743,15 +743,18 @@ and fail the run with exit 3. `verify()` / `verify_plugins()` take
 re-read is judged exactly as the plan was. `create` passes nothing.
 
 **`⚠ weakened` fires less often than the design example suggests.** The flag
-needs the current value to differ from GitHub's default *and* be weaker than
-ours. For most security settings GitHub's default is already the weakest
-state (`allow_force_pushes = true`, `required_approving_reviews = 0`,
+needs the current value to be weaker than GitHub's default (and, so the row
+is an `UPDATE` at all, not stricter than ours). Until #185 it compared the
+current value with *ours*, so a value tightened part of the way (e.g.
+`fork_pr_approval_policy = first_time_contributors`, between the default
+`first_time_contributors_new_to_github` and ours) was labelled weakened. For
+most security settings GitHub's default is already the weakest state
+(`allow_force_pushes = true`, `required_approving_reviews = 0`,
 `allowed_actions = all`, `default_workflow_permissions = write`), so a weak
 current value equals the default and is a plain `UPDATE` ("nobody chose
 it"). The marker appears where the default is not the weakest value:
-`verified_allowed` (default `false`), `patterns_allowed` (default empty, a
-superset is weaker), and any setting where the user's config asks for more
-than the safe default. The doc's `allow_force_pushes ... ⚠ weakened` line is
+`verified_allowed` (default `false`) and `patterns_allowed` (default empty,
+a superset is weaker). The doc's `allow_force_pushes ... ⚠ weakened` line is
 not reproducible under the base/theirs/ours definition and was not forced.
 
 **Security plugin base is "off".** GitHub turns some toggles on by itself

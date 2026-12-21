@@ -291,7 +291,8 @@ or your config (ours).
 | Still GitHub's default | any | `UPDATE`. Nobody chose it |
 | Changed from the default | preference | `PRESERVE`. Someone chose it; the value is kept |
 | Changed from the default, stricter than ours | security | `PRESERVE`. Never weakens a stricter posture |
-| Changed from the default, weaker than ours | security | `UPDATE`, marked `⚠ weakened from default` |
+| Changed from the default, weaker than ours and than the default | security | `UPDATE`, marked `⚠ weakened from default` |
+| Changed from the default, between the default and ours | security | `UPDATE`. Someone tightened it, but not as far as ours |
 
 Security-tier settings are branch and tag protection rules, Actions
 enforcement (`allowed_actions`, SHA pinning, workflow permissions, fork PR
@@ -549,7 +550,7 @@ from [What `fix` leaves alone](#what-fix-leaves-alone): `tier` (`security`,
 `preference`, or `null` for rows that are not a per-key setting),
 `github_default` (what a new repo holds; `null` when not applicable) and
 `weakened` (`true` on an `UPDATE` that restores a security control someone
-relaxed).
+relaxed below GitHub's default).
 
 `--json` documents are ASCII: control and non-ASCII characters in file names
 and other values are JSON-escaped (`\u001b`), and parse back to the exact

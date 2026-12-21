@@ -70,3 +70,25 @@ def safe_display(value, *, multiline: bool = False) -> str:
         else:
             out.append(ch)
     return "".join(out)
+
+
+def display_width(text: str) -> int:
+    """Terminal columns `text` takes, for lining up a box or a column.
+
+    `len()` counts code points: a CJK character or an emoji takes two
+    columns, and a combining mark or variation selector takes none. Meant for
+    `safe_display()` output (no control or formatting characters left).
+    East Asian "ambiguous" characters (e.g. ⚠) count as one, as in a
+    non-CJK locale.
+    """
+    width = 0
+    for ch in text:
+        if unicodedata.combining(ch) or unicodedata.category(ch) in ("Mn", "Me"):
+            continue
+        width += 2 if unicodedata.east_asian_width(ch) in ("W", "F") else 1
+    return width
+
+
+def pad(text: str, width: int) -> str:
+    """`text.ljust(width)`, counting terminal columns (`display_width`)."""
+    return text + " " * max(0, width - display_width(text))

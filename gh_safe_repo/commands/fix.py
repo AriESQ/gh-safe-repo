@@ -95,9 +95,14 @@ def apply_merge_policy(plan, config, all_=False):
     - theirs != base ("conflict"):
         preference tier                     → PRESERVE
         security tier, theirs stricter      → PRESERVE
-        security tier, theirs weaker        → UPDATE, weakened=True
+        security tier, otherwise            → UPDATE
       except when the user's INI file declares the section: explicit config
-      wins, the row stays UPDATE (still flagged weakened where that holds).
+      wins, the row stays UPDATE.
+
+    ``weakened`` is set on a security-tier UPDATE whose current value is
+    weaker than the *base* (someone relaxed a control below GitHub's
+    default), not merely weaker than ours: a value between the base and ours
+    was tightened, not relaxed, and is updated without the marker (#185).
 
     A dependent setting (``DEPENDENT_SETTINGS``, e.g. the selected-actions
     sub-settings under ``allowed_actions``) whose parent was preserved at a
@@ -116,7 +121,7 @@ def apply_merge_policy(plan, config, all_=False):
             resolved.append(c)
             continue
         section = c.category.value
-        weaker = c.tier == SECURITY and is_stricter(section, c.key, c.new, c.old)
+        weaker = c.tier == SECURITY and is_stricter(section, c.key, c.github_default, c.old)
         if config.is_declared(section):
             resolved.append(replace(c, weakened=weaker))
         elif c.tier == PREFERENCE:

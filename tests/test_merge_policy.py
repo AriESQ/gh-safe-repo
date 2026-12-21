@@ -314,10 +314,33 @@ class TestMergeTable:
         assert c.type == ChangeType.UPDATE
         assert c.weakened is True
 
-    def test_security_weaker_enum_is_flagged(self):
-        c = self._one(update(ChangeCategory.ACTIONS, "allowed_actions", "selected", "local_only",
-                             tier=SECURITY, default="all"))
+    def test_security_weaker_than_default_list_is_flagged(self):
+        # Default: no patterns. A human whitelisted one; ours says none.
+        c = self._one(update(ChangeCategory.ACTIONS, "patterns_allowed", ["acme/*"], [],
+                             tier=SECURITY, default=""))
         assert c.type == ChangeType.UPDATE and c.weakened is True
+
+    # #185: theirs sits between base and ours. It is stricter than GitHub's
+    # default (someone tightened it) but weaker than ours: update it, and do
+    # not claim a control was relaxed.
+    @pytest.mark.parametrize("key, theirs, ours, default", [
+        ("fork_pr_approval_policy", "first_time_contributors", "all_external_contributors",
+         "first_time_contributors_new_to_github"),
+        ("allowed_actions", "selected", "local_only", "all"),
+    ])
+    def test_security_between_default_and_ours_is_unflagged(self, key, theirs, ours, default):
+        c = self._one(update(ChangeCategory.ACTIONS, key, theirs, ours,
+                             tier=SECURITY, default=default))
+        assert c.type == ChangeType.UPDATE and c.weakened is False
+
+    def test_declared_section_between_default_and_ours_is_unflagged(self, tmp_path):
+        config = make_config("[actions]\nfork_pr_approval_policy = all_external_contributors\n",
+                             tmp_path)
+        c = self._one(update(ChangeCategory.ACTIONS, "fork_pr_approval_policy",
+                             "first_time_contributors", "all_external_contributors",
+                             tier=SECURITY, default="first_time_contributors_new_to_github"),
+                      config)
+        assert c.type == ChangeType.UPDATE and c.weakened is False
 
     def test_security_without_direction_is_applied_unflagged(self):
         c = self._one(update(ChangeCategory.TAG_PROTECTION, "protected_tags", "v*", "*",

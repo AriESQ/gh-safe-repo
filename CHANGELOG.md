@@ -9,6 +9,8 @@ since the initial release.
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-21
+
 ### Fixed
 - `fix`/`audit` no longer mark a row `⚠ weakened from default` (`"weakened":
   true` in `--json`) when the repo's value is stricter than GitHub's default

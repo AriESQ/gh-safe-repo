@@ -522,7 +522,7 @@ def fix_client(actions_state, files, *, fork=False, records=None):
 
     `records` is the successive answers to GET actions/workflows, each a list
     of workflow paths (the last one repeats); by default every workflow file
-    has a record (not a held fork, #186).
+    has a record (not a fork whose workflows are not enabled yet, #186).
     """
     client = api_client(files)
     serve_files = client.get_json.side_effect

@@ -325,8 +325,10 @@ on this fork are not enabled yet; changing the Actions policy would enable
 them`, prefixed `fork_workflows_not_enabled:`) and nothing is written. A
 fork whose workflows are not enabled runs none of them, which is stricter
 than any policy, so this is not drift. This is a different state from
-Actions turned off in settings (above). Once you enable the workflows
-yourself, `fix` applies the policy as usual.
+Actions turned off in settings (above). `audit` and `fix` also print a
+notice saying so (a `fork_workflows_not_enabled` warning in `--json`),
+even when everything else is compliant; the exit code is unchanged. Once
+you enable the workflows yourself, `fix` applies the policy as usual.
 
 After any Actions write, gh-safe-repo compares the repo's workflow records
 with what it read just before the write. If workflows became active, it
@@ -559,7 +561,9 @@ or the exit code. `kind` is one of `whitelist_pattern_removed` (`pattern`),
 `reusable_workflow` / `docker`, `workflow`, `file` (differs from `workflow`
 for a step inside a local composite action), `line`, `reasons[]`, optional
 `pin`), or `actions_scan_skipped` (`reason`: `copy --dry-run`, or the
-workflows could not be read). A real run can add
+workflows could not be read), or `fork_workflows_not_enabled` (no extra
+fields): the repo is a fork whose workflows are not enabled yet and its
+Actions settings were skipped (#186). A real run can add
 `actions_workflows_activated` (`workflows`): the Actions writes made those
 workflows active (#186). Under `--json --yes` the warnings are also
 printed on stderr.

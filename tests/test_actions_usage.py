@@ -681,15 +681,31 @@ class TestForkWorkflowsNotEnabledIntegration:
         actions = [c for c in doc["changes"] if c["category"] == "actions"]
         assert actions and all(c["type"] == "skip" for c in actions)
         assert all(c["reason"].startswith("fork_workflows_not_enabled:") for c in actions)
-        # No policy change planned, so no "would block" scan either.
-        assert doc["warnings"] == []
+        # Only the notice: no policy change planned, so no "would block" scan.
+        assert [w["kind"] for w in doc["warnings"]] == ["fork_workflows_not_enabled"]
+        assert "not enabled yet" in doc["warnings"][0]["message"]
         assert not client.call_json.called
+
+    def test_audit_compliant_one_liner_still_shows_the_notice(self, capsys):
+        client = fix_client({"allowed_actions": "all"}, WF, fork=True, records=[[]])
+        code = run_fix(["audit", "alice/demo"], client, make_config())
+        out = capsys.readouterr().out
+        assert code == 0
+        assert "All settings compliant." in out
+        assert "workflows are not enabled yet" in out
+
+    def test_no_notice_on_a_fork_with_enabled_workflows(self, capsys):
+        client = fix_client({"allowed_actions": "all"}, WF, fork=True)
+        run_fix(["audit", "alice/demo", "--json"], client, make_config())
+        doc = json.loads(capsys.readouterr().out)
+        assert "fork_workflows_not_enabled" not in [w["kind"] for w in doc["warnings"]]
 
     def test_fix_on_fork_not_enabled_writes_nothing(self, capsys):
         client = fix_client({"allowed_actions": "all"}, WF, fork=True, records=[[]])
         code = run_fix(["fix", "alice/demo", "--yes"], client, make_config())
         assert code == 0
         assert not client.call_json.called
+        assert "workflows are not enabled yet" in capsys.readouterr().out
 
     def test_fix_warns_when_writes_activate_workflows(self, capsys):
         client = fix_client({"allowed_actions": "all"}, WF,

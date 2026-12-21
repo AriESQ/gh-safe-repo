@@ -8,7 +8,7 @@ from ..config_manager import DEPENDENT_SETTINGS, PREFERENCE, SECURITY, is_strict
 from ..diff import ChangeType, Plan
 from ..display import safe_display
 from ..errors import APIError, SafeRepoError
-from ..plugins.actions import ActionsPlugin
+from ..plugins.actions import ActionsPlugin, fork_workflows_not_enabled_warning
 from ..plugins.branch_protection import BranchProtectionPlugin
 from ..plugins.releases import ReleasesPlugin
 from ..plugins.repository import RepositoryPlugin
@@ -260,6 +260,10 @@ def run(args, audit=False):
             error(f"Planning failed: {e}")
             sys.exit(1)
         if plugin is actions_plugin:
+            # #186: say so when the Actions rows were skipped because the
+            # fork's workflows are not enabled yet (advisory; exit unchanged).
+            if (current_state or {}).get("fork_workflows_not_enabled") is True:
+                full_plan.warnings.append(fork_workflows_not_enabled_warning())
             # #111: an Actions-policy change that blocks actions the repo's
             # workflows use today. Warnings only (replace-and-warn): the rows
             # are applied as planned. Read-only, like the rest of the audit,
@@ -284,6 +288,10 @@ def run(args, audit=False):
         # Weekly-hygiene case: one line, not a table of SKIP rows. PRESERVE
         # rows are still shown: the user should see what was left alone.
         _info(_c(_GREEN, "All settings compliant."))
+        if full_plan.warnings:
+            # Advisory notices (#186) still show; they never change the exit.
+            print()
+            print_plan_warnings(full_plan)
         sys.exit(0)
 
     if json_mode and args.dry_run:

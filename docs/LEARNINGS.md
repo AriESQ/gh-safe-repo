@@ -1533,3 +1533,4 @@ repo's Actions policy, the artifact round trip, `gh release view`'s
 - `[actions] enabled` exists in `SAFE_DEFAULTS` and the example INI, but no
   plugin reads it: there is no `enabled` plan row, and `apply()` always
   sends `"enabled": true`. Declaring `enabled = false` does nothing today.
+  Tracked as its own issue.

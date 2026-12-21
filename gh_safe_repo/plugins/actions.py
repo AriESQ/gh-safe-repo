@@ -603,6 +603,18 @@ class ActionsPlugin(BasePlugin):
             self.client.call_json("PUT", path, {"approval_policy": fork_policy})
 
 
+def fork_workflows_not_enabled_warning() -> PlanWarning:
+    """Notice for `audit`/`fix`: the Actions rows were skipped on this fork."""
+    return PlanWarning(
+        kind=FORK_WORKFLOWS_NOT_ENABLED,
+        message=(
+            "this fork's workflows are not enabled yet, so its Actions settings "
+            "were skipped: changing them would enable the workflows. Enabling "
+            "them is your call, on the fork's Actions tab; then re-run."
+        ),
+    )
+
+
 def workflows_activated_warning(paths) -> PlanWarning:
     """The post-apply guard's warning: workflows the Actions writes armed."""
     return PlanWarning(

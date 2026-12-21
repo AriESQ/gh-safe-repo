@@ -18,7 +18,9 @@ since the initial release.
   files on its default branch and no workflow records, `fix`/`audit` now
   report every `[actions]` row as `SKIP` with a reason starting
   `fork_workflows_not_enabled:` and write nothing. That is not drift:
-  `audit` exits `0` for those rows.
+  `audit` exits `0` for those rows. A notice says so, in the terminal (also
+  under `audit`'s one-line `All settings compliant.`) and as a
+  `fork_workflows_not_enabled` entry in `--json` `warnings`.
 - Every Actions apply (`fix`, `new`, `push`, `copy`) now counts the repo's
   workflow records before and after its writes. If the count rises, it
   warns, naming the workflows that became active, and adds an

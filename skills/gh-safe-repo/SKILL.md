@@ -167,6 +167,10 @@ though the run would succeed:
 - `actions_scan_skipped`: the workflows were not checked (`reason`: `copy
   --dry-run` makes no API calls, or the read failed). For `copy`, the real
   run checks them before its prompt.
+- `fork_workflows_not_enabled`: the repo is a fork whose workflows GitHub
+  has not enabled yet, so every Actions row was skipped (see the `SKIP`
+  rows below). Advisory only; the exit code is unchanged, and `audit` can
+  still exit `0`. Pass it on to the user; do not enable the workflows.
 - `actions_workflows_activated` (`workflows`): added after a real run when
   the Actions writes made those workflows active that were not before
   (e.g. a fork's workflows that were not enabled yet). They may now run on

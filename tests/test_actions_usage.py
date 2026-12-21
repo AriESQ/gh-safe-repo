@@ -517,12 +517,23 @@ REPO = {
 }
 
 
-def fix_client(actions_state, files):
-    """Client for a real ActionsPlugin + workflow reads; everything else mocked."""
+def fix_client(actions_state, files, *, fork=False, records=None):
+    """Client for a real ActionsPlugin + workflow reads; everything else mocked.
+
+    `records` is the successive answers to GET actions/workflows, each a list
+    of workflow paths (the last one repeats); by default every workflow file
+    has a record (not a held fork, #186).
+    """
     client = api_client(files)
     serve_files = client.get_json.side_effect
+    wf_paths = sorted(p for p in files if p.startswith(".github/workflows/"))
+    answers = list(records) if records is not None else [wf_paths]
 
     def get_json(endpoint):
+        if "/actions/workflows?" in endpoint:
+            paths = answers.pop(0) if len(answers) > 1 else answers[0]
+            return {"total_count": len(paths),
+                    "workflows": [{"path": p, "state": "active"} for p in paths]}
         if endpoint.endswith("/actions/permissions"):
             return {"allowed_actions": actions_state.get("allowed_actions", "all"),
                     "sha_pinning_required": actions_state.get("sha_pinning_required", False)}
@@ -539,7 +550,7 @@ def fix_client(actions_state, files):
         return serve_files(endpoint)
 
     client.get_json.side_effect = get_json
-    client.get_repo_data.return_value = dict(REPO)
+    client.get_repo_data.return_value = dict(REPO, fork=fork)
     return client
 
 
@@ -657,3 +668,36 @@ class TestCreateIntegration:
         assert doc["warnings"][0]["branch"] == "main"
         assert "pin" not in doc["warnings"][0]["actions"][0]   # no API calls in dry run
         assert not client.get_json.called and not client.call_api.called
+
+
+class TestForkWorkflowsNotEnabledIntegration:
+    """#186 through `audit`/`fix` with a real ActionsPlugin."""
+
+    def test_audit_fork_not_enabled_is_compliant_and_marked(self, capsys):
+        client = fix_client({"allowed_actions": "all"}, WF, fork=True, records=[[]])
+        code = run_fix(["audit", "alice/demo", "--json"], client, make_config())
+        doc = json.loads(capsys.readouterr().out)
+        assert code == 0
+        actions = [c for c in doc["changes"] if c["category"] == "actions"]
+        assert actions and all(c["type"] == "skip" for c in actions)
+        assert all(c["reason"].startswith("fork_workflows_not_enabled:") for c in actions)
+        # No policy change planned, so no "would block" scan either.
+        assert doc["warnings"] == []
+        assert not client.call_json.called
+
+    def test_fix_on_fork_not_enabled_writes_nothing(self, capsys):
+        client = fix_client({"allowed_actions": "all"}, WF, fork=True, records=[[]])
+        code = run_fix(["fix", "alice/demo", "--yes"], client, make_config())
+        assert code == 0
+        assert not client.call_json.called
+
+    def test_fix_warns_when_writes_activate_workflows(self, capsys):
+        client = fix_client({"allowed_actions": "all"}, WF,
+                            records=[[], [".github/workflows/ci.yml"]])
+        client.call_json.return_value = {}
+        run_fix(["fix", "alice/demo", "--yes", "--json"], client, make_config())
+        captured = capsys.readouterr()
+        doc = json.loads(captured.out)
+        activated = [w for w in doc["warnings"] if w["kind"] == "actions_workflows_activated"]
+        assert activated and activated[0]["workflows"] == [".github/workflows/ci.yml"]
+        assert "made these workflows active" in captured.err

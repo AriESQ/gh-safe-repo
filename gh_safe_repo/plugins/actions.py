@@ -6,9 +6,22 @@ Four API calls:
   PUT actions/permissions/selected-actions — github_owned_allowed, verified_allowed, patterns_allowed
   PUT actions/permissions/workflow   — default_workflow_permissions, can_approve_pull_request_reviews
   PUT actions/permissions/fork-pr-contributor-approval — approval_policy
+
+Forks whose workflows are not enabled yet (#186): on a fresh fork GitHub does
+not run upstream's workflows until someone presses "I understand my
+workflows, go ahead and enable them" on the Actions tab. The API does not
+report this (`GET actions/permissions` says `enabled: true`, unlike Actions
+turned off in settings, which reads `enabled: false`), and
+`PUT actions/permissions` enables the workflows. Detected as: `fork: true`,
+workflow files on the default branch, and zero records in
+`GET actions/workflows`. The Actions rows are then SKIPped with a reason
+starting `fork_workflows_not_enabled:`.
+
+Every apply also counts workflow records before and after its writes; a
+rise is recorded in `activated_workflows` for the command to warn about.
 """
 
-from ..diff import Change, ChangeCategory, ChangeType, Plan
+from ..diff import Change, ChangeCategory, ChangeType, Plan, PlanWarning
 from ..errors import APIError
 from .base import BasePlugin
 
@@ -33,6 +46,17 @@ VALID_FORK_PR_POLICIES = {
     "first_time_contributors",
     "all_external_contributors",
 }
+
+
+# Stable marker at the start of the SKIP reason for a fork whose workflows
+# are not enabled yet (#186); agents match on it in --json. Kept as a reason
+# prefix so the JSON schema is unchanged.
+FORK_WORKFLOWS_NOT_ENABLED = "fork_workflows_not_enabled"
+FORK_WORKFLOWS_NOT_ENABLED_REASON = (
+    f"{FORK_WORKFLOWS_NOT_ENABLED}: Workflows on this fork are not enabled "
+    "yet; changing the Actions policy would enable them"
+)
+WORKFLOW_DIR = ".github/workflows"
 
 
 def _parse_bool(value):
@@ -60,9 +84,72 @@ class ActionsPlugin(BasePlugin):
     section = "actions"
     github_defaults = GITHUB_DEFAULTS
 
-    def __init__(self, client, owner, repo, config, is_public=True):
+    def __init__(self, client, owner, repo, config, is_public=True,
+                 is_fork=False, default_branch=None):
         super().__init__(client, owner, repo, config)
         self.is_public = is_public
+        # Only `fix`/`audit` pass these (from the cached GET /repos); a repo
+        # the tool creates is never a fork.
+        self.is_fork = is_fork
+        self.default_branch = default_branch
+        # Set by apply(): workflow paths that gained a record during the
+        # Actions writes (#186 post-apply guard). Empty when none did.
+        self.activated_workflows = []
+
+    # ── forks whose workflows are not enabled yet (#186) ──────────────
+
+    def _workflow_records(self):
+        """``(total_count, [path, ...])`` from GET actions/workflows, or None.
+
+        None means unreadable. The paths come from the first 100 records only;
+        ``total_count`` is the whole count.
+        """
+        path = self.client.repo_path(self.owner, self.repo, "actions/workflows")
+        try:
+            data = self.client.get_json(f"{path}?per_page=100")
+        except APIError:
+            return None
+        if not isinstance(data, dict) or not isinstance(data.get("total_count"), int):
+            return None
+        paths = []
+        for w in data.get("workflows") or []:
+            name = (w.get("path") or w.get("name")) if isinstance(w, dict) else None
+            if isinstance(name, str):
+                paths.append(name)
+        return data["total_count"], paths
+
+    def _workflow_files(self):
+        """Workflow files on the default branch (``.yml``/``.yaml``)."""
+        # Local import: actions_usage imports this module.
+        from ..actions_usage import ApiSource
+        source = ApiSource(self.client, self.owner, self.repo, self.default_branch)
+        return [p for p in source.list_dir(WORKFLOW_DIR) if p.endswith((".yml", ".yaml"))]
+
+    def fork_workflows_not_enabled(self, strict: bool = False) -> bool:
+        """True when this is a fork whose workflows GitHub has not enabled yet.
+
+        Signature: a fork, workflow files on the default branch, and no
+        workflow records (enabled workflows each get one). A read that fails
+        counts as not enabled: a wrong "not enabled" only skips a policy
+        change, a wrong "enabled" arms upstream's workflows. ``strict``
+        raises instead.
+        """
+        if not self.is_fork:
+            return False
+        try:
+            files = self._workflow_files()
+        except APIError:
+            if strict:
+                raise
+            return True
+        if not files:
+            return False
+        records = self._workflow_records()
+        if records is None:
+            if strict:
+                raise APIError("GET actions/workflows could not be read")
+            return True
+        return records[0] == 0
 
     def fetch_current_state(self, strict: bool = False) -> dict:
         perms_path = self.client.repo_path(self.owner, self.repo, "actions/permissions")
@@ -117,6 +204,7 @@ class ActionsPlugin(BasePlugin):
         else:
             state["fork_pr_approval_policy"] = None
 
+        state["fork_workflows_not_enabled"] = self.fork_workflows_not_enabled(strict=strict)
         return state
 
     def plan(self, current_state=None) -> Plan:
@@ -143,6 +231,31 @@ class ActionsPlugin(BasePlugin):
         desired_allowed = settings.get(
             "allowed_actions", GITHUB_DEFAULTS["allowed_actions"]
         )
+
+        # A fork whose workflows are not enabled yet runs none of them, which
+        # is stricter than any policy, and PUT actions/permissions enables
+        # them (#186). Every Actions row is skipped: the other three PUTs are
+        # not yet shown to leave the workflows off. Seam for an opt-in: plan
+        # normally (plus a visible `enabled  not enabled → enabled` row) when
+        # the user asked for it.
+        if is_audit and self._fork_not_enabled_blocks_writes(baseline):
+            keys = ["allowed_actions"]
+            if desired_allowed == "selected":
+                keys += ["github_owned_allowed", "verified_allowed", "patterns_allowed"]
+            keys += [
+                "sha_pinning_required",
+                "default_workflow_permissions",
+                "can_approve_pull_request_reviews",
+                "fork_pr_approval_policy",
+            ]
+            for key in keys:
+                plan.add(Change(
+                    type=ChangeType.SKIP,
+                    category=ChangeCategory.ACTIONS,
+                    key=key,
+                    reason=FORK_WORKFLOWS_NOT_ENABLED_REASON,
+                ))
+            return plan
         current_allowed = baseline.get(
             "allowed_actions", GITHUB_DEFAULTS["allowed_actions"]
         )
@@ -207,6 +320,14 @@ class ActionsPlugin(BasePlugin):
 
         self._plan_workflow_and_fork(plan, settings, baseline, is_audit)
         return plan
+
+    def _fork_not_enabled_blocks_writes(self, baseline) -> bool:
+        """Whether a fork with workflows not enabled yet blocks every Actions write.
+
+        Always true for such a fork today; an opt-in to enable its workflows
+        (a flag or a declared config value, undecided) would return False here.
+        """
+        return bool(baseline.get("fork_workflows_not_enabled"))
 
     def _plan_workflow_and_fork(self, plan, settings, baseline, is_audit):
         """Plan workflow permissions and the fork-PR approval policy."""
@@ -435,6 +556,28 @@ class ActionsPlugin(BasePlugin):
             elif change.key == "fork_pr_approval_policy":
                 fork_policy = change.new
 
+        self.activated_workflows = []
+        if not (perms_body or selected_body or workflow_body or fork_policy is not None):
+            return
+
+        # Post-apply guard (#186): GitHub can keep workflows from running
+        # without saying so in any API field, and an Actions write can enable
+        # them. Count the
+        # workflow records around the writes; a rise means workflows became
+        # active that were not before.
+        before = self._workflow_records()
+        try:
+            self._put_all(perms_body, selected_body, workflow_body, fork_policy)
+        finally:
+            if before is not None:
+                after = self._workflow_records()
+                if after is not None and after[0] > before[0]:
+                    new = sorted(set(after[1]) - set(before[1]))
+                    self.activated_workflows = new or [
+                        f"{after[0] - before[0]} workflow(s)"
+                    ]
+
+    def _put_all(self, perms_body, selected_body, workflow_body, fork_policy):
         if perms_body:
             # enabled is required in the body for this endpoint
             perms_body["enabled"] = True
@@ -458,3 +601,18 @@ class ActionsPlugin(BasePlugin):
                 self.owner, self.repo, "actions/permissions/fork-pr-contributor-approval"
             )
             self.client.call_json("PUT", path, {"approval_policy": fork_policy})
+
+
+def workflows_activated_warning(paths) -> PlanWarning:
+    """The post-apply guard's warning: workflows the Actions writes armed."""
+    return PlanWarning(
+        kind="actions_workflows_activated",
+        message=(
+            "Applying the Actions settings made these workflows active (they "
+            "had no workflow record before, e.g. a fork's workflows that "
+            "were not enabled yet): "
+            + ", ".join(paths)
+            + ". Disable them on the Actions tab if they should not run."
+        ),
+        details={"workflows": list(paths)},
+    )

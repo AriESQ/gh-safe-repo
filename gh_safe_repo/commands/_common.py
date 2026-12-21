@@ -15,6 +15,7 @@ from ..diff import Change, ChangeCategory, ChangeType, Plan
 from ..display import display_width, pad, safe_display
 from ..errors import APIError, AuthError, ConfigError
 from ..github_client import GitHubClient
+from ..plugins.actions import workflows_activated_warning
 from ..security_scanner import FindingCategory, SecurityScanner, Severity, _view_hint
 
 # ANSI escape codes. Blanked out when the output is not a terminal (piped into
@@ -255,6 +256,20 @@ def error(msg):
 def warn(msg):
     """Print a warning to stderr; `msg` is sanitized like error()'s."""
     print(f"{_c(_YELLOW, 'Warning:')} {safe_display(msg, multiline=True)}", file=sys.stderr)
+
+
+def report_activated_workflows(actions_plugin, plan):
+    """Post-apply guard (#186): warn when the Actions writes armed workflows.
+
+    The warning goes to stderr and into ``plan.warnings`` (so ``--json``
+    carries it as ``actions_workflows_activated``).
+    """
+    activated = getattr(actions_plugin, "activated_workflows", None)
+    if not isinstance(activated, list) or not activated:
+        return
+    w = workflows_activated_warning(activated)
+    warn(w.message)
+    plan.warnings.append(w)
 
 
 def print_plan(plan):

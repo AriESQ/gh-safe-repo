@@ -1915,6 +1915,8 @@ class TestApiReadShapes:
         # Workflow permissions are still fixed.
         assert by_key["default_workflow_permissions"].type == ChangeType.UPDATE
         client.call_json.return_value = {}
+        client.get_json.side_effect = None
+        client.get_json.return_value = {"total_count": 0, "workflows": []}
         plugin.apply(plan)
         paths = [c.args[1] for c in client.call_json.call_args_list]
         assert not any(p.endswith("/actions/permissions") for p in paths)
@@ -2150,3 +2152,162 @@ class TestReleasesPlugin:
         plugin.apply(plan)
         v = verify_plugins([(plugin, plan)], sleep=lambda _s: None, delays=())
         assert [(c.key, c.status) for c in v.checks] == [("immutable", "mismatch")]
+
+
+class TestForkWorkflowsNotEnabled:
+    """#186: a fresh fork's workflows are not enabled yet, the API still says
+    `enabled: true`, and PUT actions/permissions enables them."""
+
+    WF_LIST = [{"type": "file", "path": ".github/workflows/ci.yml"},
+               {"type": "file", "path": ".github/workflows/notes.md"}]
+
+    def _client(self, *, files=None, records=([],), perms=None):
+        """Dispatching client: `records` are successive GET actions/workflows
+        answers (lists of paths; the last repeats, an Exception is raised)."""
+        client = make_mock_client()
+        answers = list(records)
+        files = self.WF_LIST if files is None else files
+
+        def get_json(endpoint):
+            if "/actions/workflows?" in endpoint:
+                a = answers.pop(0) if len(answers) > 1 else answers[0]
+                if isinstance(a, Exception):
+                    raise a
+                return {"total_count": len(a), "workflows": [{"path": p} for p in a]}
+            if "/contents/.github/workflows" in endpoint:
+                if isinstance(files, Exception):
+                    raise files
+                return files
+            if endpoint.endswith("/actions/permissions"):
+                return perms or {"enabled": True, "allowed_actions": "all",
+                                 "sha_pinning_required": False}
+            if endpoint.endswith("/actions/permissions/workflow"):
+                return {"default_workflow_permissions": "write",
+                        "can_approve_pull_request_reviews": True}
+            if endpoint.endswith("/actions/permissions/fork-pr-contributor-approval"):
+                return {"approval_policy": "first_time_contributors_new_to_github"}
+            raise AssertionError(endpoint)
+
+        client.get_json.side_effect = get_json
+        client.call_json.return_value = {}
+        return client
+
+    def _plugin(self, client, is_fork=True):
+        return ActionsPlugin(client, "alice", "fork", make_config(),
+                             is_fork=is_fork, default_branch="main")
+
+    def _gets(self, client, part):
+        return [c for c in client.get_json.call_args_list if part in c.args[0]]
+
+    def test_detected_on_fork_with_files_and_no_records(self):
+        client = self._client()
+        state = self._plugin(client).fetch_current_state()
+        assert state["fork_workflows_not_enabled"] is True
+        assert state["enabled"] is True
+        # The contents read is on the default branch.
+        assert self._gets(client, "/contents/.github/workflows?ref=main")
+
+    def test_not_a_fork_makes_no_extra_reads(self):
+        client = self._client()
+        state = self._plugin(client, is_fork=False).fetch_current_state()
+        assert state["fork_workflows_not_enabled"] is False
+        assert not self._gets(client, "/contents/")
+        assert not self._gets(client, "/actions/workflows")
+
+    def test_fork_with_records_is_enabled(self):
+        client = self._client(records=([".github/workflows/ci.yml"],))
+        assert self._plugin(client).fetch_current_state()["fork_workflows_not_enabled"] is False
+
+    @pytest.mark.parametrize("files", [[], APIError("nf", status_code=404),
+                                       [{"type": "file", "path": ".github/workflows/x.md"}]])
+    def test_fork_without_workflow_files_is_not_flagged(self, files):
+        client = self._client(files=files)
+        assert self._plugin(client).fetch_current_state()["fork_workflows_not_enabled"] is False
+        assert not self._gets(client, "/actions/workflows")
+
+    def test_unreadable_records_count_as_not_enabled_unless_strict(self):
+        client = self._client(records=(APIError("boom", status_code=500),))
+        plugin = self._plugin(client)
+        assert plugin.fork_workflows_not_enabled() is True
+        with pytest.raises(APIError):
+            plugin.fork_workflows_not_enabled(strict=True)
+
+    def test_unreadable_contents_count_as_not_enabled_unless_strict(self):
+        client = self._client(files=APIError("boom", status_code=500))
+        plugin = self._plugin(client)
+        assert plugin.fork_workflows_not_enabled() is True
+        with pytest.raises(APIError):
+            plugin.fork_workflows_not_enabled(strict=True)
+
+    def test_plan_skips_every_actions_row_with_marker_and_writes_nothing(self):
+        client = self._client()
+        plugin = self._plugin(client)
+        plan = plugin.plan(current_state=plugin.fetch_current_state())
+        assert {c.key for c in plan.changes} == {
+            "allowed_actions", "github_owned_allowed", "verified_allowed",
+            "patterns_allowed", "sha_pinning_required",
+            "default_workflow_permissions", "can_approve_pull_request_reviews",
+            "fork_pr_approval_policy",
+        }
+        for c in plan.changes:
+            assert c.type == ChangeType.SKIP
+            assert c.reason.startswith("fork_workflows_not_enabled: ")
+            assert "not enabled yet" in c.reason
+        assert plan.actionable_changes == []
+        plugin.apply(plan)
+        client.call_json.assert_not_called()
+
+    def test_local_only_policy_has_no_sub_setting_rows(self):
+        client = self._client()
+        config = make_config({("actions", "allowed_actions"): "local_only"})
+        plugin = ActionsPlugin(client, "alice", "fork", config,
+                               is_fork=True, default_branch="main")
+        plan = plugin.plan(current_state=plugin.fetch_current_state())
+        assert "patterns_allowed" not in {c.key for c in plan.changes}
+        assert all(c.type == ChangeType.SKIP for c in plan.changes)
+
+    def test_actions_turned_off_keeps_the_disabled_reason(self):
+        """`enabled: false` (turned off in settings) is a different state."""
+        client = self._client(perms={"enabled": False})
+        plugin = self._plugin(client)
+        plan = plugin.plan(current_state=plugin.fetch_current_state())
+        by_key = {c.key: c for c in plan.changes}
+        assert "disabled" in by_key["allowed_actions"].reason
+
+    # ── post-apply guard (every repo) ──
+
+    def test_guard_names_workflows_that_gained_a_record(self):
+        client = self._client(records=([".github/workflows/a.yml"],
+                                       [".github/workflows/a.yml", ".github/workflows/ci.yml"]))
+        plugin = self._plugin(client, is_fork=False)
+        plugin.apply(plugin.plan())
+        assert plugin.activated_workflows == [".github/workflows/ci.yml"]
+        # One read before the writes, one after.
+        assert len(self._gets(client, "/actions/workflows?")) == 2
+
+    def test_guard_quiet_when_count_unchanged(self):
+        client = self._client(records=([".github/workflows/ci.yml"],))
+        plugin = self._plugin(client, is_fork=False)
+        plugin.apply(plugin.plan())
+        assert plugin.activated_workflows == []
+
+    def test_guard_skipped_when_first_read_fails(self):
+        client = self._client(records=(APIError("x", status_code=500), [".github/workflows/ci.yml"]))
+        plugin = self._plugin(client, is_fork=False)
+        plugin.apply(plugin.plan())
+        assert plugin.activated_workflows == []
+        assert len(self._gets(client, "/actions/workflows?")) == 1
+
+    def test_guard_runs_even_when_a_write_fails(self):
+        client = self._client(records=([], [".github/workflows/ci.yml"]))
+        client.call_json.side_effect = APIError("422", status_code=422)
+        plugin = self._plugin(client, is_fork=False)
+        with pytest.raises(APIError):
+            plugin.apply(plugin.plan())
+        assert plugin.activated_workflows == [".github/workflows/ci.yml"]
+
+    def test_no_writes_no_guard_reads(self):
+        client = self._client()
+        plugin = self._plugin(client)
+        plugin.apply(plugin.plan(current_state=plugin.fetch_current_state()))
+        assert len(self._gets(client, "/actions/workflows?")) == 1  # detection only

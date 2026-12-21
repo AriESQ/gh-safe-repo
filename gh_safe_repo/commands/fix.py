@@ -38,6 +38,7 @@ from ._common import (
     print_verification,
     prose_stream,
     prose_to_stderr,
+    report_activated_workflows,
     resolve_config_arg,
     warn,
 )
@@ -224,7 +225,11 @@ def run(args, audit=False):
     # Build plugins and fetch current state per plugin
     plugins = [
         RepositoryPlugin(client, owner, repo_name, config),
-        ActionsPlugin(client, owner, repo_name, config, is_public=is_public),
+        ActionsPlugin(
+            client, owner, repo_name, config, is_public=is_public,
+            is_fork=repo_data.get("fork") is True,
+            default_branch=audit_default_branch,
+        ),
         BranchProtectionPlugin(
             client, owner, repo_name, config,
             is_public=is_public, is_paid_plan=is_paid_plan,
@@ -341,6 +346,7 @@ def run(args, audit=False):
             plugin.apply(full_plan)
         except APIError as e:
             warn(f"Some settings failed to apply: {e}")
+    report_activated_workflows(actions_plugin, full_plan)
 
     # Verify: re-read every plugin that had something to change. The apply
     # loop above only proves no exception escaped; it says nothing about what

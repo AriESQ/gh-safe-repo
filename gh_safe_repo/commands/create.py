@@ -60,6 +60,7 @@ from ._common import (
     print_verification,
     prose_stream,
     prose_to_stderr,
+    report_activated_workflows,
     resolve_config_arg,
     run_preflight_scan,
     run_preflight_scan_local,
@@ -654,6 +655,7 @@ def run(args):
         actions_plugin.apply(full_plan)
     except APIError as e:
         warn(f"Repository created but Actions settings failed: {e}")
+    report_activated_workflows(actions_plugin, full_plan)
 
     # Apply security settings
     try:

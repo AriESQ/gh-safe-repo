@@ -9,6 +9,8 @@ since the initial release.
 
 ## [Unreleased]
 
+## [0.16.3] - 2026-12-21
+
 ### Changed
 - Source code is linted with ruff (rules `E4`, `E7`, `E9`, `F`), enforced in CI (#194).
   The fixes it needed (unused imports and variables, renames) don't change

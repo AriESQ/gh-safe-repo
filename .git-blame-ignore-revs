@@ -1,0 +1,5 @@
+# Commits that only reformat code; skipped by GitHub blame.
+# Locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Format Python code with Black (#190)
+695291c110cf381f68bc1d9b5fcfa9afb8d734bd

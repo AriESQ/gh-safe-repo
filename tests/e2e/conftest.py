@@ -9,7 +9,6 @@ import uuid
 
 import pytest
 
-
 # ── CLI binary location ──────────────────────────────────────────────
 
 
@@ -22,9 +21,7 @@ def _find_cli():
     candidate = os.path.join(repo_root, ".venv", "bin", "gh-safe-repo")
     if os.path.isfile(candidate):
         return candidate
-    raise FileNotFoundError(
-        "gh-safe-repo not found on PATH or in .venv/bin/. Run `uv sync` first."
-    )
+    raise FileNotFoundError("gh-safe-repo not found on PATH or in .venv/bin/. Run `uv sync` first.")
 
 
 CLI = _find_cli()
@@ -49,7 +46,9 @@ def _has_gh_auth():
     try:
         r = subprocess.run(
             ["gh", "auth", "token"],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True,
+            text=True,
+            timeout=5,
         )
         return r.returncode == 0 and r.stdout.strip() != ""
     except Exception:
@@ -88,7 +87,9 @@ def gh_owner():
         pytest.skip("No GitHub auth token available")
     r = subprocess.run(
         ["gh", "api", "/user", "--jq", ".login"],
-        capture_output=True, text=True, timeout=10,
+        capture_output=True,
+        text=True,
+        timeout=10,
     )
     if r.returncode != 0:
         pytest.skip(f"Failed to get GitHub username: {r.stderr}")

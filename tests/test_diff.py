@@ -10,17 +10,30 @@ def make_change(type=ChangeType.ADD, category=ChangeCategory.REPO, key="test"):
 
 class TestChange:
     def test_describe_add(self):
-        c = Change(type=ChangeType.ADD, category=ChangeCategory.REPO, key="repository", new="owner/repo")
+        c = Change(
+            type=ChangeType.ADD, category=ChangeCategory.REPO, key="repository", new="owner/repo"
+        )
         assert "ADD" in c.describe()
         assert "repository" in c.describe()
 
     def test_describe_update(self):
-        c = Change(type=ChangeType.UPDATE, category=ChangeCategory.REPO, key="has_wiki", old=True, new=False)
+        c = Change(
+            type=ChangeType.UPDATE,
+            category=ChangeCategory.REPO,
+            key="has_wiki",
+            old=True,
+            new=False,
+        )
         assert "UPDATE" in c.describe()
         assert "→" in c.describe()
 
     def test_describe_skip(self):
-        c = Change(type=ChangeType.SKIP, category=ChangeCategory.SECURITY, key="dependabot", reason="Phase 2")
+        c = Change(
+            type=ChangeType.SKIP,
+            category=ChangeCategory.SECURITY,
+            key="dependabot",
+            reason="Phase 2",
+        )
         assert "SKIP" in c.describe()
         assert "Phase 2" in c.describe()
 
@@ -32,7 +45,11 @@ class TestPlan:
 
     def test_only_skips_has_no_changes(self):
         plan = Plan()
-        plan.add(Change(type=ChangeType.SKIP, category=ChangeCategory.SECURITY, key="x", reason="deferred"))
+        plan.add(
+            Change(
+                type=ChangeType.SKIP, category=ChangeCategory.SECURITY, key="x", reason="deferred"
+            )
+        )
         assert not plan.has_changes()
 
     def test_add_triggers_has_changes(self):
@@ -43,13 +60,17 @@ class TestPlan:
     def test_actionable_excludes_skips(self):
         plan = Plan()
         plan.add(make_change(ChangeType.ADD))
-        plan.add(Change(type=ChangeType.SKIP, category=ChangeCategory.SECURITY, key="x", reason="r"))
+        plan.add(
+            Change(type=ChangeType.SKIP, category=ChangeCategory.SECURITY, key="x", reason="r")
+        )
         assert len(plan.actionable_changes) == 1
 
     def test_skipped_changes(self):
         plan = Plan()
         plan.add(make_change(ChangeType.ADD))
-        plan.add(Change(type=ChangeType.SKIP, category=ChangeCategory.SECURITY, key="x", reason="r"))
+        plan.add(
+            Change(type=ChangeType.SKIP, category=ChangeCategory.SECURITY, key="x", reason="r")
+        )
         assert len(plan.skipped_changes) == 1
 
     def test_count_by_type(self):
@@ -72,8 +93,14 @@ class TestPlan:
 
 class TestPreserve:
     def _preserve(self):
-        return Change(type=ChangeType.PRESERVE, category=ChangeCategory.REPO,
-                      key="has_wiki", old=True, new=False, reason="changed from default")
+        return Change(
+            type=ChangeType.PRESERVE,
+            category=ChangeCategory.REPO,
+            key="has_wiki",
+            old=True,
+            new=False,
+            reason="changed from default",
+        )
 
     def test_preserve_is_not_actionable(self):
         plan = Plan()

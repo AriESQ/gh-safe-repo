@@ -38,9 +38,7 @@ class ReleaseError(Exception):
 def version_from_tag(tag):
     m = TAG_RE.match(tag)
     if not m:
-        raise ReleaseError(
-            f"tag {tag!r} is not a release tag: expected vX.Y.Z (e.g. v0.14.0)"
-        )
+        raise ReleaseError(f"tag {tag!r} is not a release tag: expected vX.Y.Z (e.g. v0.14.0)")
     return m.group(1)
 
 
@@ -120,14 +118,15 @@ def extract_section(text, version):
         if not body:
             raise ReleaseError(f"CHANGELOG.md section [{version}] is empty")
         previous = next(
-            (pv for pv, _r, _b in sections[i + 1:] if re.fullmatch(r"\d+\.\d+\.\d+", pv)),
+            (pv for pv, _r, _b in sections[i + 1 :] if re.fullmatch(r"\d+\.\d+\.\d+", pv)),
             None,
         )
         return body, previous
     where = (
         " (the entries may still be under [Unreleased]: rename it to "
         f"'## [{version}] - YYYY-MM-DD')"
-        if any(v == "Unreleased" for v, _r, _b in sections) else ""
+        if any(v == "Unreleased" for v, _r, _b in sections)
+        else ""
     )
     raise ReleaseError(f"CHANGELOG.md has no section for [{version}]{where}")
 
@@ -140,24 +139,19 @@ def build_notes(tag, *, changelog, pyproject, uv_lock=None, repo=None):
     if found is None:
         raise ReleaseError("pyproject.toml has no [project] version")
     if found != version:
-        raise ReleaseError(
-            f"tag {tag} does not match pyproject.toml version {found!r}"
-        )
+        raise ReleaseError(f"tag {tag} does not match pyproject.toml version {found!r}")
 
     if uv_lock is not None:
         name = pyproject_name(pyproject)
         locked = uv_lock_version(uv_lock, name) if name else None
         if locked is not None and locked != version:
-            raise ReleaseError(
-                f"uv.lock records {name} {locked!r}, not {version!r}: run `uv lock`"
-            )
+            raise ReleaseError(f"uv.lock records {name} {locked!r}, not {version!r}: run `uv lock`")
 
     body, previous = extract_section(changelog, version)
     notes = body + "\n"
     if repo and previous:
         notes += (
-            f"\n**Full changelog**: https://github.com/{repo}/compare/"
-            f"v{previous}...{tag}\n"
+            f"\n**Full changelog**: https://github.com/{repo}/compare/" f"v{previous}...{tag}\n"
         )
     return notes
 
@@ -173,8 +167,9 @@ def main(argv=None):
     p.add_argument("tag", help="release tag, vX.Y.Z")
     p.add_argument("--changelog", default=os.path.join(root, "CHANGELOG.md"))
     p.add_argument("--pyproject", default=os.path.join(root, "pyproject.toml"))
-    p.add_argument("--uv-lock", default=os.path.join(root, "uv.lock"),
-                   help="checked when the file exists")
+    p.add_argument(
+        "--uv-lock", default=os.path.join(root, "uv.lock"), help="checked when the file exists"
+    )
     p.add_argument("--repo", help="OWNER/REPO, for the Full changelog compare link")
     p.add_argument("-o", "--output", help="write the notes here instead of stdout")
     args = p.parse_args(argv)

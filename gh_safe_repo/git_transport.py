@@ -19,7 +19,6 @@ from typing import Literal, Optional
 from .display import safe_display
 from .errors import AuthError, ConfigError
 
-
 PREFLIGHT_REPO = "gh-safe-repo-preflight/nonexistent"
 
 TRANSPORT_MODES = ("auto", "user_creds", "token")
@@ -149,8 +148,10 @@ class GitTransport:
         except subprocess.CalledProcessError as e:
             if not security_key_hint(e.stderr or ""):
                 raise
-            print("Your SSH security key did not confirm. "
-                  "Touch it when it blinks to retry...", file=sys.stderr)
+            print(
+                "Your SSH security key did not confirm. " "Touch it when it blinks to retry...",
+                file=sys.stderr,
+            )
             return self.run(cmd, **kwargs)
 
     def ssh_config_hint(self) -> Optional[str]:
@@ -184,7 +185,9 @@ class GitTransport:
     # ------------------------------------------------------------- preflight
 
     def preflight(
-        self, expected_user: Optional[str] = None, target: Optional[str] = None,
+        self,
+        expected_user: Optional[str] = None,
+        target: Optional[str] = None,
     ) -> None:
         """Probe `<host>` with the same transport the next operation will use.
 
@@ -215,12 +218,15 @@ class GitTransport:
             # An answer we can't read: never weaker than before #121. Warn,
             # then run the plain access check (one more touch on a `*-SK`
             # key, but only on this rare path).
-            print(safe_display(
-                "Warning: could not tell which GitHub account your SSH key "
-                f"authenticates as ({detail}). Falling back to a plain access "
-                f"check; make sure the key belongs to '{expected_user}'.",
-                multiline=True,
-            ), file=sys.stderr)
+            print(
+                safe_display(
+                    "Warning: could not tell which GitHub account your SSH key "
+                    f"authenticates as ({detail}). Falling back to a plain access "
+                    f"check; make sure the key belongs to '{expected_user}'.",
+                    multiline=True,
+                ),
+                file=sys.stderr,
+            )
         self._preflight_ls_remote()
 
     def ssh_probe_command(self) -> Optional[list]:
@@ -263,22 +269,26 @@ class GitTransport:
                 return None, f"could not run ssh: {e}"
             except subprocess.TimeoutExpired:
                 raise AuthError(
-                    f"ssh -T git@{self.host} timed out after {timeout}s. "
-                    + _SSH_TIMEOUT_CAUSE
+                    f"ssh -T git@{self.host} timed out after {timeout}s. " + _SSH_TIMEOUT_CAUSE
                 )
             output = "\n".join(
-                part.strip() for part in (result.stderr, result.stdout)
+                part.strip()
+                for part in (result.stderr, result.stdout)
                 if isinstance(part, str) and part.strip()
             )
             match = _SSH_GREETING.search(output)
             if match:
                 if self.debug:
-                    print(safe_display(f"[debug] SSH key authenticates as "
-                                       f"{match.group(1)}"), file=sys.stderr)
+                    print(
+                        safe_display(f"[debug] SSH key authenticates as " f"{match.group(1)}"),
+                        file=sys.stderr,
+                    )
                 return match.group(1), None
             if attempt == 0 and security_key_hint(output):
-                print("Your SSH security key did not confirm. "
-                      "Touch it when it blinks to retry...", file=sys.stderr)
+                print(
+                    "Your SSH security key did not confirm. " "Touch it when it blinks to retry...",
+                    file=sys.stderr,
+                )
                 continue
             break
         self._raise_ssh_failure(output, tool="ssh")
@@ -286,7 +296,10 @@ class GitTransport:
         return None, f"exit {result.returncode}, ssh said: {first}"
 
     def _check_ssh_identity(
-        self, login: str, expected_user: str, target: Optional[str] = None,
+        self,
+        login: str,
+        expected_user: str,
+        target: Optional[str] = None,
     ) -> None:
         """Raise AuthError unless the SSH key's account is the API user.
 
@@ -300,10 +313,7 @@ class GitTransport:
             )
         if login.lower() == expected_user.lower():
             return
-        raise AuthError(
-            f"The SSH key for {login} cannot push to {target}. "
-            "Nothing was created."
-        )
+        raise AuthError(f"The SSH key for {login} cannot push to {target}. " "Nothing was created.")
 
     def _raise_ssh_failure(self, stderr: str, tool: str = "git") -> None:
         """Raise the SSH AuthError for a recognizable failure, else return."""
@@ -340,11 +350,8 @@ class GitTransport:
             if self.protocol == "ssh":
                 cause = _SSH_TIMEOUT_CAUSE
             else:
-                cause = ("Network issue, or the credential helper is hanging "
-                         "on a prompt.")
-            raise AuthError(
-                f"git ls-remote {display_url} timed out after {timeout}s. {cause}"
-            )
+                cause = "Network issue, or the credential helper is hanging " "on a prompt."
+            raise AuthError(f"git ls-remote {display_url} timed out after {timeout}s. {cause}")
 
         if result.returncode == 0:
             # ls-remote succeeded against a nonexistent repo? Shouldn't happen,
@@ -414,7 +421,10 @@ def _gh_get_protocol(host: str = "github.com") -> str:
     ):
         try:
             result = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=5,
+                cmd,
+                capture_output=True,
+                text=True,
+                timeout=5,
             )
         except (subprocess.SubprocessError, FileNotFoundError):
             continue
@@ -439,7 +449,9 @@ def _git_config_get(source_dir: str, key: str) -> Optional[str]:
     try:
         result = subprocess.run(
             ["git", "-C", source_dir, "config", "--get", key],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True,
+            text=True,
+            timeout=5,
         )
     except (subprocess.SubprocessError, FileNotFoundError):
         return None
@@ -454,7 +466,9 @@ def _has_credential_helper(source_dir: str) -> bool:
     try:
         result = subprocess.run(
             ["git", "-C", source_dir, "config", "--get-all", "credential.helper"],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True,
+            text=True,
+            timeout=5,
         )
     except (subprocess.SubprocessError, FileNotFoundError):
         return False
@@ -502,8 +516,7 @@ def discover_transport(
                 "Set GITHUB_TOKEN or run `gh auth login`."
             )
         if debug:
-            print("[debug] git transport: https via token-in-URL (mode=token)",
-                  file=sys.stderr)
+            print("[debug] git transport: https via token-in-URL (mode=token)", file=sys.stderr)
         return GitTransport(
             protocol="https",
             source_dir=abs_source,
@@ -526,22 +539,22 @@ def discover_transport(
     # path of their own: HTTPS with no helper configured. SSH users are never
     # switched to token injection — that would re-introduce the workflow-scope
     # failure (P2) that token injection was originally removed for.
-    use_token = (
-        mode == "auto"
-        and protocol == "https"
-        and not helper
-        and token is not None
-    )
+    use_token = mode == "auto" and protocol == "https" and not helper and token is not None
     if debug:
         cred = "token-in-URL" if use_token else "user credentials"
-        print(f"[debug] git transport: {protocol} via {cred} (mode={mode})",
-              file=sys.stderr)
+        print(f"[debug] git transport: {protocol} via {cred} (mode={mode})", file=sys.stderr)
         if protocol == "ssh" and env_ssh_command:
-            print(safe_display(f"[debug] ssh command from GIT_SSH_COMMAND: "
-                               f"{ssh_command}"), file=sys.stderr)
+            print(
+                safe_display(f"[debug] ssh command from GIT_SSH_COMMAND: " f"{ssh_command}"),
+                file=sys.stderr,
+            )
         elif protocol == "ssh":
-            print(safe_display(f"[debug] core.sshCommand from {abs_source}: "
-                               f"{ssh_command or '(none)'}"), file=sys.stderr)
+            print(
+                safe_display(
+                    f"[debug] core.sshCommand from {abs_source}: " f"{ssh_command or '(none)'}"
+                ),
+                file=sys.stderr,
+            )
     return GitTransport(
         protocol=protocol,  # type: ignore[arg-type]
         source_dir=abs_source,
@@ -573,6 +586,8 @@ def security_key_hint(stderr: str) -> Optional[str]:
     stock "check your access rights" text, which points at the wrong cause.
     """
     if stderr and _SK_SIGNING_FAILURE.search(stderr):
-        return ("your SSH security key did not confirm (no touch received). "
-                "Touch the key when prompted and retry.")
+        return (
+            "your SSH security key did not confirm (no touch received). "
+            "Touch the key when prompted and retry."
+        )
     return None

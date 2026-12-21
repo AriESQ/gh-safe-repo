@@ -27,7 +27,6 @@ from typing import List, Optional, Set, Tuple
 from .display import safe_display
 from .local_repo import external_git_dir, is_git_checkout
 
-
 # --- Module-level constants ---
 
 # Warnings go to stderr; colour them only when that is a terminal and the user
@@ -39,13 +38,50 @@ _WARN = (
 )
 
 BINARY_EXTENSIONS = {
-    ".png", ".jpg", ".jpeg", ".gif", ".bmp", ".ico", ".tiff", ".webp",
-    ".mp3", ".mp4", ".avi", ".mov", ".mkv", ".wav", ".flac", ".ogg",
-    ".zip", ".tar", ".gz", ".bz2", ".xz", ".rar", ".7z",
-    ".pdf", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx",
-    ".exe", ".dll", ".so", ".dylib", ".bin", ".class", ".pyc",
-    ".woff", ".woff2", ".ttf", ".otf", ".eot",
-    ".sqlite", ".db",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".gif",
+    ".bmp",
+    ".ico",
+    ".tiff",
+    ".webp",
+    ".mp3",
+    ".mp4",
+    ".avi",
+    ".mov",
+    ".mkv",
+    ".wav",
+    ".flac",
+    ".ogg",
+    ".zip",
+    ".tar",
+    ".gz",
+    ".bz2",
+    ".xz",
+    ".rar",
+    ".7z",
+    ".pdf",
+    ".doc",
+    ".docx",
+    ".xls",
+    ".xlsx",
+    ".ppt",
+    ".pptx",
+    ".exe",
+    ".dll",
+    ".so",
+    ".dylib",
+    ".bin",
+    ".class",
+    ".pyc",
+    ".woff",
+    ".woff2",
+    ".ttf",
+    ".otf",
+    ".eot",
+    ".sqlite",
+    ".db",
 }
 
 # Content sniff for binaries the extension list misses (e.g. TouchDesigner
@@ -70,13 +106,13 @@ _TEXT_CONTROLS = _TEXT_CONTROLS_NO_NUL | {0}
 
 
 def _utf16_without_bom(block: bytes) -> Optional[str]:
-    """"utf-16-le"/"utf-16-be" when block looks like mostly-ASCII UTF-16:
+    """ "utf-16-le"/"utf-16-be" when block looks like mostly-ASCII UTF-16:
     a NUL in (nearly) every high byte and (almost) none in the low bytes."""
     pairs = len(block) // 2
     if pairs < 2:
         return None
-    even_nuls = block[0:pairs * 2:2].count(0)
-    odd_nuls = block[1:pairs * 2:2].count(0)
+    even_nuls = block[0 : pairs * 2 : 2].count(0)
+    odd_nuls = block[1 : pairs * 2 : 2].count(0)
     if odd_nuls >= 0.9 * pairs and even_nuls <= 0.1 * pairs:
         return "utf-16-le"
     if even_nuls >= 0.9 * pairs and odd_nuls <= 0.1 * pairs:
@@ -89,8 +125,9 @@ def _mostly_text(sample: str) -> bool:
     text file would not hold (NUL counts; whitespace, BS and ESC do not)."""
     if not sample:
         return True
-    bad = sum(1 for c in sample
-              if unicodedata.category(c) == "Cc" and ord(c) not in _TEXT_CONTROLS_NO_NUL)
+    bad = sum(
+        1 for c in sample if unicodedata.category(c) == "Cc" and ord(c) not in _TEXT_CONTROLS_NO_NUL
+    )
     return bad <= 0.05 * len(sample)
 
 
@@ -165,11 +202,11 @@ def _split_lines(text: str) -> List[str]:
 # hidden characters named in its rule.
 
 _ANSI_ESCAPE = re.compile(
-    r"\x1b\[[0-?]*[ -/]*[@-~]"            # CSI (colours, cursor movement)
+    r"\x1b\[[0-?]*[ -/]*[@-~]"  # CSI (colours, cursor movement)
     r"|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?"  # OSC, ended by BEL or ST
-    r"|\x1b[PX^_][^\x1b]*(?:\x1b\\)?"     # DCS / SOS / PM / APC strings
-    r"|\x1b[ -/]*[0-~]"                   # two-character escapes, ESC ( B
-    r"|\x9b[0-?]*[ -/]*[@-~]"             # C1 CSI
+    r"|\x1b[PX^_][^\x1b]*(?:\x1b\\)?"  # DCS / SOS / PM / APC strings
+    r"|\x1b[ -/]*[0-~]"  # two-character escapes, ESC ( B
+    r"|\x9b[0-?]*[ -/]*[@-~]"  # C1 CSI
 )
 
 _CONTROL_NAMES = {
@@ -268,8 +305,15 @@ def _obfuscated_rule(rule: str, hidden: str) -> str:
     """The rule name, marked as obfuscated when hidden characters split it."""
     return f"{rule} (obfuscated with {hidden})" if hidden else rule
 
+
 SKIP_DIRS = {
-    ".git", "node_modules", "__pycache__", ".venv", "venv", "dist", "build",
+    ".git",
+    "node_modules",
+    "__pycache__",
+    ".venv",
+    "venv",
+    "dist",
+    "build",
 }
 
 _AI_CONTEXT_FILES = {
@@ -278,32 +322,29 @@ _AI_CONTEXT_FILES = {
     ".cursorrules",
     "copilot-instructions.md",
     ".github/copilot-instructions.md",
-    ".cursor",          # directory — flag if it exists
+    ".cursor",  # directory — flag if it exists
 }
 
 # Pre-computed lowercase sets for O(1) case-insensitive matching
 _AI_CONTEXT_BASENAMES = frozenset(
-    p.lower() for p in _AI_CONTEXT_FILES
-    if "/" not in p and p.lower() != ".cursor"
+    p.lower() for p in _AI_CONTEXT_FILES if "/" not in p and p.lower() != ".cursor"
 )
-_AI_CONTEXT_REL_PATHS = frozenset(
-    p.lower() for p in _AI_CONTEXT_FILES
-    if "/" in p
-)
+_AI_CONTEXT_REL_PATHS = frozenset(p.lower() for p in _AI_CONTEXT_FILES if "/" in p)
 
 # Candidates for git history check: (display_path, git_log_path)
 # display_path is used in Finding.file_path; git_log_path is passed to `git log --`.
 _AI_CONTEXT_HISTORY_CANDIDATES = (
-    ("CLAUDE.md",                       "CLAUDE.md"),
-    ("AGENTS.md",                       "AGENTS.md"),
-    (".cursorrules",                    ".cursorrules"),
-    ("copilot-instructions.md",         "copilot-instructions.md"),
+    ("CLAUDE.md", "CLAUDE.md"),
+    ("AGENTS.md", "AGENTS.md"),
+    (".cursorrules", ".cursorrules"),
+    ("copilot-instructions.md", "copilot-instructions.md"),
     (".github/copilot-instructions.md", ".github/copilot-instructions.md"),
-    (".cursor",                         ".cursor"),
+    (".cursor", ".cursor"),
 )
 
 
 # --- Enums ---
+
 
 class Severity(Enum):
     CRITICAL = "CRITICAL"
@@ -330,43 +371,45 @@ class FindingCategory(Enum):
 
 # --- Dataclass ---
 
+
 @dataclass
 class Finding:
     severity: Severity
     category: FindingCategory
-    file_path: str      # relative to scanned root
-    line_number: int    # 0 = file-level (large file, etc.)
-    rule: str           # human-readable rule name
-    match: str          # "[redacted]" for secrets, literal for emails/todos
-    commit: str = ""    # short commit hash (trufflehog git mode only)
-    timestamp: str = "" # commit timestamp (trufflehog git mode only)
-    hidden: str = ""    # hidden characters the match needed removed (#157)
+    file_path: str  # relative to scanned root
+    line_number: int  # 0 = file-level (large file, etc.)
+    rule: str  # human-readable rule name
+    match: str  # "[redacted]" for secrets, literal for emails/todos
+    commit: str = ""  # short commit hash (trufflehog git mode only)
+    timestamp: str = ""  # commit timestamp (trufflehog git mode only)
+    hidden: str = ""  # hidden characters the match needed removed (#157)
 
 
 # --- Compiled regex patterns ---
 
 # Critical secret patterns
 _CRITICAL_PATTERNS = [
-    (re.compile(r"AKIA[0-9A-Z]{16}"),
-     "AWS Access Key ID"),
-    (re.compile(r"(ghp|gho|ghu|ghr|ghs)_[A-Za-z0-9]{36,}"),
-     "GitHub token"),
-    (re.compile(r"github_pat_[A-Za-z0-9_]{82,}"),
-     "GitHub fine-grained PAT"),
-    (re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY"),
-     "Private key header"),
-    (re.compile(r"(?:postgres|mysql|mongodb|redis)://[^:]+:[^@\s]+@"),
-     "Database URL with credentials"),
+    (re.compile(r"AKIA[0-9A-Z]{16}"), "AWS Access Key ID"),
+    (re.compile(r"(ghp|gho|ghu|ghr|ghs)_[A-Za-z0-9]{36,}"), "GitHub token"),
+    (re.compile(r"github_pat_[A-Za-z0-9_]{82,}"), "GitHub fine-grained PAT"),
+    (re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH )?PRIVATE KEY"), "Private key header"),
+    (
+        re.compile(r"(?:postgres|mysql|mongodb|redis)://[^:]+:[^@\s]+@"),
+        "Database URL with credentials",
+    ),
 ]
 
 # Warning patterns (higher false-positive rate)
 _WARNING_PATTERNS = [
-    (re.compile(r"api[_-]?key\s*[=:]\s*[\"'][A-Za-z0-9_-]{16,}[\"']", re.IGNORECASE),
-     "Generic API key"),
-    (re.compile(r"(?:password|secret|token)\s*[=:]\s*[\"'][^\"']{8,}[\"']", re.IGNORECASE),
-     "Generic password/secret/token"),
-    (re.compile(r"bearer\s+[A-Za-z0-9_\-.]{20,}", re.IGNORECASE),
-     "Bearer token"),
+    (
+        re.compile(r"api[_-]?key\s*[=:]\s*[\"'][A-Za-z0-9_-]{16,}[\"']", re.IGNORECASE),
+        "Generic API key",
+    ),
+    (
+        re.compile(r"(?:password|secret|token)\s*[=:]\s*[\"'][^\"']{8,}[\"']", re.IGNORECASE),
+        "Generic password/secret/token",
+    ),
+    (re.compile(r"bearer\s+[A-Za-z0-9_\-.]{20,}", re.IGNORECASE), "Bearer token"),
 ]
 
 EMAIL_PATTERN = re.compile(r"[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}")
@@ -376,6 +419,7 @@ TODO_PATTERN = re.compile(r"(?i)\b(?:TODO|FIXME|HACK|XXX)\b")
 
 
 # --- Helpers ---
+
 
 def _ai_context_hint(rel_path: str) -> str:
     """Build the remediation message for an AI context file finding.
@@ -410,6 +454,7 @@ def _ai_context_history_hint(rel_path: str) -> str:
 
 # --- Scanner class ---
 
+
 class SecurityScanner:
     def __init__(self, config, debug=False, progress=True):
         self.debug = debug
@@ -417,10 +462,14 @@ class SecurityScanner:
         # Callers pass progress=False in --json mode.
         self._progress = progress and sys.stderr.isatty()
         self._scan_secrets = config.getbool("pre_flight_scan", "scan_for_secrets", fallback=True)
-        self._scan_emails  = config.getbool("pre_flight_scan", "scan_for_emails", fallback=True)
-        self._scan_todos   = config.getbool("pre_flight_scan", "scan_for_todos", fallback=True)
+        self._scan_emails = config.getbool("pre_flight_scan", "scan_for_emails", fallback=True)
+        self._scan_todos = config.getbool("pre_flight_scan", "scan_for_todos", fallback=True)
         # trufflehog_mode: auto / native / docker / off
-        mode = (config.get("pre_flight_scan", "trufflehog_mode", fallback="auto") or "auto").strip().lower()
+        mode = (
+            (config.get("pre_flight_scan", "trufflehog_mode", fallback="auto") or "auto")
+            .strip()
+            .lower()
+        )
         # Backwards-compat: use_trufflehog = false in old user configs → off
         if mode == "auto":
             old_flag = config.get("pre_flight_scan", "use_trufflehog", fallback=None)
@@ -452,13 +501,17 @@ class SecurityScanner:
         raw_exclude = config.get("pre_flight_scan", "scan_exclude_paths", fallback="")
         _exclude_strings = [s.strip() for s in re.split(r"[\n,]", raw_exclude) if s.strip()]
         self._exclude_path_patterns = [re.compile(p) for p in _exclude_strings]
-        self._exclude_path_strings = _exclude_strings   # raw strings for truffleHog temp file
+        self._exclude_path_strings = _exclude_strings  # raw strings for truffleHog temp file
         # exclude_emails: unified exclusion — "@domain" for domain, else exact address
         raw_exclude_emails = config.get("pre_flight_scan", "exclude_emails", fallback="")
         entries = [e.strip().lower() for e in re.split(r"[\n,]", raw_exclude_emails) if e.strip()]
-        self._exclude_emails_domains: Set[str] = {e.lstrip("@") for e in entries if e.startswith("@")}
+        self._exclude_emails_domains: Set[str] = {
+            e.lstrip("@") for e in entries if e.startswith("@")
+        }
         self._exclude_emails_addresses: Set[str] = {e for e in entries if not e.startswith("@")}
-        self._scan_email_history = config.getbool("pre_flight_scan", "scan_email_history", fallback=True)
+        self._scan_email_history = config.getbool(
+            "pre_flight_scan", "scan_email_history", fallback=True
+        )
         # Populated during scan(); readable by callers afterward to show coverage warnings
         self.skipped_committed_dirs: List[str] = []
 
@@ -481,7 +534,8 @@ class SecurityScanner:
         try:
             result = subprocess.run(
                 ["git", "-C", root_path, "ls-files", "--", rel_dir],
-                capture_output=True, text=True,
+                capture_output=True,
+                text=True,
             )
             return bool(result.stdout.strip())
         except FileNotFoundError:
@@ -497,7 +551,8 @@ class SecurityScanner:
         try:
             result = subprocess.run(
                 ["git", "-C", root_path, "ls-files", "--error-unmatch", "--", rel_path],
-                capture_output=True, text=True,
+                capture_output=True,
+                text=True,
             )
             return result.returncode == 0
         except FileNotFoundError:
@@ -546,7 +601,9 @@ class SecurityScanner:
         try:
             result = subprocess.run(
                 ["trufflehog", "--version"],
-                capture_output=True, text=True, timeout=10,
+                capture_output=True,
+                text=True,
+                timeout=10,
             )
         except FileNotFoundError:
             return None
@@ -568,7 +625,7 @@ class SecurityScanner:
                 f"(v3 required) — falling back to container or regex scanner"
             )
             return None
-        return m.group(0)   # e.g. "3.93.4"
+        return m.group(0)  # e.g. "3.93.4"
 
     def _warn_auto_fallback(self, msg: str) -> None:
         """Warn about a fallback, but only in auto mode.
@@ -778,10 +835,14 @@ class SecurityScanner:
         )
         if secrets_via_trufflehog:
             # Deduplicate: drop regex secret findings already covered by trufflehog
-            th_locations = {(f.file_path, f.line_number) for f in findings
-                           if f.category == FindingCategory.SECRET}
+            th_locations = {
+                (f.file_path, f.line_number)
+                for f in findings
+                if f.category == FindingCategory.SECRET
+            }
             walk_findings = [
-                f for f in walk_findings
+                f
+                for f in walk_findings
                 if f.category != FindingCategory.SECRET
                 or (f.file_path, f.line_number) not in th_locations
             ]
@@ -816,8 +877,7 @@ class SecurityScanner:
                     tracked_dirs.add("/".join(parts[:i]))
         total = len(tracked) if tracked is not None else None
         try:
-            return self._walk(root_path, scan_secrets, is_git_repo,
-                              tracked, tracked_dirs, total)
+            return self._walk(root_path, scan_secrets, is_git_repo, tracked, tracked_dirs, total)
         finally:
             if self._progress:
                 self._clear_progress()
@@ -845,9 +905,10 @@ class SecurityScanner:
             dirs[:] = [d for d in dirs if d not in skip_set]
             if tracked is not None:
                 dirs[:] = [
-                    d for d in dirs
-                    if os.path.relpath(os.path.join(dirpath, d), root_path)
-                    .replace(os.sep, "/") in tracked_dirs
+                    d
+                    for d in dirs
+                    if os.path.relpath(os.path.join(dirpath, d), root_path).replace(os.sep, "/")
+                    in tracked_dirs
                 ]
 
             # AI context directory check (.cursor)
@@ -863,14 +924,16 @@ class SecurityScanner:
                         # is tracked — untracked/ignored files won't be pushed.
                         if is_git_repo and not self._is_committed(root_path, rel_path):
                             continue
-                        findings.append(Finding(
-                            severity=Severity.CRITICAL,
-                            category=FindingCategory.AI_CONTEXT_FILE,
-                            file_path=rel_path,
-                            line_number=0,
-                            rule="AI context file",
-                            match=_ai_context_hint(rel_path),
-                        ))
+                        findings.append(
+                            Finding(
+                                severity=Severity.CRITICAL,
+                                category=FindingCategory.AI_CONTEXT_FILE,
+                                file_path=rel_path,
+                                line_number=0,
+                                rule="AI context file",
+                                match=_ai_context_hint(rel_path),
+                            )
+                        )
 
             for filename in files:
                 full_path = os.path.join(dirpath, filename)
@@ -888,19 +951,23 @@ class SecurityScanner:
 
                 # AI context file check (by filename / relative path)
                 if self._warn_ai_context_files:
-                    if (filename.lower() in _AI_CONTEXT_BASENAMES
-                            or rel_path.lower() in _AI_CONTEXT_REL_PATHS):
+                    if (
+                        filename.lower() in _AI_CONTEXT_BASENAMES
+                        or rel_path.lower() in _AI_CONTEXT_REL_PATHS
+                    ):
                         # In a git repo, only flag tracked files —
                         # untracked/gitignored files won't be pushed.
                         if not is_git_repo or self._is_tracked(root_path, rel_path):
-                            findings.append(Finding(
-                                severity=Severity.CRITICAL,
-                                category=FindingCategory.AI_CONTEXT_FILE,
-                                file_path=rel_path,
-                                line_number=0,
-                                rule="AI context file",
-                                match=_ai_context_hint(rel_path),
-                            ))
+                            findings.append(
+                                Finding(
+                                    severity=Severity.CRITICAL,
+                                    category=FindingCategory.AI_CONTEXT_FILE,
+                                    file_path=rel_path,
+                                    line_number=0,
+                                    rule="AI context file",
+                                    match=_ai_context_hint(rel_path),
+                                )
+                            )
 
                 # Large file check
                 try:
@@ -909,14 +976,16 @@ class SecurityScanner:
                     continue
                 if size > self._max_file_size_bytes:
                     size_mb = size / (1024 * 1024)
-                    findings.append(Finding(
-                        severity=Severity.WARNING,
-                        category=FindingCategory.LARGE_FILE,
-                        file_path=rel_path,
-                        line_number=0,
-                        rule="Large file",
-                        match=f"{size_mb:.1f} MB",
-                    ))
+                    findings.append(
+                        Finding(
+                            severity=Severity.WARNING,
+                            category=FindingCategory.LARGE_FILE,
+                            file_path=rel_path,
+                            line_number=0,
+                            rule="Large file",
+                            match=f"{size_mb:.1f} MB",
+                        )
+                    )
                     continue  # skip content scanning for large files
 
                 # Skip binary files for text content scanning
@@ -932,8 +1001,9 @@ class SecurityScanner:
                 for line_number, line in enumerate(_split_lines(text), start=1):
                     # Secret patterns and banned strings are matched again
                     # with hidden characters removed (#157)
-                    normalized = _normalize_line(line) if (
-                        scan_secrets or self._banned_strings) else None
+                    normalized = (
+                        _normalize_line(line) if (scan_secrets or self._banned_strings) else None
+                    )
 
                     if scan_secrets:
                         for severity, patterns in (
@@ -944,38 +1014,44 @@ class SecurityScanner:
                                 hidden = _pattern_hit(pattern, line, normalized)
                                 if hidden is None:
                                     continue
-                                findings.append(Finding(
-                                    severity=severity,
-                                    category=FindingCategory.SECRET,
-                                    file_path=rel_path,
-                                    line_number=line_number,
-                                    rule=_obfuscated_rule(rule_name, hidden),
-                                    match="[redacted]",
-                                    hidden=hidden,
-                                ))
+                                findings.append(
+                                    Finding(
+                                        severity=severity,
+                                        category=FindingCategory.SECRET,
+                                        file_path=rel_path,
+                                        line_number=line_number,
+                                        rule=_obfuscated_rule(rule_name, hidden),
+                                        match="[redacted]",
+                                        hidden=hidden,
+                                    )
+                                )
 
                     if self._scan_emails:
                         m = EMAIL_PATTERN.search(line)
                         if m and not self._is_email_excluded(m.group(0)):
-                            findings.append(Finding(
-                                severity=Severity.WARNING,
-                                category=FindingCategory.EMAIL,
-                                file_path=rel_path,
-                                line_number=line_number,
-                                rule="Email address",
-                                match=m.group(0),
-                            ))
+                            findings.append(
+                                Finding(
+                                    severity=Severity.WARNING,
+                                    category=FindingCategory.EMAIL,
+                                    file_path=rel_path,
+                                    line_number=line_number,
+                                    rule="Email address",
+                                    match=m.group(0),
+                                )
+                            )
 
                     if self._scan_todos:
                         if TODO_PATTERN.search(line):
-                            findings.append(Finding(
-                                severity=Severity.INFO,
-                                category=FindingCategory.TODO,
-                                file_path=rel_path,
-                                line_number=line_number,
-                                rule="TODO/FIXME/HACK/XXX comment",
-                                match=line.rstrip()[:80],
-                            ))
+                            findings.append(
+                                Finding(
+                                    severity=Severity.INFO,
+                                    category=FindingCategory.TODO,
+                                    file_path=rel_path,
+                                    line_number=line_number,
+                                    rule="TODO/FIXME/HACK/XXX comment",
+                                    match=line.rstrip()[:80],
+                                )
+                            )
 
                     line_lower = line.lower()
                     forms_lower = [f.lower() for f in normalized[0]] if normalized else []
@@ -987,15 +1063,17 @@ class SecurityScanner:
                             hidden = normalized[1]
                         else:
                             continue
-                        findings.append(Finding(
-                            severity=Severity.CRITICAL,
-                            category=FindingCategory.BANNED_STRING,
-                            file_path=rel_path,
-                            line_number=line_number,
-                            rule=_obfuscated_rule(f"Banned string: {banned}", hidden),
-                            match="[redacted]",
-                            hidden=hidden,
-                        ))
+                        findings.append(
+                            Finding(
+                                severity=Severity.CRITICAL,
+                                category=FindingCategory.BANNED_STRING,
+                                file_path=rel_path,
+                                line_number=line_number,
+                                rule=_obfuscated_rule(f"Banned string: {banned}", hidden),
+                                match="[redacted]",
+                                hidden=hidden,
+                            )
+                        )
 
         return findings, skipped_dirs
 
@@ -1021,24 +1099,37 @@ class SecurityScanner:
                 continue  # still present — _unified_walk already flagged it
             try:
                 result = subprocess.run(
-                    ["git", "-C", root_path, "log", "--all", "--full-history",
-                     "--oneline", "--", git_path],
-                    capture_output=True, text=True,
+                    [
+                        "git",
+                        "-C",
+                        root_path,
+                        "log",
+                        "--all",
+                        "--full-history",
+                        "--oneline",
+                        "--",
+                        git_path,
+                    ],
+                    capture_output=True,
+                    text=True,
                 )
             except FileNotFoundError:
                 if self.debug:
-                    print("[debug] git not found; skipping AI context history check",
-                          file=sys.stderr)
+                    print(
+                        "[debug] git not found; skipping AI context history check", file=sys.stderr
+                    )
                 break
             if result.stdout.strip():
-                findings.append(Finding(
-                    severity=Severity.CRITICAL,
-                    category=FindingCategory.AI_CONTEXT_FILE,
-                    file_path=display_path,
-                    line_number=0,
-                    rule="AI context file in git history",
-                    match=_ai_context_history_hint(display_path),
-                ))
+                findings.append(
+                    Finding(
+                        severity=Severity.CRITICAL,
+                        category=FindingCategory.AI_CONTEXT_FILE,
+                        file_path=display_path,
+                        line_number=0,
+                        rule="AI context file in git history",
+                        match=_ai_context_history_hint(display_path),
+                    )
+                )
         return findings
 
     def _check_email_history(self, root_path: str, is_git_repo: bool = False) -> List[Finding]:
@@ -1054,27 +1145,37 @@ class SecurityScanner:
 
         try:
             result = subprocess.run(
-                ["git", "-C", root_path, "log", "--all",
-                 "-G", EMAIL_PATTERN.pattern,
-                 "--format=%H%x00%h%x00%aI",
-                 "-p", "--diff-filter=ACMR"],
-                capture_output=True, text=True, timeout=60,
+                [
+                    "git",
+                    "-C",
+                    root_path,
+                    "log",
+                    "--all",
+                    "-G",
+                    EMAIL_PATTERN.pattern,
+                    "--format=%H%x00%h%x00%aI",
+                    "-p",
+                    "--diff-filter=ACMR",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=60,
             )
         except FileNotFoundError:
             if self.debug:
-                print("[debug] git not found; skipping email history check",
-                      file=sys.stderr)
+                print("[debug] git not found; skipping email history check", file=sys.stderr)
             return []
         except subprocess.TimeoutExpired:
             if self.debug:
-                print("[debug] git log timed out; skipping email history check",
-                      file=sys.stderr)
+                print("[debug] git log timed out; skipping email history check", file=sys.stderr)
             return []
 
         if result.returncode != 0:
             if self.debug:
-                print(f"[debug] git log exited {result.returncode}; skipping email history check",
-                      file=sys.stderr)
+                print(
+                    f"[debug] git log exited {result.returncode}; skipping email history check",
+                    file=sys.stderr,
+                )
             return []
 
         # Parse output: format lines give commit info, diff lines give file+email
@@ -1175,9 +1276,7 @@ class SecurityScanner:
         # Build optional exclude-paths file (newline-separated regexes for truffleHog)
         exclude_path_file: Optional[str] = None
         if self._exclude_path_strings:
-            fd, exclude_path_file = tempfile.mkstemp(
-                suffix=".txt", prefix="gh-safe-repo-exclude-"
-            )
+            fd, exclude_path_file = tempfile.mkstemp(suffix=".txt", prefix="gh-safe-repo-exclude-")
             with os.fdopen(fd, "w") as f:
                 f.write("\n".join(self._exclude_path_strings) + "\n")
 
@@ -1185,9 +1284,23 @@ class SecurityScanner:
             if disc["method"] == "native":
                 # Native trufflehog on PATH
                 if is_git_repo:
-                    cmd = ["trufflehog", "git", f"file://{root_path}", "--json", "--no-update", "--results=verified,unverified"]
+                    cmd = [
+                        "trufflehog",
+                        "git",
+                        f"file://{root_path}",
+                        "--json",
+                        "--no-update",
+                        "--results=verified,unverified",
+                    ]
                 else:
-                    cmd = ["trufflehog", "filesystem", root_path, "--json", "--no-update", "--results=verified,unverified"]
+                    cmd = [
+                        "trufflehog",
+                        "filesystem",
+                        root_path,
+                        "--json",
+                        "--no-update",
+                        "--results=verified,unverified",
+                    ]
                 if config_path:
                     cmd += ["--config", config_path]
                 if exclude_path_file:
@@ -1211,9 +1324,21 @@ class SecurityScanner:
                 if exclude_path_file:
                     volume_args += ["--volume", f"{exclude_path_file}:{exclude_path_file}:ro"]
                 if is_git_repo:
-                    th_args = ["git", f"file://{root_path}", "--json", "--no-update", "--results=verified,unverified"]
+                    th_args = [
+                        "git",
+                        f"file://{root_path}",
+                        "--json",
+                        "--no-update",
+                        "--results=verified,unverified",
+                    ]
                 else:
-                    th_args = ["filesystem", root_path, "--json", "--no-update", "--results=verified,unverified"]
+                    th_args = [
+                        "filesystem",
+                        root_path,
+                        "--json",
+                        "--no-update",
+                        "--results=verified,unverified",
+                    ]
                 if config_path:
                     th_args += ["--config", config_path]
                 if exclude_path_file:
@@ -1232,14 +1357,15 @@ class SecurityScanner:
                     status = _TruffleHogStatus("truffleHog", "starting")
                 else:
                     status = _TruffleHogStatus(
-                        "truffleHog via "
-                        + safe_display(disc.get("runtime", "container")),
+                        "truffleHog via " + safe_display(disc.get("runtime", "container")),
                         "starting container",
                     )
             stdout, stderr_text, returncode = self._run_teeing_stderr(cmd, status)
             result = subprocess.CompletedProcess(
-                args=cmd, returncode=returncode,
-                stdout=stdout, stderr=stderr_text,
+                args=cmd,
+                returncode=returncode,
+                stdout=stdout,
+                stderr=stderr_text,
             )
 
         except FileNotFoundError:
@@ -1264,7 +1390,8 @@ class SecurityScanner:
         # exit code; the code below parses it in all (0, 1) cases.
         if result.returncode not in (0, 1):
             how = (
-                "truffleHog" if disc["method"] == "native"
+                "truffleHog"
+                if disc["method"] == "native"
                 else f"truffleHog via {disc.get('runtime', 'container')}"
             )
             self._trufflehog_failure = f"{how} exited with status {result.returncode}"
@@ -1287,10 +1414,9 @@ class SecurityScanner:
             try:
                 # `trufflehog git` emits Git metadata; `trufflehog filesystem`
                 # emits Filesystem metadata.  Both carry the same file/line fields.
-                src = (
-                    data["SourceMetadata"]["Data"].get("Git")
-                    or data["SourceMetadata"]["Data"].get("Filesystem")
-                )
+                src = data["SourceMetadata"]["Data"].get("Git") or data["SourceMetadata"][
+                    "Data"
+                ].get("Filesystem")
                 if not src:
                     continue
                 raw_file = src.get("file", "")
@@ -1303,27 +1429,31 @@ class SecurityScanner:
                 timestamp = src.get("timestamp", "")
                 detector = data.get("DetectorName", "unknown detector")
                 if detector == "banned-strings":
-                    findings.append(Finding(
-                        severity=Severity.CRITICAL,
-                        category=FindingCategory.BANNED_STRING,
-                        file_path=file_path,
-                        line_number=line_number,
-                        rule="Banned string found",
-                        match="[redacted]",
-                        commit=commit,
-                        timestamp=timestamp,
-                    ))
+                    findings.append(
+                        Finding(
+                            severity=Severity.CRITICAL,
+                            category=FindingCategory.BANNED_STRING,
+                            file_path=file_path,
+                            line_number=line_number,
+                            rule="Banned string found",
+                            match="[redacted]",
+                            commit=commit,
+                            timestamp=timestamp,
+                        )
+                    )
                 else:
-                    findings.append(Finding(
-                        severity=Severity.CRITICAL,
-                        category=FindingCategory.SECRET,
-                        file_path=file_path,
-                        line_number=line_number,
-                        rule=f"Secret detected by truffleHog ({detector})",
-                        match="[redacted]",
-                        commit=commit,
-                        timestamp=timestamp,
-                    ))
+                    findings.append(
+                        Finding(
+                            severity=Severity.CRITICAL,
+                            category=FindingCategory.SECRET,
+                            file_path=file_path,
+                            line_number=line_number,
+                            rule=f"Secret detected by truffleHog ({detector})",
+                            match="[redacted]",
+                            commit=commit,
+                            timestamp=timestamp,
+                        )
+                    )
             except (KeyError, TypeError, ValueError):
                 continue
 
@@ -1331,9 +1461,7 @@ class SecurityScanner:
         # running scan" (e.g. "failed to read index file" on a repository
         # with no commits) and still exits with a code that reads as "done".
         # A scan that did not run must not be reported as clean (#134).
-        scan_error = _trufflehog_scan_error(
-            result.stderr, result.returncode, bool(findings)
-        )
+        scan_error = _trufflehog_scan_error(result.stderr, result.returncode, bool(findings))
         if scan_error:
             self._trufflehog_failure = f"truffleHog could not scan: {scan_error}"
             if self.debug:
@@ -1347,7 +1475,8 @@ class SecurityScanner:
 
     @staticmethod
     def _run_teeing_stderr(
-        cmd: List[str], status: Optional["_TruffleHogStatus"] = None,
+        cmd: List[str],
+        status: Optional["_TruffleHogStatus"] = None,
     ) -> Tuple[str, str, int]:
         """Run cmd; return (stdout, stderr, returncode), echoing stderr to
         ours as it arrives.
@@ -1364,7 +1493,10 @@ class SecurityScanner:
         read_fd, write_fd = os.pipe()
         try:
             proc = subprocess.Popen(
-                cmd, stdout=subprocess.PIPE, stderr=write_fd, text=True,
+                cmd,
+                stdout=subprocess.PIPE,
+                stderr=write_fd,
+                text=True,
             )
         except BaseException:
             os.close(read_fd)
@@ -1428,6 +1560,7 @@ class SecurityScanner:
 
 
 # --- truffleHog status line (#10) ---
+
 
 class _TruffleHogStatus:
     """Single-line stderr status while truffleHog runs: what it is doing and

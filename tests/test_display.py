@@ -43,12 +43,12 @@ from gh_safe_repo.security_scanner import (
 from gh_safe_repo.verify import Check, Verification
 
 ESC = "\x1b"
-CSI_ERASE = f"{ESC}[2K"                                   # erase the line
+CSI_ERASE = f"{ESC}[2K"  # erase the line
 OSC8 = f"{ESC}]8;;https://example.com/evil{ESC}\\click{ESC}]8;;{ESC}\\"  # hyperlink, ST-terminated
-OSC52 = f"{ESC}]52;c;ZXZpbA==\x07"                        # clipboard write, BEL-terminated
-C1_CSI = "\x9b31m"                                        # 8-bit CSI
-BIDI = "\u202egnp.exe"                                    # right-to-left override
-FORGED = "\r  No issues found."                           # overwrite the line
+OSC52 = f"{ESC}]52;c;ZXZpbA==\x07"  # clipboard write, BEL-terminated
+C1_CSI = "\x9b31m"  # 8-bit CSI
+BIDI = "\u202egnp.exe"  # right-to-left override
+FORGED = "\r  No issues found."  # overwrite the line
 
 # One of everything, for values that end up in a single output field.
 HOSTILE = (
@@ -58,8 +58,13 @@ HOSTILE = (
 
 # The tool's own formatting, switched on by the `colour` fixture.
 TOOL_CODES = {
-    "_RESET": f"{ESC}[0m", "_BOLD": f"{ESC}[1m", "_DIM": f"{ESC}[2m", "_RED": f"{ESC}[31m",
-    "_GREEN": f"{ESC}[32m", "_YELLOW": f"{ESC}[33m", "_CYAN": f"{ESC}[36m",
+    "_RESET": f"{ESC}[0m",
+    "_BOLD": f"{ESC}[1m",
+    "_DIM": f"{ESC}[2m",
+    "_RED": f"{ESC}[31m",
+    "_GREEN": f"{ESC}[32m",
+    "_YELLOW": f"{ESC}[33m",
+    "_CYAN": f"{ESC}[36m",
 }
 
 _UNSAFE = {"Cc", "Cf", "Cs", "Zl", "Zp"}
@@ -87,8 +92,12 @@ def make_config(tmp_path=None):
 
 def finding(severity, **kw):
     base = dict(
-        severity=severity, category=FindingCategory.EMAIL, file_path="a.py",
-        line_number=3, rule="Email address", match="example@example.com",
+        severity=severity,
+        category=FindingCategory.EMAIL,
+        file_path="a.py",
+        line_number=3,
+        rule="Email address",
+        match="example@example.com",
     )
     base.update(kw)
     return Finding(**base)
@@ -96,32 +105,40 @@ def finding(severity, **kw):
 
 def hostile_findings():
     return [
-        finding(sev, file_path=f"dir/{HOSTILE}.py", rule=f"rule {HOSTILE}",
-                match=f"match {HOSTILE}\nsecond {FORGED}",
-                commit=f"abc{CSI_ERASE}", timestamp=f"2026-01-01{OSC52}")
+        finding(
+            sev,
+            file_path=f"dir/{HOSTILE}.py",
+            rule=f"rule {HOSTILE}",
+            match=f"match {HOSTILE}\nsecond {FORGED}",
+            commit=f"abc{CSI_ERASE}",
+            timestamp=f"2026-01-01{OSC52}",
+        )
         for sev in (Severity.CRITICAL, Severity.WARNING, Severity.INFO)
     ]
 
 
 class TestSafeDisplay:
-    @pytest.mark.parametrize("raw, shown", [
-        (f"{ESC}[31mred{ESC}[0m", "\\x1b[31mred\\x1b[0m"),
-        (CSI_ERASE, "\\x1b[2K"),
-        (f"{ESC}]0;title\x07", "\\x1b]0;title\\x07"),
-        (OSC8, "\\x1b]8;;https://example.com/evil\\x1b\\click\\x1b]8;;\\x1b\\"),
-        ("a\rb", "a\\x0db"),
-        ("a\x08b", "a\\x08b"),
-        ("a\x00b", "a\\x00b"),
-        ("a\x7fb", "a\\x7fb"),
-        ("a\x9b31mb", "a\\x9b31mb"),
-        ("a\x85b", "a\\x85b"),
-        ("a\u202eb", "a\\u202eb"),
-        ("a\u2066b\u2069", "a\\u2066b\\u2069"),
-        ("a\u200bb", "a\\u200bb"),
-        ("a\u2028b\u2029c", "a\\u2028b\\u2029c"),
-        ("\ufeffa", "\\ufeffa"),
-        ("a\U000e0001b", "a\\U000e0001b"),
-    ])
+    @pytest.mark.parametrize(
+        "raw, shown",
+        [
+            (f"{ESC}[31mred{ESC}[0m", "\\x1b[31mred\\x1b[0m"),
+            (CSI_ERASE, "\\x1b[2K"),
+            (f"{ESC}]0;title\x07", "\\x1b]0;title\\x07"),
+            (OSC8, "\\x1b]8;;https://example.com/evil\\x1b\\click\\x1b]8;;\\x1b\\"),
+            ("a\rb", "a\\x0db"),
+            ("a\x08b", "a\\x08b"),
+            ("a\x00b", "a\\x00b"),
+            ("a\x7fb", "a\\x7fb"),
+            ("a\x9b31mb", "a\\x9b31mb"),
+            ("a\x85b", "a\\x85b"),
+            ("a\u202eb", "a\\u202eb"),
+            ("a\u2066b\u2069", "a\\u2066b\\u2069"),
+            ("a\u200bb", "a\\u200bb"),
+            ("a\u2028b\u2029c", "a\\u2028b\\u2029c"),
+            ("\ufeffa", "\\ufeffa"),
+            ("a\U000e0001b", "a\\U000e0001b"),
+        ],
+    )
     def test_escapes_visibly(self, raw, shown):
         assert safe_display(raw) == shown
         assert_inert(safe_display(raw), allow=())
@@ -162,15 +179,18 @@ class TestFindingsReport:
         assert _print_findings(hostile_findings(), make_config()) is True
         out = capsys.readouterr().out
         assert_inert(out)
-        assert "\\x1b[2K" in out            # visible, not dropped
+        assert "\\x1b[2K" in out  # visible, not dropped
         assert "\\x1b]8;;" in out
         assert "\\x9b31m" in out
         assert "\\u202egnp.exe" in out
         assert out.count("[CRITICAL]") == 1 and out.count("[WARNING]") == 1
 
     def test_forged_clean_line_cannot_start_a_line(self, capsys):
-        f = finding(Severity.CRITICAL, file_path=f"x{FORGED}\n  No issues found.",
-                    match=f"hint\rNo issues found.\u2028No issues found.")
+        f = finding(
+            Severity.CRITICAL,
+            file_path=f"x{FORGED}\n  No issues found.",
+            match=f"hint\rNo issues found.\u2028No issues found.",
+        )
         _print_findings([f], make_config())
         out = capsys.readouterr().out
         assert_inert(out)
@@ -258,16 +278,16 @@ class TestScanCommand:
 
     def test_human_report_is_inert(self, tmp_path, capsys):
         self._populate(tmp_path)
-        assert _run_scan(tmp_path) == 1       # the AI context file is CRITICAL
+        assert _run_scan(tmp_path) == 1  # the AI context file is CRITICAL
         captured = capsys.readouterr()
         assert_inert(captured.out)
         assert_inert(captured.err)
         out = captured.out
-        assert "evil\\x1b[2K\\x0d\\x1b]0;owned\\x07\\x08\\u202e.txt:1" in out   # email
+        assert "evil\\x1b[2K\\x0d\\x1b]0;owned\\x07\\x08\\u202e.txt:1" in out  # email
         assert "TODO/FIXME/HACK/XXX comment in evil\\x1b[2K" in out
         assert "dir\\x1b[1A\\x0a  No issues found./CLAUDE.md" in out
-        assert "scrub-ai-context.sh dir\\x1b[1A\\x0a" in out               # remediation hint
-        assert "dir\\x1b[1A\\x0a  No issues found./node_modules/" in out   # skipped dir
+        assert "scrub-ai-context.sh dir\\x1b[1A\\x0a" in out  # remediation hint
+        assert "dir\\x1b[1A\\x0a  No issues found./node_modules/" in out  # skipped dir
         assert not any(l.strip() == "No issues found." for l in out.splitlines())
 
     def test_git_tracked_names_are_escaped(self, tmp_path, capsys):
@@ -310,7 +330,7 @@ class TestProgressLine:
         err = capsys.readouterr().err
         # The line's own "\r" + erase-line prefix is the tool's formatting.
         assert err.startswith("\r\033[K")
-        rest = err[len("\r\033[K"):]
+        rest = err[len("\r\033[K") :]
         assert_inert(rest, allow=())
         assert "a\\x0d  No issues found.\\x1b[2K\\u202e.py" in rest
 
@@ -326,10 +346,16 @@ class TestTruffleHogFields:
     def test_reported_fields_are_escaped(self, capsys):
         record = {
             "DetectorName": f"AWS{CSI_ERASE}{FORGED}",
-            "SourceMetadata": {"Data": {"Git": {
-                "file": f"src/{HOSTILE}.env", "line": 4,
-                "commit": f"{ESC}[1A" + "0" * 7, "timestamp": f"2026-01-01 {OSC52}",
-            }}},
+            "SourceMetadata": {
+                "Data": {
+                    "Git": {
+                        "file": f"src/{HOSTILE}.env",
+                        "line": 4,
+                        "commit": f"{ESC}[1A" + "0" * 7,
+                        "timestamp": f"2026-01-01 {OSC52}",
+                    }
+                }
+            },
         }
         scanner = SecurityScanner(make_config(), progress=False)
         scanner._trufflehog_mode = "native"
@@ -339,7 +365,7 @@ class TestTruffleHogFields:
         proc.returncode = 1
         with patch("gh_safe_repo.security_scanner.subprocess.Popen", return_value=proc):
             findings = scanner._try_trufflehog("/nonexistent-gh-safe-repo-scan")
-        assert len(findings) == 1 and ESC in findings[0].rule   # stored raw
+        assert len(findings) == 1 and ESC in findings[0].rule  # stored raw
         _print_findings(findings, make_config())
         out = capsys.readouterr().out
         assert_inert(out)
@@ -355,7 +381,7 @@ class TestMessages:
         err = capsys.readouterr().err
         assert_inert(err)
         assert err.count("remote: denied\\x1b[2K\\x0d") == 2
-        assert "\nfatal: \\u202egnp.exe\\x9b0m" in err      # line breaks kept
+        assert "\nfatal: \\u202egnp.exe\\x9b0m" in err  # line breaks kept
 
     def test_push_failure_recovery_block(self, capsys):
         e = APIError(f"git push failed to x: remote: {HOSTILE}")
@@ -384,12 +410,18 @@ class TestMessages:
         plugin = BranchProtectionPlugin.__new__(BranchProtectionPlugin)
         plugin.client, plugin.owner, plugin.repo = client, "me", "repo"
         plugin.branches = [f"feat{BIDI}\x9b0m"]
-        plugin._apply_classic({
-            "required_approving_reviews": 1, "dismiss_stale_reviews": True,
-            "require_code_owner_reviews": False, "required_status_checks": None,
-            "enforce_admins": False, "allow_force_pushes": False,
-            "allow_deletions": False, "require_conversation_resolution": True,
-        })
+        plugin._apply_classic(
+            {
+                "required_approving_reviews": 1,
+                "dismiss_stale_reviews": True,
+                "require_code_owner_reviews": False,
+                "required_status_checks": None,
+                "enforce_admins": False,
+                "allow_force_pushes": False,
+                "allow_deletions": False,
+                "require_conversation_resolution": True,
+            }
+        )
         err = capsys.readouterr().err
         assert_inert(err)
         assert "Branch 'feat\\u202egnp.exe\\x9b0m' not found" in err
@@ -398,24 +430,65 @@ class TestMessages:
 class TestPlanAndBanners:
     def _plan(self):
         plan = Plan()
-        plan.add(Change(type=ChangeType.ADD, category=ChangeCategory.REPO,
-                        key="description", new=f"desc {HOSTILE}"))
-        plan.add(Change(type=ChangeType.UPDATE, category=ChangeCategory.REPO,
-                        key=f"topic{BIDI}", old=f"old{CSI_ERASE}", new="new", weakened=True))
-        plan.add(Change(type=ChangeType.DELETE, category=ChangeCategory.REPO,
-                        key="homepage", old=f"gone{OSC52}"))
-        plan.add(Change(type=ChangeType.SKIP, category=ChangeCategory.REPO,
-                        key="x", reason=f"why{FORGED}"))
-        plan.add(Change(type=ChangeType.PRESERVE, category=ChangeCategory.REPO,
-                        key="y", old=f"kept{CSI_ERASE}", reason=f"because{C1_CSI}"))
-        plan.warnings.append(PlanWarning(
-            kind="actions_blocked", message=f"1 action would be blocked{CSI_ERASE}",
-            details={"branch": f"main{BIDI}", "actions": [{
-                "uses": f"evil/action@v1{OSC8}", "workflow": f".github/workflows/ci{CSI_ERASE}.yml",
-                "file": f".github/actions/x{FORGED}/action.yml", "line": 3,
-                "reasons": [f"not whitelisted{C1_CSI}"], "pin": f"evil/action@abc{ESC}[0m",
-            }]},
-        ))
+        plan.add(
+            Change(
+                type=ChangeType.ADD,
+                category=ChangeCategory.REPO,
+                key="description",
+                new=f"desc {HOSTILE}",
+            )
+        )
+        plan.add(
+            Change(
+                type=ChangeType.UPDATE,
+                category=ChangeCategory.REPO,
+                key=f"topic{BIDI}",
+                old=f"old{CSI_ERASE}",
+                new="new",
+                weakened=True,
+            )
+        )
+        plan.add(
+            Change(
+                type=ChangeType.DELETE,
+                category=ChangeCategory.REPO,
+                key="homepage",
+                old=f"gone{OSC52}",
+            )
+        )
+        plan.add(
+            Change(
+                type=ChangeType.SKIP, category=ChangeCategory.REPO, key="x", reason=f"why{FORGED}"
+            )
+        )
+        plan.add(
+            Change(
+                type=ChangeType.PRESERVE,
+                category=ChangeCategory.REPO,
+                key="y",
+                old=f"kept{CSI_ERASE}",
+                reason=f"because{C1_CSI}",
+            )
+        )
+        plan.warnings.append(
+            PlanWarning(
+                kind="actions_blocked",
+                message=f"1 action would be blocked{CSI_ERASE}",
+                details={
+                    "branch": f"main{BIDI}",
+                    "actions": [
+                        {
+                            "uses": f"evil/action@v1{OSC8}",
+                            "workflow": f".github/workflows/ci{CSI_ERASE}.yml",
+                            "file": f".github/actions/x{FORGED}/action.yml",
+                            "line": 3,
+                            "reasons": [f"not whitelisted{C1_CSI}"],
+                            "pin": f"evil/action@abc{ESC}[0m",
+                        }
+                    ],
+                },
+            )
+        )
         return plan
 
     def test_plan_table_and_warnings(self, capsys):
@@ -433,20 +506,27 @@ class TestPlanAndBanners:
         assert_inert(out, tool_codes=colour)
 
     def test_verification_rows(self, capsys):
-        verification = Verification([
-            Check("local", f"tracking{BIDI}", "ok"),
-            Check("code", f"branch main{CSI_ERASE}", "mismatch", expected=f"a{ESC}", actual=None,
-                  remediation=f"git push origin main{FORGED}"),
-            Check("repo", f"x{C1_CSI}", "unknown"),
-        ])
+        verification = Verification(
+            [
+                Check("local", f"tracking{BIDI}", "ok"),
+                Check(
+                    "code",
+                    f"branch main{CSI_ERASE}",
+                    "mismatch",
+                    expected=f"a{ESC}",
+                    actual=None,
+                    remediation=f"git push origin main{FORGED}",
+                ),
+                Check("repo", f"x{C1_CSI}", "unknown"),
+            ]
+        )
         print_verification(verification)
         out = capsys.readouterr().out
         assert_inert(out)
         assert "code/branch main\\x1b[2K: expected 'a\\x1b'" in out
 
     def test_success_banner_with_hostile_branch(self, capsys):
-        print_success("me", "repo", local_push=True,
-                      wiring=LocalWiring(branch=f"main{BIDI}\x9b0m"))
+        print_success("me", "repo", local_push=True, wiring=LocalWiring(branch=f"main{BIDI}\x9b0m"))
         out = capsys.readouterr().out
         assert_inert(out)
         assert "git push -u origin main\\u202egnp.exe\\x9b0m:main\\u202egnp.exe\\x9b0m" in out
@@ -467,11 +547,14 @@ class TestBannerBorders:
         return {display_width(l) for l in lines}
 
     @pytest.mark.parametrize("coloured", [False, True])
-    @pytest.mark.parametrize("call", [
-        lambda: print_success("octocat", "demo"),
-        lambda: print_success("octocat", "demo", local_push=True, protocol="ssh"),
-        lambda: _common.print_success_fix("octocat", "demo"),
-    ])
+    @pytest.mark.parametrize(
+        "call",
+        [
+            lambda: print_success("octocat", "demo"),
+            lambda: print_success("octocat", "demo", local_push=True, protocol="ssh"),
+            lambda: _common.print_success_fix("octocat", "demo"),
+        ],
+    )
     def test_all_lines_equal_width(self, request, capsys, coloured, call):
         if coloured:
             request.getfixturevalue("colour")
@@ -496,10 +579,17 @@ class TestBannerBorders:
 
 
 class TestDisplayWidth:
-    @pytest.mark.parametrize("text, width", [
-        ("", 0), ("abc", 3), ("日本", 4), ("🚀", 2), ("cafe\u0301", 4),
-        ("⚠", 1),
-    ])
+    @pytest.mark.parametrize(
+        "text, width",
+        [
+            ("", 0),
+            ("abc", 3),
+            ("日本", 4),
+            ("🚀", 2),
+            ("cafe\u0301", 4),
+            ("⚠", 1),
+        ],
+    )
     def test_width(self, text, width):
         assert display_width(text) == width
 

@@ -46,9 +46,13 @@ SECURITY_ANALYSIS_SETTINGS = {
 # Settings managed via dedicated PUT endpoints (204 = enabled, DELETE = disable).
 # Maps config key → (plan_key, URL suffix).
 PUT_TOGGLE_SETTINGS = {
-    "enable_dependabot_security_updates": ("dependabot_security_updates", "automated-security-fixes"),
+    "enable_dependabot_security_updates": (
+        "dependabot_security_updates",
+        "automated-security-fixes",
+    ),
     "enable_private_vulnerability_reporting": (
-        "private_vulnerability_reporting", "private-vulnerability-reporting"
+        "private_vulnerability_reporting",
+        "private-vulnerability-reporting",
     ),
 }
 
@@ -101,9 +105,7 @@ class SecurityPlugin(BasePlugin):
         result = {}
 
         result["dependabot_alerts"] = self._is_enabled("vulnerability-alerts", strict)
-        result["dependabot_security_updates"] = self._is_enabled(
-            "automated-security-fixes", strict
-        )
+        result["dependabot_security_updates"] = self._is_enabled("automated-security-fixes", strict)
         result["private_vulnerability_reporting"] = self._is_enabled(
             "private-vulnerability-reporting", strict
         )
@@ -117,7 +119,7 @@ class SecurityPlugin(BasePlugin):
             if strict:
                 raise
             data = None
-        sa = ((data or {}).get("security_and_analysis") or {})
+        sa = (data or {}).get("security_and_analysis") or {}
 
         ss = sa.get("secret_scanning")
         if self.is_public:
@@ -144,23 +146,28 @@ class SecurityPlugin(BasePlugin):
 
         if not self.is_public and not self.is_paid_plan:
             for key in [
-                "dependabot_alerts", "secret_scanning",
+                "dependabot_alerts",
+                "secret_scanning",
                 "dependabot_security_updates",
                 "private_vulnerability_reporting",
                 "enable_dependency_graph",
                 "enable_secret_scanning_push_protection",
             ]:
-                plan.add(Change(
-                    type=ChangeType.SKIP,
-                    category=ChangeCategory.SECURITY,
-                    key=key,
-                    reason="Requires a public repo or paid GitHub plan",
-                ))
+                plan.add(
+                    Change(
+                        type=ChangeType.SKIP,
+                        category=ChangeCategory.SECURITY,
+                        key=key,
+                        reason="Requires a public repo or paid GitHub plan",
+                    )
+                )
             return plan
 
         # Dependabot alerts
         self._plan_toggle(
-            plan, is_audit, current_state,
+            plan,
+            is_audit,
+            current_state,
             config_key="enable_dependabot_alerts",
             plan_key="dependabot_alerts",
         )
@@ -168,15 +175,19 @@ class SecurityPlugin(BasePlugin):
         # Secret scanning: on by default for public repos, so only an audit
         # that reads it as off proposes anything there.
         if self.is_public and not (is_audit and not current_state.get("secret_scanning", True)):
-            plan.add(Change(
-                type=ChangeType.SKIP,
-                category=ChangeCategory.SECURITY,
-                key="secret_scanning",
-                reason="Automatically enabled for public repositories by GitHub",
-            ))
+            plan.add(
+                Change(
+                    type=ChangeType.SKIP,
+                    category=ChangeCategory.SECURITY,
+                    key="secret_scanning",
+                    reason="Automatically enabled for public repositories by GitHub",
+                )
+            )
         else:
             self._plan_toggle(
-                plan, is_audit, current_state,
+                plan,
+                is_audit,
+                current_state,
                 config_key=None,  # always enable for private paid
                 plan_key="secret_scanning",
                 always_enable=True,
@@ -184,7 +195,9 @@ class SecurityPlugin(BasePlugin):
 
         # Dependabot security updates (PUT toggle)
         self._plan_toggle(
-            plan, is_audit, current_state,
+            plan,
+            is_audit,
+            current_state,
             config_key="enable_dependabot_security_updates",
             plan_key="dependabot_security_updates",
         )
@@ -193,46 +206,57 @@ class SecurityPlugin(BasePlugin):
         # every plan; a paid plan does not unlock it for private repos.
         if self.is_public:
             self._plan_toggle(
-                plan, is_audit, current_state,
+                plan,
+                is_audit,
+                current_state,
                 config_key="enable_private_vulnerability_reporting",
                 plan_key="private_vulnerability_reporting",
             )
         else:
-            plan.add(Change(
-                type=ChangeType.SKIP,
-                category=ChangeCategory.SECURITY,
-                key="private_vulnerability_reporting",
-                reason="Only available for public repositories",
-            ))
+            plan.add(
+                Change(
+                    type=ChangeType.SKIP,
+                    category=ChangeCategory.SECURITY,
+                    key="private_vulnerability_reporting",
+                    reason="Only available for public repositories",
+                )
+            )
 
         # security_and_analysis settings (push protection)
         for config_key in SECURITY_ANALYSIS_SETTINGS:
             self._plan_toggle(
-                plan, is_audit, current_state,
+                plan,
+                is_audit,
+                current_state,
                 config_key=config_key,
                 plan_key=config_key,
             )
 
         # Dependency graph: auto for public, no writable API for private
         if self.is_public:
-            plan.add(Change(
-                type=ChangeType.SKIP,
-                category=ChangeCategory.SECURITY,
-                key="enable_dependency_graph",
-                reason="Automatically enabled for public repositories by GitHub",
-            ))
+            plan.add(
+                Change(
+                    type=ChangeType.SKIP,
+                    category=ChangeCategory.SECURITY,
+                    key="enable_dependency_graph",
+                    reason="Automatically enabled for public repositories by GitHub",
+                )
+            )
         else:
-            plan.add(Change(
-                type=ChangeType.SKIP,
-                category=ChangeCategory.SECURITY,
-                key="enable_dependency_graph",
-                reason="No REST API available; enable via repository settings UI",
-            ))
+            plan.add(
+                Change(
+                    type=ChangeType.SKIP,
+                    category=ChangeCategory.SECURITY,
+                    key="enable_dependency_graph",
+                    reason="No REST API available; enable via repository settings UI",
+                )
+            )
 
         return plan
 
-    def _plan_toggle(self, plan, is_audit, current_state,
-                     config_key, plan_key, always_enable=False):
+    def _plan_toggle(
+        self, plan, is_audit, current_state, config_key, plan_key, always_enable=False
+    ):
         """Helper to plan an enable/disable toggle setting."""
         if always_enable:
             desired = True
@@ -247,27 +271,37 @@ class SecurityPlugin(BasePlugin):
         if is_audit:
             current = current_state.get(plan_key, False)
             if current:
-                plan.add(self.annotate(Change(
-                    type=ChangeType.SKIP,
-                    category=ChangeCategory.SECURITY,
-                    key=plan_key,
-                    reason="Already at desired value",
-                )))
+                plan.add(
+                    self.annotate(
+                        Change(
+                            type=ChangeType.SKIP,
+                            category=ChangeCategory.SECURITY,
+                            key=plan_key,
+                            reason="Already at desired value",
+                        )
+                    )
+                )
             else:
-                plan.add(self.annotate(Change(
-                    type=ChangeType.UPDATE,
+                plan.add(
+                    self.annotate(
+                        Change(
+                            type=ChangeType.UPDATE,
+                            category=ChangeCategory.SECURITY,
+                            key=plan_key,
+                            old=False,
+                            new=True,
+                        )
+                    )
+                )
+        else:
+            plan.add(
+                Change(
+                    type=ChangeType.ADD,
                     category=ChangeCategory.SECURITY,
                     key=plan_key,
-                    old=False,
                     new=True,
-                )))
-        else:
-            plan.add(Change(
-                type=ChangeType.ADD,
-                category=ChangeCategory.SECURITY,
-                key=plan_key,
-                new=True,
-            ))
+                )
+            )
 
     def apply(self, plan: Plan) -> None:
         # Collect security_and_analysis fields to batch into one PATCH

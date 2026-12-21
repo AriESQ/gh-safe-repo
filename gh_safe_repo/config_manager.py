@@ -64,16 +64,16 @@ SAFE_DEFAULTS = {
         "immutable": "true",
     },
     "pre_flight_scan": {
-        "scan_for_secrets":  "true",
-        "scan_for_emails":   "true",
-        "scan_for_todos":    "true",
-        "max_file_size_mb":  "100",
-        "trufflehog_mode":   "auto",
-        "banned_strings":    "",
-        "scan_email_history":    "true",
-        "exclude_emails":        "",
+        "scan_for_secrets": "true",
+        "scan_for_emails": "true",
+        "scan_for_todos": "true",
+        "max_file_size_mb": "100",
+        "trufflehog_mode": "auto",
+        "banned_strings": "",
+        "scan_email_history": "true",
+        "exclude_emails": "",
         "warn_ai_context_files": "true",
-        "scan_exclude_paths":    "",
+        "scan_exclude_paths": "",
     },
     # Tool-run behavior, never repo state — must stay out of any future
     # fix-enforcement / settings-tier logic (same category as pre_flight_scan).
@@ -93,7 +93,12 @@ SAFE_DEFAULTS = {
 # Config sections that describe repo state and take part in the merge.
 # [pre_flight_scan] and [git_transport] are tool-run behaviour and never do.
 MERGE_SECTIONS = (
-    "repo", "actions", "branch_protection", "tag_protection", "security", "releases",
+    "repo",
+    "actions",
+    "branch_protection",
+    "tag_protection",
+    "security",
+    "releases",
 )
 
 SECURITY = "security"

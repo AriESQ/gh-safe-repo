@@ -67,8 +67,10 @@ class TestRealChangelog:
 
     def test_v0_14_0(self):
         notes = release_notes.build_notes(
-            "v0.14.0", changelog=read("CHANGELOG.md"),
-            pyproject=pyproject("0.14.0"), repo="AriESQ/gh-safe-repo",
+            "v0.14.0",
+            changelog=read("CHANGELOG.md"),
+            pyproject=pyproject("0.14.0"),
+            repo="AriESQ/gh-safe-repo",
         )
         assert notes.startswith("### Changed\n- `scan --json`: the `engine` object")
         assert "## [" not in notes
@@ -80,8 +82,10 @@ class TestRealChangelog:
 
     def test_v0_13_0(self):
         notes = release_notes.build_notes(
-            "v0.13.0", changelog=read("CHANGELOG.md"),
-            pyproject=pyproject("0.13.0"), repo="AriESQ/gh-safe-repo",
+            "v0.13.0",
+            changelog=read("CHANGELOG.md"),
+            pyproject=pyproject("0.13.0"),
+            repo="AriESQ/gh-safe-repo",
         )
         body, link = notes.rsplit("\n\n", 1)
         assert body.startswith("### Added\n- `-v` / `--version` print")
@@ -101,16 +105,24 @@ class TestRealChangelog:
 class TestChecks:
     def build(self, tag="v1.2.0", version="1.2.0", changelog=CHANGELOG, **kw):
         return release_notes.build_notes(
-            tag, changelog=changelog, pyproject=pyproject(version), **kw,
+            tag,
+            changelog=changelog,
+            pyproject=pyproject(version),
+            **kw,
         )
 
     def test_section_body_without_heading(self):
         assert self.build() == "### Fixed\n- A bug.\n"
 
     def test_compare_link_skips_unreleased_and_uses_previous_section(self):
-        notes = self.build("v1.0.1", "1.0.1", changelog=CHANGELOG.replace(
-            "## [1.0.1] - 2026-11-01\n", "## [1.0.1] - 2026-11-01\n\n- Patch.\n"),
-            repo="o/r")
+        notes = self.build(
+            "v1.0.1",
+            "1.0.1",
+            changelog=CHANGELOG.replace(
+                "## [1.0.1] - 2026-11-01\n", "## [1.0.1] - 2026-11-01\n\n- Patch.\n"
+            ),
+            repo="o/r",
+        )
         assert notes.endswith("compare/v1.0.0...v1.0.1\n")
 
     def test_oldest_release_has_no_compare_link(self):
@@ -134,8 +146,10 @@ class TestChecks:
         assert release_notes.pyproject_version(text) == "1.0.0"
 
     def test_uv_lock_mismatch(self):
-        lock = '[[package]]\nname = "other"\nversion = "1.2.0"\n\n' \
-               '[[package]]\nname = "gh-safe-repo"\nversion = "1.1.0"\n'
+        lock = (
+            '[[package]]\nname = "other"\nversion = "1.2.0"\n\n'
+            '[[package]]\nname = "gh-safe-repo"\nversion = "1.1.0"\n'
+        )
         with pytest.raises(ReleaseError, match="uv.lock records gh-safe-repo '1.1.0'"):
             self.build(uv_lock=lock)
 
@@ -169,12 +183,18 @@ class TestMain:
     def files(self, tmp_path, version="1.2.0", lock=True):
         (tmp_path / "CHANGELOG.md").write_text(CHANGELOG)
         (tmp_path / "pyproject.toml").write_text(pyproject(version))
-        args = ["--changelog", str(tmp_path / "CHANGELOG.md"),
-                "--pyproject", str(tmp_path / "pyproject.toml"),
-                "--uv-lock", str(tmp_path / "uv.lock")]
+        args = [
+            "--changelog",
+            str(tmp_path / "CHANGELOG.md"),
+            "--pyproject",
+            str(tmp_path / "pyproject.toml"),
+            "--uv-lock",
+            str(tmp_path / "uv.lock"),
+        ]
         if lock:
             (tmp_path / "uv.lock").write_text(
-                f'[[package]]\nname = "gh-safe-repo"\nversion = "{version}"\n')
+                f'[[package]]\nname = "gh-safe-repo"\nversion = "{version}"\n'
+            )
         return args
 
     def test_writes_output_file(self, tmp_path, capsys):

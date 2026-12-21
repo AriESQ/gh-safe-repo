@@ -105,8 +105,7 @@ class TagProtectionPlugin(BasePlugin):
         except (json.JSONDecodeError, ValueError, TypeError):
             raise APIError(f"GET {path} returned non-JSON response")
         ours = next(
-            (rs for rs in rulesets
-             if rs.get("target") == "tag" and rs.get("name") == RULESET_NAME),
+            (rs for rs in rulesets if rs.get("target") == "tag" and rs.get("name") == RULESET_NAME),
             None,
         )
         if ours is None:
@@ -117,18 +116,20 @@ class TagProtectionPlugin(BasePlugin):
             return []
         include = ((detail.get("conditions") or {}).get("ref_name") or {}).get("include") or []
         prefix = "refs/tags/"
-        return [r[len(prefix):] if r.startswith(prefix) else r for r in include]
+        return [r[len(prefix) :] if r.startswith(prefix) else r for r in include]
 
     def plan(self, current_state=None) -> Plan:
         plan = Plan()
 
         if not self.is_public and not self.is_paid_plan:
-            plan.add(Change(
-                type=ChangeType.SKIP,
-                category=ChangeCategory.TAG_PROTECTION,
-                key="tag_protection",
-                reason="Tag protection rulesets require a public repo or paid GitHub plan",
-            ))
+            plan.add(
+                Change(
+                    type=ChangeType.SKIP,
+                    category=ChangeCategory.TAG_PROTECTION,
+                    key="tag_protection",
+                    reason="Tag protection rulesets require a public repo or paid GitHub plan",
+                )
+            )
             return plan
 
         desired = self._desired()
@@ -137,39 +138,48 @@ class TagProtectionPlugin(BasePlugin):
 
         if not is_audit:
             patterns = self.config.get("tag_protection", "protected_tags", fallback="*")
-            plan.add(Change(
-                type=ChangeType.ADD,
-                category=ChangeCategory.TAG_PROTECTION,
-                key="protected_tags",
-                new=patterns,
-            ))
+            plan.add(
+                Change(
+                    type=ChangeType.ADD,
+                    category=ChangeCategory.TAG_PROTECTION,
+                    key="protected_tags",
+                    new=patterns,
+                )
+            )
 
         for key, desired_val in desired.items():
             current_val = baseline.get(key)
             if current_val is None:
                 continue
             if desired_val != current_val:
-                plan.add(self.annotate(Change(
-                    type=ChangeType.UPDATE if is_audit else ChangeType.ADD,
-                    category=ChangeCategory.TAG_PROTECTION,
-                    key=key,
-                    old=current_val if is_audit else None,
-                    new=desired_val,
-                )))
+                plan.add(
+                    self.annotate(
+                        Change(
+                            type=ChangeType.UPDATE if is_audit else ChangeType.ADD,
+                            category=ChangeCategory.TAG_PROTECTION,
+                            key=key,
+                            old=current_val if is_audit else None,
+                            new=desired_val,
+                        )
+                    )
+                )
             elif is_audit:
-                plan.add(self.annotate(Change(
-                    type=ChangeType.SKIP,
-                    category=ChangeCategory.TAG_PROTECTION,
-                    key=key,
-                    reason="Already at desired value",
-                )))
+                plan.add(
+                    self.annotate(
+                        Change(
+                            type=ChangeType.SKIP,
+                            category=ChangeCategory.TAG_PROTECTION,
+                            key=key,
+                            reason="Already at desired value",
+                        )
+                    )
+                )
 
         return plan
 
     def apply(self, plan: Plan) -> None:
         tag_changes = [
-            c for c in plan.actionable_changes
-            if c.category == ChangeCategory.TAG_PROTECTION
+            c for c in plan.actionable_changes if c.category == ChangeCategory.TAG_PROTECTION
         ]
         if not tag_changes:
             return
@@ -215,11 +225,13 @@ class TagProtectionPlugin(BasePlugin):
         tag_patterns = [p.strip() for p in patterns.split(",") if p.strip()]
 
         # Allow repo admins to bypass (consistent with branch protection default)
-        bypass_actors = [{
-            "actor_id": 5,
-            "actor_type": "RepositoryRole",
-            "bypass_mode": "always",
-        }]
+        bypass_actors = [
+            {
+                "actor_id": 5,
+                "actor_type": "RepositoryRole",
+                "bypass_mode": "always",
+            }
+        ]
 
         return {
             "name": RULESET_NAME,
@@ -238,6 +250,8 @@ class TagProtectionPlugin(BasePlugin):
     def _desired(self) -> dict:
         c = self.config
         return {
-            "prevent_tag_deletion": c.getbool("tag_protection", "prevent_tag_deletion", fallback=True),
+            "prevent_tag_deletion": c.getbool(
+                "tag_protection", "prevent_tag_deletion", fallback=True
+            ),
             "prevent_tag_update": c.getbool("tag_protection", "prevent_tag_update", fallback=True),
         }

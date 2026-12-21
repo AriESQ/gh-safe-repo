@@ -80,13 +80,14 @@ def run(args):
         _info("")
 
     if json_mode:
-        print(format_findings_json(
-            findings, scanner.skipped_committed_dirs, engine=scanner.engine_report()
-        ))
+        print(
+            format_findings_json(
+                findings, scanner.skipped_committed_dirs, engine=scanner.engine_report()
+            )
+        )
         has_criticals = any(f.severity == Severity.CRITICAL for f in findings)
     else:
-        has_criticals = _print_findings(findings, config,
-                                        incomplete=scanner.strict_failure)
+        has_criticals = _print_findings(findings, config, incomplete=scanner.strict_failure)
 
     # An explicit trufflehog_mode (native/docker) that could not run truffleHog
     # is a failure even with no findings: the scan was weaker than configured.

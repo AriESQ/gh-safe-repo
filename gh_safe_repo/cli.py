@@ -91,7 +91,8 @@ gh-safe-repo {__version__} — Manage safe defaults for GitHub repositories.
         usage="gh-safe-repo [--config PATH | --no-config] [--debug] <command> [options]",
     )
     parser.add_argument(
-        "-v", "--version",
+        "-v",
+        "--version",
         action="version",
         version=f"%(prog)s {__version__}",
         help="Show the version and exit",

@@ -100,36 +100,50 @@ class TestScanAIContextHistory:
     def test_deleted_ai_context_detected_in_history(self, tmp_scan_dir):
         # Initialize a git repo and add/remove CLAUDE.md
         subprocess.run(
-            ["git", "init"], cwd=tmp_scan_dir,
-            capture_output=True, check=True,
+            ["git", "init"],
+            cwd=tmp_scan_dir,
+            capture_output=True,
+            check=True,
         )
         subprocess.run(
-            ["git", "config", "user.email", "test@test.com"], cwd=tmp_scan_dir,
-            capture_output=True, check=True,
+            ["git", "config", "user.email", "test@test.com"],
+            cwd=tmp_scan_dir,
+            capture_output=True,
+            check=True,
         )
         subprocess.run(
-            ["git", "config", "user.name", "Test"], cwd=tmp_scan_dir,
-            capture_output=True, check=True,
+            ["git", "config", "user.name", "Test"],
+            cwd=tmp_scan_dir,
+            capture_output=True,
+            check=True,
         )
 
         claude = os.path.join(tmp_scan_dir, "CLAUDE.md")
         with open(claude, "w") as f:
             f.write("# AI Instructions\n")
         subprocess.run(
-            ["git", "add", "CLAUDE.md"], cwd=tmp_scan_dir,
-            capture_output=True, check=True,
+            ["git", "add", "CLAUDE.md"],
+            cwd=tmp_scan_dir,
+            capture_output=True,
+            check=True,
         )
         subprocess.run(
-            ["git", "commit", "-m", "add claude"], cwd=tmp_scan_dir,
-            capture_output=True, check=True,
+            ["git", "commit", "-m", "add claude"],
+            cwd=tmp_scan_dir,
+            capture_output=True,
+            check=True,
         )
         subprocess.run(
-            ["git", "rm", "CLAUDE.md"], cwd=tmp_scan_dir,
-            capture_output=True, check=True,
+            ["git", "rm", "CLAUDE.md"],
+            cwd=tmp_scan_dir,
+            capture_output=True,
+            check=True,
         )
         subprocess.run(
-            ["git", "commit", "-m", "remove claude"], cwd=tmp_scan_dir,
-            capture_output=True, check=True,
+            ["git", "commit", "-m", "remove claude"],
+            cwd=tmp_scan_dir,
+            capture_output=True,
+            check=True,
         )
 
         r = run("scan", tmp_scan_dir)

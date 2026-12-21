@@ -46,8 +46,9 @@ class TestRepositoryPlugin:
 
     def test_plan_manages_has_wiki_when_opted_in(self):
         client = make_mock_client()
-        plugin = RepositoryPlugin(client, "alice", "my-repo",
-                                  make_config({("repo", "has_wiki"): "false"}))
+        plugin = RepositoryPlugin(
+            client, "alice", "my-repo", make_config({("repo", "has_wiki"): "false"})
+        )
         plan = plugin.plan()
         updates = [c for c in plan.changes if c.type == ChangeType.UPDATE]
         wiki_change = next((c for c in updates if c.key == "has_wiki"), None)
@@ -82,9 +83,7 @@ class TestRepositoryPlugin:
         plugin = RepositoryPlugin(client, "alice", "my-repo", config)
         plan = plugin.plan()
         plugin.apply(plan)
-        patch_calls = [
-            c for c in client.call_json.call_args_list if c.args[0] == "PATCH"
-        ]
+        patch_calls = [c for c in client.call_json.call_args_list if c.args[0] == "PATCH"]
         assert len(patch_calls) == 1
         patch_body = patch_calls[0].args[2]
         assert patch_body.get("has_wiki") is False
@@ -100,8 +99,9 @@ class TestRepositoryPlugin:
 
     def test_plan_includes_description_when_source_description_set(self):
         client = make_mock_client()
-        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(),
-                                  source_description="A cool tool")
+        plugin = RepositoryPlugin(
+            client, "alice", "my-repo", make_config(), source_description="A cool tool"
+        )
         plan = plugin.plan()
         adds = [c for c in plan.changes if c.type == ChangeType.ADD]
         desc = next((c for c in adds if c.key == "description"), None)
@@ -110,15 +110,15 @@ class TestRepositoryPlugin:
 
     def test_plan_no_description_change_when_source_description_empty(self):
         client = make_mock_client()
-        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(),
-                                  source_description="")
+        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(), source_description="")
         plan = plugin.plan()
         assert not any(c.key == "description" for c in plan.changes)
 
     def test_plan_includes_topics_when_source_topics_set(self):
         client = make_mock_client()
-        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(),
-                                  source_topics=["go", "cli"])
+        plugin = RepositoryPlugin(
+            client, "alice", "my-repo", make_config(), source_topics=["go", "cli"]
+        )
         plan = plugin.plan()
         adds = [c for c in plan.changes if c.type == ChangeType.ADD]
         topics = next((c for c in adds if c.key == "topics"), None)
@@ -128,8 +128,9 @@ class TestRepositoryPlugin:
     def test_apply_patches_description(self):
         client = make_mock_client()
         client.call_json.return_value = {}
-        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(),
-                                  source_description="My desc")
+        plugin = RepositoryPlugin(
+            client, "alice", "my-repo", make_config(), source_description="My desc"
+        )
         plan = plugin.plan()
         plugin.apply(plan)
         patch_calls = [c for c in client.call_json.call_args_list if c.args[0] == "PATCH"]
@@ -139,12 +140,14 @@ class TestRepositoryPlugin:
     def test_apply_puts_topics(self):
         client = make_mock_client()
         client.call_json.return_value = {}
-        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(),
-                                  source_topics=["python", "cli"])
+        plugin = RepositoryPlugin(
+            client, "alice", "my-repo", make_config(), source_topics=["python", "cli"]
+        )
         plan = plugin.plan()
         plugin.apply(plan)
         put_calls = [
-            c for c in client.call_json.call_args_list
+            c
+            for c in client.call_json.call_args_list
             if c.args[0] == "PUT" and "topics" in c.args[1]
         ]
         assert len(put_calls) == 1
@@ -153,26 +156,28 @@ class TestRepositoryPlugin:
     def test_apply_no_topics_call_when_no_topics(self):
         client = make_mock_client()
         client.call_json.return_value = {}
-        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(),
-                                  source_topics=[])
+        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(), source_topics=[])
         plan = plugin.plan()
         plugin.apply(plan)
         topics_puts = [
-            c for c in client.call_json.call_args_list
+            c
+            for c in client.call_json.call_args_list
             if c.args[0] == "PUT" and "topics" in c.args[1]
         ]
         assert len(topics_puts) == 0
 
     def test_plan_includes_readme_delete_when_suppress(self):
         client = make_mock_client()
-        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(),
-                                  suppress_readme=True)
+        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(), suppress_readme=True)
         plan = plugin.plan()
         readme = next(
-            (c for c in plan.changes
-             if c.type == ChangeType.DELETE
-             and c.category == ChangeCategory.FILE
-             and c.key == "readme"),
+            (
+                c
+                for c in plan.changes
+                if c.type == ChangeType.DELETE
+                and c.category == ChangeCategory.FILE
+                and c.key == "readme"
+            ),
             None,
         )
         assert readme is not None
@@ -188,8 +193,7 @@ class TestRepositoryPlugin:
         client = make_mock_client()
         client.get_json.return_value = {"sha": "abc123"}
         client.call_json.return_value = {}
-        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(),
-                                  suppress_readme=True)
+        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(), suppress_readme=True)
         plugin.created_default_branch = "main"
         plugin.remove_readme()
         client.get_json.assert_called_once_with("/repos/alice/my-repo/contents/README.md")
@@ -204,8 +208,7 @@ class TestRepositoryPlugin:
         client = make_mock_client()
         client.get_json.return_value = {"sha": "abc123"}
         client.call_json.return_value = {}
-        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(),
-                                  suppress_readme=True)
+        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(), suppress_readme=True)
         plugin.remove_readme()  # created_default_branch defaults to None
         delete_calls = [c for c in client.call_json.call_args_list if c.args[0] == "DELETE"]
         assert "branch" not in delete_calls[0].args[2]
@@ -215,9 +218,7 @@ class TestRepositoryPlugin:
         plugin = RepositoryPlugin(client, "alice", "my-repo", make_config())
         plugin.remove_readme()
         client.get_json.assert_not_called()
-        assert not any(
-            c.args[0] == "DELETE" for c in client.call_json.call_args_list
-        )
+        assert not any(c.args[0] == "DELETE" for c in client.call_json.call_args_list)
 
     @patch("gh_safe_repo.plugins.repository.time.sleep")
     def test_remove_readme_retries_get_on_404(self, mock_sleep):
@@ -227,8 +228,7 @@ class TestRepositoryPlugin:
             {"sha": "abc123"},
         ]
         client.call_json.return_value = {}
-        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(),
-                                  suppress_readme=True)
+        plugin = RepositoryPlugin(client, "alice", "my-repo", make_config(), suppress_readme=True)
         plugin.remove_readme()
         assert client.get_json.call_count == 2
         delete_calls = [c for c in client.call_json.call_args_list if c.args[0] == "DELETE"]
@@ -240,9 +240,9 @@ class TestRepositoryPlugin:
         client = make_mock_client()
         # POST succeeds, first PATCH 404s, second PATCH succeeds
         client.call_json.side_effect = [
-            {"id": 1, "name": "my-repo"},         # POST /user/repos
+            {"id": 1, "name": "my-repo"},  # POST /user/repos
             APIError("Not Found", status_code=404),  # PATCH attempt 1
-            {},                                      # PATCH attempt 2
+            {},  # PATCH attempt 2
         ]
         config = make_config({("repo", "has_wiki"): "false"})
         plugin = RepositoryPlugin(client, "alice", "my-repo", config)
@@ -351,13 +351,15 @@ class TestActionsPlugin:
 
     def test_no_apply_when_using_github_defaults(self):
         client = make_mock_client()
-        config = make_config({
-            ("actions", "allowed_actions"): "all",
-            ("actions", "default_workflow_permissions"): "write",
-            ("actions", "can_approve_pull_request_reviews"): "true",
-            ("actions", "sha_pinning_required"): "false",
-            ("actions", "fork_pr_approval_policy"): "first_time_contributors_new_to_github",
-        })
+        config = make_config(
+            {
+                ("actions", "allowed_actions"): "all",
+                ("actions", "default_workflow_permissions"): "write",
+                ("actions", "can_approve_pull_request_reviews"): "true",
+                ("actions", "sha_pinning_required"): "false",
+                ("actions", "fork_pr_approval_policy"): "first_time_contributors_new_to_github",
+            }
+        )
         plugin = ActionsPlugin(client, "alice", "my-repo", config)
         plan = plugin.plan()
         plugin.apply(plan)
@@ -505,7 +507,9 @@ class TestBranchProtectionPlugin:
         client = make_mock_client()
         client.call_json.return_value = {}
         config = make_config({("branch_protection", "use_rulesets"): "false"})
-        plugin = BranchProtectionPlugin(client, "alice", "my-repo", config, is_public=True, branches=["master"])
+        plugin = BranchProtectionPlugin(
+            client, "alice", "my-repo", config, is_public=True, branches=["master"]
+        )
         plan = plugin.plan()
         plugin.apply(plan)
         assert "branches/master/protection" in client.call_json.call_args.args[1]
@@ -526,12 +530,15 @@ class TestBranchProtectionPlugin:
 
     def test_apply_404_branch_not_found_skips_gracefully(self):
         from gh_safe_repo.errors import APIError as _APIError
+
         client = make_mock_client()
+
         # master → 404, main → success
         def side_effect(method, path, body=None):
             if "master" in path:
                 raise _APIError("not found", status_code=404)
             return {}
+
         client.call_json.side_effect = side_effect
         config = make_config({("branch_protection", "use_rulesets"): "false"})
         plugin = BranchProtectionPlugin(
@@ -604,9 +611,11 @@ class TestBranchProtectionPlugin:
         client = make_mock_client()
         # Existing ruleset present → upsert should PUT (the documented
         # update method; there is no PATCH), not POST.
-        existing = json.dumps([
-            {"id": 99, "name": "gh-safe-repo defaults", "target": "branch"},
-        ])
+        existing = json.dumps(
+            [
+                {"id": 99, "name": "gh-safe-repo defaults", "target": "branch"},
+            ]
+        )
         client.call_api.return_value = (200, existing)
         client.call_json.return_value = {}
         plugin = BranchProtectionPlugin(client, "alice", "my-repo", make_config(), is_public=True)
@@ -872,9 +881,7 @@ class TestSecurityPlugin:
         plan = plugin.plan()
         plugin.apply(plan)
         # PATCH call: secret_scanning + push_protection batched
-        patch_calls = [
-            c for c in client.call_json.call_args_list if c.args[0] == "PATCH"
-        ]
+        patch_calls = [c for c in client.call_json.call_args_list if c.args[0] == "PATCH"]
         assert len(patch_calls) == 1
         sa_body = patch_calls[0].args[2]["security_and_analysis"]
         assert sa_body["secret_scanning"] == {"status": "enabled"}
@@ -996,7 +1003,10 @@ class TestActionsPluginAudit:
         client = make_mock_client()
         client.get_json.side_effect = [
             {"sha_pinning_required": True, "allowed_actions": "all"},  # /actions/permissions
-            {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": False},  # /workflow
+            {
+                "default_workflow_permissions": "read",
+                "can_approve_pull_request_reviews": False,
+            },  # /workflow
             {"approval_policy": "all_external_contributors"},  # /fork-pr-contributor-approval
         ]
         plugin = ActionsPlugin(client, "alice", "my-repo", make_config())
@@ -1013,7 +1023,11 @@ class TestActionsPluginAudit:
         client.get_json.side_effect = [
             {"sha_pinning_required": True, "allowed_actions": "selected"},
             {"default_workflow_permissions": "read", "can_approve_pull_request_reviews": False},
-            {"github_owned_allowed": True, "verified_allowed": True, "patterns_allowed": ["myorg/*"]},
+            {
+                "github_owned_allowed": True,
+                "verified_allowed": True,
+                "patterns_allowed": ["myorg/*"],
+            },
             {"approval_policy": "first_time_contributors"},
         ]
         plugin = ActionsPlugin(client, "alice", "my-repo", make_config())
@@ -1118,9 +1132,7 @@ class TestBranchProtectionPluginAudit:
     def test_fetch_current_state_404_returns_defaults(self):
         client = make_mock_client()
         client.call_api.return_value = (404, "")
-        plugin = BranchProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True
-        )
+        plugin = BranchProtectionPlugin(client, "alice", "my-repo", make_config(), is_public=True)
         state = plugin.fetch_current_state()
         # 404 = no protection set → permissive defaults
         assert state["allow_force_pushes"] is True
@@ -1129,6 +1141,7 @@ class TestBranchProtectionPluginAudit:
 
     def test_fetch_current_state_200_parses_response(self):
         import json as _json
+
         client = make_mock_client()
         api_response = {
             "enforce_admins": {"enabled": False},
@@ -1142,9 +1155,7 @@ class TestBranchProtectionPluginAudit:
         }
         client.call_api.return_value = (200, _json.dumps(api_response))
         config = make_config({("branch_protection", "use_rulesets"): "false"})
-        plugin = BranchProtectionPlugin(
-            client, "alice", "my-repo", config, is_public=True
-        )
+        plugin = BranchProtectionPlugin(client, "alice", "my-repo", config, is_public=True)
         state = plugin.fetch_current_state()
         assert state["require_pull_request"] is True
         assert state["required_approving_reviews"] == 1
@@ -1165,9 +1176,7 @@ class TestBranchProtectionPluginAudit:
             "allow_force_pushes": False,
             "allow_deletions": False,
         }
-        plugin = BranchProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True
-        )
+        plugin = BranchProtectionPlugin(client, "alice", "my-repo", make_config(), is_public=True)
         plan = plugin.plan(current_state=current_state)
         assert all(c.type == ChangeType.SKIP for c in plan.changes)
 
@@ -1183,9 +1192,7 @@ class TestBranchProtectionPluginAudit:
             "allow_force_pushes": True,  # differs from desired (False)
             "allow_deletions": False,
         }
-        plugin = BranchProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True
-        )
+        plugin = BranchProtectionPlugin(client, "alice", "my-repo", make_config(), is_public=True)
         plan = plugin.plan(current_state=current_state)
         updates = [c for c in plan.changes if c.type == ChangeType.UPDATE]
         fp = next((c for c in updates if c.key == "allow_force_pushes"), None)
@@ -1215,30 +1222,37 @@ class TestBranchProtectionRulesetAudit:
     """Rulesets-mode read path (default) and idempotent upsert."""
 
     def _ruleset_detail(self):
-        return json.dumps({
-            "id": 7,
-            "name": "gh-safe-repo defaults",
-            "target": "branch",
-            "enforcement": "active",
-            "rules": [
-                {"type": "non_fast_forward"},
-                {"type": "deletion"},
-                {"type": "pull_request", "parameters": {
-                    "required_approving_review_count": 1,
-                    "dismiss_stale_reviews_on_push": True,
-                    "required_review_thread_resolution": True,
-                }},
-            ],
-            "bypass_actors": [
-                {"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"},
-            ],
-        })
+        return json.dumps(
+            {
+                "id": 7,
+                "name": "gh-safe-repo defaults",
+                "target": "branch",
+                "enforcement": "active",
+                "rules": [
+                    {"type": "non_fast_forward"},
+                    {"type": "deletion"},
+                    {
+                        "type": "pull_request",
+                        "parameters": {
+                            "required_approving_review_count": 1,
+                            "dismiss_stale_reviews_on_push": True,
+                            "required_review_thread_resolution": True,
+                        },
+                    },
+                ],
+                "bypass_actors": [
+                    {"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "always"},
+                ],
+            }
+        )
 
     def test_fetch_current_state_reads_ruleset(self):
         client = make_mock_client()
-        ruleset_list = json.dumps([
-            {"id": 7, "name": "gh-safe-repo defaults", "target": "branch"},
-        ])
+        ruleset_list = json.dumps(
+            [
+                {"id": 7, "name": "gh-safe-repo defaults", "target": "branch"},
+            ]
+        )
         # 1) classic-present probe → 404 (none), 2) find ruleset list, 3) detail
         client.call_api.side_effect = [
             (404, ""),
@@ -1246,7 +1260,12 @@ class TestBranchProtectionRulesetAudit:
             (200, self._ruleset_detail()),
         ]
         plugin = BranchProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True, branches=["main"],
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
+            branches=["main"],
         )
         state = plugin.fetch_current_state()
         assert state["require_pull_request"] is True
@@ -1262,7 +1281,12 @@ class TestBranchProtectionRulesetAudit:
         # classic probe → 404; ruleset list → empty
         client.call_api.side_effect = [(404, ""), (200, "[]")]
         plugin = BranchProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True, branches=["main"],
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
+            branches=["main"],
         )
         state = plugin.fetch_current_state()
         assert state["require_pull_request"] is False
@@ -1271,18 +1295,29 @@ class TestBranchProtectionRulesetAudit:
 
     def test_fetch_current_state_enforce_admins_true_without_bypass(self):
         client = make_mock_client()
-        ruleset_list = json.dumps([
-            {"id": 7, "name": "gh-safe-repo defaults", "target": "branch"},
-        ])
-        detail = json.dumps({
-            "id": 7, "name": "gh-safe-repo defaults", "target": "branch",
-            "enforcement": "active",
-            "rules": [{"type": "non_fast_forward"}],
-            "bypass_actors": [],
-        })
+        ruleset_list = json.dumps(
+            [
+                {"id": 7, "name": "gh-safe-repo defaults", "target": "branch"},
+            ]
+        )
+        detail = json.dumps(
+            {
+                "id": 7,
+                "name": "gh-safe-repo defaults",
+                "target": "branch",
+                "enforcement": "active",
+                "rules": [{"type": "non_fast_forward"}],
+                "bypass_actors": [],
+            }
+        )
         client.call_api.side_effect = [(404, ""), (200, ruleset_list), (200, detail)]
         plugin = BranchProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True, branches=["main"],
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
+            branches=["main"],
         )
         state = plugin.fetch_current_state()
         assert state["enforce_admins"] is True  # no bypass actor → admins enforced
@@ -1292,8 +1327,13 @@ class TestBranchProtectionRulesetAudit:
         # classic probe returns 200 (classic protection exists)
         client.call_api.side_effect = [(200, "{}"), (200, "[]")]
         plugin = BranchProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
-            branches=["main"], migrate=False,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
+            branches=["main"],
+            migrate=False,
         )
         state = plugin.fetch_current_state()
         plan = plugin.plan(current_state=state)
@@ -1307,8 +1347,13 @@ class TestBranchProtectionRulesetAudit:
         client = make_mock_client()
         client.call_api.side_effect = [(200, "{}"), (200, "[]")]
         plugin = BranchProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
-            branches=["main"], migrate=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
+            branches=["main"],
+            migrate=True,
         )
         state = plugin.fetch_current_state()
         plan = plugin.plan(current_state=state)
@@ -1321,8 +1366,13 @@ class TestBranchProtectionRulesetAudit:
         client.call_api.side_effect = [(200, "{}"), (200, "[]"), (200, "[]")]
         client.call_json.return_value = {}
         plugin = BranchProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
-            branches=["main"], migrate=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
+            branches=["main"],
+            migrate=True,
         )
         state = plugin.fetch_current_state()
         plan = plugin.plan(current_state=state)
@@ -1356,9 +1406,7 @@ class TestSecurityPluginAudit:
                 "secret_scanning_push_protection": {"status": "enabled"},
             }
         }
-        plugin = SecurityPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True
-        )
+        plugin = SecurityPlugin(client, "alice", "my-repo", make_config(), is_public=True)
         state = plugin.fetch_current_state()
         assert state["dependabot_alerts"] is True
         assert state["secret_scanning"] is True
@@ -1369,9 +1417,7 @@ class TestSecurityPluginAudit:
         client = make_mock_client()
         client.call_api.side_effect = [(404, ""), (404, ""), (404, "")]
         client.get_repo_data.return_value = {"security_and_analysis": {}}
-        plugin = SecurityPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True
-        )
+        plugin = SecurityPlugin(client, "alice", "my-repo", make_config(), is_public=True)
         state = plugin.fetch_current_state()
         assert state["dependabot_alerts"] is False
 
@@ -1398,9 +1444,7 @@ class TestSecurityPluginAudit:
     def test_plan_audit_emits_skip_when_already_enabled(self):
         client = make_mock_client()
         current_state = self._full_current_state()
-        plugin = SecurityPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True
-        )
+        plugin = SecurityPlugin(client, "alice", "my-repo", make_config(), is_public=True)
         plan = plugin.plan(current_state=current_state)
         # dependabot should be SKIP; secret_scanning is always SKIP for public
         skips = [c for c in plan.changes if c.type == ChangeType.SKIP]
@@ -1411,9 +1455,7 @@ class TestSecurityPluginAudit:
     def test_plan_audit_emits_update_when_dependabot_disabled(self):
         client = make_mock_client()
         current_state = self._full_current_state(dependabot_alerts=False)
-        plugin = SecurityPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True
-        )
+        plugin = SecurityPlugin(client, "alice", "my-repo", make_config(), is_public=True)
         plan = plugin.plan(current_state=current_state)
         updates = [c for c in plan.changes if c.type == ChangeType.UPDATE]
         dep = next((c for c in updates if c.key == "dependabot_alerts"), None)
@@ -1436,12 +1478,8 @@ class TestSecurityPluginAudit:
 
     def test_plan_audit_emits_update_for_push_protection(self):
         client = make_mock_client()
-        current_state = self._full_current_state(
-            enable_secret_scanning_push_protection=False
-        )
-        plugin = SecurityPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True
-        )
+        current_state = self._full_current_state(enable_secret_scanning_push_protection=False)
+        plugin = SecurityPlugin(client, "alice", "my-repo", make_config(), is_public=True)
         plan = plugin.plan(current_state=current_state)
         updates = [c for c in plan.changes if c.type == ChangeType.UPDATE]
         pp = next((c for c in updates if c.key == "enable_secret_scanning_push_protection"), None)
@@ -1456,7 +1494,8 @@ class TestSecurityPluginAudit:
         when off; a bare 2xx check used to read that as enabled."""
         client = make_mock_client()
         client.call_api.side_effect = [
-            (204, ""), (200, '{"enabled": true, "paused": false}'),
+            (204, ""),
+            (200, '{"enabled": true, "paused": false}'),
             (200, '{"enabled": false}'),
         ]
         client.get_repo_data.return_value = {"security_and_analysis": {}}
@@ -1511,18 +1550,28 @@ class TestTagProtectionPlugin:
     def test_plan_private_free_repo_emits_skip(self):
         client = make_mock_client()
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(),
-            is_public=False, is_paid_plan=False,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=False,
+            is_paid_plan=False,
         )
         plan = plugin.plan()
         assert all(c.type == ChangeType.SKIP for c in plan.changes)
-        assert any("paid" in (c.reason or "").lower() or "public" in (c.reason or "").lower()
-                    for c in plan.changes)
+        assert any(
+            "paid" in (c.reason or "").lower() or "public" in (c.reason or "").lower()
+            for c in plan.changes
+        )
 
     def test_plan_public_repo_emits_add_changes(self):
         client = make_mock_client()
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
         )
         plan = plugin.plan()
         adds = [c for c in plan.changes if c.type == ChangeType.ADD]
@@ -1534,8 +1583,12 @@ class TestTagProtectionPlugin:
     def test_plan_paid_private_repo_emits_add_changes(self):
         client = make_mock_client()
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(),
-            is_public=False, is_paid_plan=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=False,
+            is_paid_plan=True,
         )
         plan = plugin.plan()
         adds = [c for c in plan.changes if c.type == ChangeType.ADD]
@@ -1546,7 +1599,11 @@ class TestTagProtectionPlugin:
         client.call_api.return_value = (200, "[]")  # no existing ruleset
         client.call_json.return_value = {}
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
         )
         plan = plugin.plan()
         plugin.apply(plan)
@@ -1561,7 +1618,11 @@ class TestTagProtectionPlugin:
     def test_ruleset_body_includes_deletion_and_update_rules(self):
         client = make_mock_client()
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
         )
         desired = plugin._desired()
         body = plugin._build_tag_ruleset_body(desired)
@@ -1573,7 +1634,11 @@ class TestTagProtectionPlugin:
         client = make_mock_client()
         config = make_config({("tag_protection", "protected_tags"): "v*, release-*"})
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", config, is_public=True,
+            client,
+            "alice",
+            "my-repo",
+            config,
+            is_public=True,
         )
         desired = plugin._desired()
         body = plugin._build_tag_ruleset_body(desired)
@@ -1584,7 +1649,11 @@ class TestTagProtectionPlugin:
     def test_ruleset_body_admin_bypass(self):
         client = make_mock_client()
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
         )
         desired = plugin._desired()
         body = plugin._build_tag_ruleset_body(desired)
@@ -1594,8 +1663,12 @@ class TestTagProtectionPlugin:
     def test_apply_noop_when_no_actionable_changes(self):
         client = make_mock_client()
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(),
-            is_public=False, is_paid_plan=False,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=False,
+            is_paid_plan=False,
         )
         plan = plugin.plan()  # All SKIP
         plugin.apply(plan)
@@ -1605,7 +1678,11 @@ class TestTagProtectionPlugin:
         client = make_mock_client()
         config = make_config({("tag_protection", "prevent_tag_deletion"): "false"})
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", config, is_public=True,
+            client,
+            "alice",
+            "my-repo",
+            config,
+            is_public=True,
         )
         desired = plugin._desired()
         body = plugin._build_tag_ruleset_body(desired)
@@ -1616,7 +1693,11 @@ class TestTagProtectionPlugin:
     def test_category_is_tag_protection(self):
         client = make_mock_client()
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
         )
         plan = plugin.plan()
         assert all(c.category == ChangeCategory.TAG_PROTECTION for c in plan.changes)
@@ -1627,7 +1708,11 @@ class TestTagProtectionPluginAudit:
         client = make_mock_client()
         client.call_api.return_value = (200, "[]")
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
         )
         state = plugin.fetch_current_state()
         assert state["prevent_tag_deletion"] is False
@@ -1637,7 +1722,11 @@ class TestTagProtectionPluginAudit:
         client = make_mock_client()
         client.call_api.return_value = (404, "")
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
         )
         state = plugin.fetch_current_state()
         assert state["prevent_tag_deletion"] is False
@@ -1645,23 +1734,31 @@ class TestTagProtectionPluginAudit:
     def test_fetch_current_state_with_existing_ruleset(self):
         client = make_mock_client()
         # First call: list rulesets
-        list_response = json.dumps([
-            {"id": 42, "name": "gh-safe-repo tag defaults", "target": "tag"},
-        ])
+        list_response = json.dumps(
+            [
+                {"id": 42, "name": "gh-safe-repo tag defaults", "target": "tag"},
+            ]
+        )
         # Second call: ruleset detail
-        detail_response = json.dumps({
-            "id": 42,
-            "name": "gh-safe-repo tag defaults",
-            "target": "tag",
-            "enforcement": "active",
-            "rules": [{"type": "deletion"}, {"type": "update"}],
-        })
+        detail_response = json.dumps(
+            {
+                "id": 42,
+                "name": "gh-safe-repo tag defaults",
+                "target": "tag",
+                "enforcement": "active",
+                "rules": [{"type": "deletion"}, {"type": "update"}],
+            }
+        )
         client.call_api.side_effect = [
             (200, list_response),
             (200, detail_response),
         ]
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
         )
         state = plugin.fetch_current_state()
         assert state["prevent_tag_deletion"] is True
@@ -1671,7 +1768,11 @@ class TestTagProtectionPluginAudit:
         client = make_mock_client()
         current_state = {"prevent_tag_deletion": True, "prevent_tag_update": True}
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
         )
         plan = plugin.plan(current_state=current_state)
         skips = [c for c in plan.changes if c.type == ChangeType.SKIP]
@@ -1681,7 +1782,11 @@ class TestTagProtectionPluginAudit:
         client = make_mock_client()
         current_state = {"prevent_tag_deletion": False, "prevent_tag_update": False}
         plugin = TagProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True,
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
         )
         plan = plugin.plan(current_state=current_state)
         updates = [c for c in plan.changes if c.type == ChangeType.UPDATE]
@@ -1722,8 +1827,12 @@ class TestTagProtectionPluginAudit:
 class TestBranchProtectionStrictReads:
     def _plugin(self, client):
         return BranchProtectionPlugin(
-            client, "alice", "my-repo", make_config(),
-            is_public=True, branches=["main"],
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
+            branches=["main"],
         )
 
     def test_rulesets_403_planning_reads_as_unprotected(self):
@@ -1754,15 +1863,25 @@ class TestProtectionPresenceReads:
     def _bp(self, client, **cfg):
         overrides = {("branch_protection", k): v for k, v in cfg.items()}
         return BranchProtectionPlugin(
-            client, "alice", "my-repo", make_config(overrides or None),
-            is_public=True, branches=["main"],
+            client,
+            "alice",
+            "my-repo",
+            make_config(overrides or None),
+            is_public=True,
+            branches=["main"],
         )
 
     def test_ruleset_include_list(self):
         client = make_mock_client()
         listing = json.dumps([{"id": 7, "name": "gh-safe-repo defaults", "target": "branch"}])
-        detail = json.dumps({"enforcement": "active", "conditions": {"ref_name": {
-            "include": ["refs/heads/main", "refs/heads/dev"], "exclude": []}}})
+        detail = json.dumps(
+            {
+                "enforcement": "active",
+                "conditions": {
+                    "ref_name": {"include": ["refs/heads/main", "refs/heads/dev"], "exclude": []}
+                },
+            }
+        )
         client.call_api.side_effect = [(200, listing), (200, detail)]
         assert self._bp(client).protected_branches() == ["main", "dev"]
 
@@ -1826,7 +1945,9 @@ class TestApiReadShapes:
     def test_security_updates_200_enabled_false_is_off(self):
         client = make_mock_client()
         client.call_api.side_effect = [
-            (204, ""), (200, '{"enabled": false, "paused": false}'), (200, '{"enabled": true}'),
+            (204, ""),
+            (200, '{"enabled": false, "paused": false}'),
+            (200, '{"enabled": true}'),
         ]
         client.get_repo_data.return_value = {"security_and_analysis": {}}
         state = self._security(client).fetch_current_state()
@@ -1835,7 +1956,9 @@ class TestApiReadShapes:
     def test_security_updates_paused_is_off(self):
         client = make_mock_client()
         client.call_api.side_effect = [
-            (204, ""), (200, '{"enabled": true, "paused": true}'), (200, '{"enabled": true}'),
+            (204, ""),
+            (200, '{"enabled": true, "paused": true}'),
+            (200, '{"enabled": true}'),
         ]
         client.get_repo_data.return_value = {"security_and_analysis": {}}
         state = self._security(client).fetch_current_state()
@@ -1846,11 +1969,17 @@ class TestApiReadShapes:
 
     def test_public_secret_scanning_disabled_is_read_and_fixed(self):
         client = make_mock_client()
-        client.call_api.side_effect = [(204, ""), (200, '{"enabled": true}'), (200, '{"enabled": true}')]
-        client.get_repo_data.return_value = {"security_and_analysis": {
-            "secret_scanning": {"status": "disabled"},
-            "secret_scanning_push_protection": {"status": "disabled"},
-        }}
+        client.call_api.side_effect = [
+            (204, ""),
+            (200, '{"enabled": true}'),
+            (200, '{"enabled": true}'),
+        ]
+        client.get_repo_data.return_value = {
+            "security_and_analysis": {
+                "secret_scanning": {"status": "disabled"},
+                "secret_scanning_push_protection": {"status": "disabled"},
+            }
+        }
         plugin = self._security(client)
         state = plugin.fetch_current_state()
         assert state["secret_scanning"] is False
@@ -1864,7 +1993,11 @@ class TestApiReadShapes:
 
     def test_public_secret_scanning_missing_key_assumes_github_default(self):
         client = make_mock_client()
-        client.call_api.side_effect = [(204, ""), (200, '{"enabled": true}'), (200, '{"enabled": true}')]
+        client.call_api.side_effect = [
+            (204, ""),
+            (200, '{"enabled": true}'),
+            (200, '{"enabled": true}'),
+        ]
         client.get_repo_data.return_value = {"security_and_analysis": None}
         state = self._security(client).fetch_current_state()
         assert state["secret_scanning"] is True
@@ -1876,7 +2009,9 @@ class TestApiReadShapes:
         """Free+private: GET /repos has "security_and_analysis": null."""
         client = make_mock_client()
         client.call_api.side_effect = [
-            (404, ""), (200, '{"enabled": false, "paused": false}'), (404, ""),
+            (404, ""),
+            (200, '{"enabled": false, "paused": false}'),
+            (404, ""),
         ]
         client.get_repo_data.return_value = {"private": True, "security_and_analysis": None}
         state = self._security(client, is_public=False).fetch_current_state()
@@ -1887,9 +2022,12 @@ class TestApiReadShapes:
     def _actions_state(self, *bodies, is_public=True):
         client = make_mock_client()
         client.get_json.side_effect = list(bodies)
-        return ActionsPlugin(
-            client, "alice", "my-repo", make_config(), is_public=is_public
-        ).fetch_current_state(), client
+        return (
+            ActionsPlugin(
+                client, "alice", "my-repo", make_config(), is_public=is_public
+            ).fetch_current_state(),
+            client,
+        )
 
     def test_actions_disabled_body(self):
         state, _ = self._actions_state(
@@ -1940,13 +2078,21 @@ class TestApiReadShapes:
     def test_inactive_branch_ruleset_is_not_protection(self, enforcement):
         client = make_mock_client()
         listing = json.dumps([{"id": 7, "name": "gh-safe-repo defaults", "target": "branch"}])
-        detail = {"id": 7, "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}],
-                  "conditions": {"ref_name": {"include": ["refs/heads/main"]}}}
+        detail = {
+            "id": 7,
+            "rules": [{"type": "deletion"}, {"type": "non_fast_forward"}],
+            "conditions": {"ref_name": {"include": ["refs/heads/main"]}},
+        }
         if enforcement:
             detail["enforcement"] = enforcement
         client.call_api.side_effect = [(404, ""), (200, listing), (200, json.dumps(detail))]
         plugin = BranchProtectionPlugin(
-            client, "alice", "my-repo", make_config(), is_public=True, branches=["main"],
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=True,
+            branches=["main"],
         )
         state = plugin.fetch_current_state()
         assert state["allow_deletions"] is True
@@ -1958,8 +2104,11 @@ class TestApiReadShapes:
     def test_inactive_tag_ruleset_is_not_protection(self, enforcement):
         client = make_mock_client()
         listing = json.dumps([{"id": 9, "name": "gh-safe-repo tag defaults", "target": "tag"}])
-        detail = {"id": 9, "rules": [{"type": "deletion"}, {"type": "update"}],
-                  "conditions": {"ref_name": {"include": ["refs/tags/*"]}}}
+        detail = {
+            "id": 9,
+            "rules": [{"type": "deletion"}, {"type": "update"}],
+            "conditions": {"ref_name": {"include": ["refs/tags/*"]}},
+        }
         if enforcement:
             detail["enforcement"] = enforcement
         client.call_api.side_effect = [(200, listing), (200, json.dumps(detail))]
@@ -2047,7 +2196,8 @@ class TestReleasesPlugin:
         plugin, client = self._plugin()
         client.call_api.return_value = (200, '{"enabled":false,"enforced_by_owner":false}')
         assert plugin.fetch_current_state(strict=strict) == {
-            "immutable": False, "enforced_by_owner": False,
+            "immutable": False,
+            "enforced_by_owner": False,
         }
         (c,) = plugin.plan(current_state=plugin.fetch_current_state()).changes
         assert (c.type, c.old, c.new) == (ChangeType.UPDATE, False, True)
@@ -2117,6 +2267,7 @@ class TestReleasesPlugin:
         # Off is GitHub's default, so nobody chose it: the three-way merge
         # leaves the row an UPDATE (not PRESERVE), not flagged weakened.
         from gh_safe_repo.commands.fix import apply_merge_policy
+
         plugin, _ = self._plugin()
         plan = apply_merge_policy(
             plugin.plan(current_state={"immutable": False, "enforced_by_owner": False}),
@@ -2129,6 +2280,7 @@ class TestReleasesPlugin:
         # Plugin contract for verification: after a successful apply, the
         # strict re-audit has only SKIP rows, so the row verifies ok.
         from gh_safe_repo.verify import verify_plugins
+
         plugin, client = self._plugin()
         client.call_api.side_effect = [
             (404, ""),  # planning read: off
@@ -2144,6 +2296,7 @@ class TestReleasesPlugin:
 
     def test_reaudit_still_off_is_mismatch(self):
         from gh_safe_repo.verify import verify_plugins
+
         plugin, client = self._plugin()
         client.call_api.return_value = (404, "")
         plan = plugin.plan(current_state=plugin.fetch_current_state())

@@ -31,10 +31,25 @@ from .test_security_scanner import make_scanner, mock_popen, write_file
 
 def git(path, *args):
     return subprocess.run(
-        ["git", "-C", str(path), "-c", "user.name=Test", "-c", "user.email=t@example.com",
-         "-c", "commit.gpgsign=false", "-c", "core.excludesFile=" + os.devnull,
-         "-c", "protocol.file.allow=always", *args],
-        check=True, capture_output=True, text=True,
+        [
+            "git",
+            "-C",
+            str(path),
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=t@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.excludesFile=" + os.devnull,
+            "-c",
+            "protocol.file.allow=always",
+            *args,
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout.strip()
 
 
@@ -79,8 +94,9 @@ def make_client(remote):
     with patch("subprocess.run") as mock_run:
         mock_run.return_value = MagicMock(stdout="ghp_token\n", stderr="", returncode=0)
         client = GitHubClient()
-    real = GitTransport(protocol="https", source_dir=str(remote),
-                        ssh_command=None, has_credential_helper=False)
+    real = GitTransport(
+        protocol="https", source_dir=str(remote), ssh_command=None, has_credential_helper=False
+    )
     transport = MagicMock()
     transport.run.side_effect = real.run
     transport.run_remote.side_effect = real.run
@@ -113,10 +129,12 @@ class TestIsGitCheckout:
 
     def test_external_git_dir(self, repos):
         assert external_git_dir(str(repos["main"])) is None
-        assert os.path.realpath(external_git_dir(str(repos["linked"]))) == \
-            os.path.realpath(repos["main"] / ".git")
-        assert os.path.realpath(external_git_dir(str(repos["sub"]))) == \
-            os.path.realpath(repos["super"] / ".git" / "modules" / "sub")
+        assert os.path.realpath(external_git_dir(str(repos["linked"]))) == os.path.realpath(
+            repos["main"] / ".git"
+        )
+        assert os.path.realpath(external_git_dir(str(repos["sub"]))) == os.path.realpath(
+            repos["super"] / ".git" / "modules" / "sub"
+        )
 
 
 class TestPushLocalFromGitFileCheckout:
@@ -165,8 +183,9 @@ class TestPushLocalFromGitFileCheckout:
         assert snapshot(repos["super"]) == super_before
         # The submodule's own local branches, not the superproject's or
         # its upstream's remote-tracking refs.
-        assert heads(remote) == set(git(sub, "for-each-ref",
-                                        "--format=%(refname:lstrip=2)", "refs/heads").split())
+        assert heads(remote) == set(
+            git(sub, "for-each-ref", "--format=%(refname:lstrip=2)", "refs/heads").split()
+        )
 
     def test_non_git_path_never_copies_dot_git(self, repos):
         """Defence in depth: a .git entry the detector rejects, or a nested
@@ -212,20 +231,27 @@ class TestScanGitFileCheckout:
             scanner._try_trufflehog(str(repos["linked"]))
         assert mock_cls.call_args.args[0][1] == "git"
 
-    @pytest.mark.parametrize("which,gitdir", [
-        ("linked", ("main", ".git")),
-        ("sub", ("super", ".git", "modules", "sub")),
-    ])
+    @pytest.mark.parametrize(
+        "which,gitdir",
+        [
+            ("linked", ("main", ".git")),
+            ("sub", ("super", ".git", "modules", "sub")),
+        ],
+    )
     def test_container_mounts_external_git_dir(self, repos, which, gitdir):
         scanner = make_scanner({("pre_flight_scan", "trufflehog_mode"): "docker"})
-        scanner._discovery = {"method": "container", "runtime": "podman",
-                              "runtime_path": "/usr/bin/podman"}
+        scanner._discovery = {
+            "method": "container",
+            "runtime": "podman",
+            "runtime_path": "/usr/bin/podman",
+        }
         real_popen = subprocess.Popen
         with mock_popen() as mock_cls:
             # Let external_git_dir()'s own `git rev-parse` run for real.
             fake = mock_cls.return_value
             mock_cls.side_effect = lambda cmd, *a, **kw: (
-                real_popen(cmd, *a, **kw) if cmd[0] == "git" else fake)
+                real_popen(cmd, *a, **kw) if cmd[0] == "git" else fake
+            )
             scanner._try_trufflehog(str(repos[which]))
         cmd = mock_cls.call_args.args[0]
         mounts = [cmd[i + 1] for i, a in enumerate(cmd) if a == "--volume"]
@@ -275,8 +301,7 @@ class TestBranchState:
         (inner / ".git").mkdir(parents=True)
         assert branch_state(str(inner)) == UNKNOWN
 
-    @pytest.mark.parametrize("failure", [OSError("no git"),
-                                         subprocess.TimeoutExpired("git", 5)])
+    @pytest.mark.parametrize("failure", [OSError("no git"), subprocess.TimeoutExpired("git", 5)])
     def test_git_not_runnable_is_unknown(self, tmp_path, failure):
         (tmp_path / ".git").mkdir()
         with patch("gh_safe_repo.local_repo.subprocess.run", side_effect=failure):
@@ -320,8 +345,6 @@ class TestPushLocalNothingToPush:
         assert heads(remote) == {"main", "other", "feat"}
         assert wiring.origin is True and wiring.tracking is False
         assert wiring.error == (
-            "branch 'fresh' has no commits, so it was not pushed and has no "
-            "upstream to track"
+            "branch 'fresh' has no commits, so it was not pushed and has no " "upstream to track"
         )
-        assert git(main, "rev-parse", "refs/remotes/origin/main") == \
-            git(main, "rev-parse", "main")
+        assert git(main, "rev-parse", "refs/remotes/origin/main") == git(main, "rev-parse", "main")

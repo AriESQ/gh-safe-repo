@@ -66,17 +66,23 @@ class TestModel:
         v = Verification()
         assert v.ok and v.exit_code() == 0
         assert v.to_dict() == {
-            "ok": True, "checks": [],
+            "ok": True,
+            "checks": [],
             "summary": {"ok": 0, "mismatch": 0, "unknown": 0},
         }
 
     def test_exit_codes(self):
         assert Verification([Check("repo", "a", UNKNOWN)]).exit_code() == 0
         assert Verification([Check("repo", "a", MISMATCH)]).exit_code() == 3
-        assert Verification([
-            Check("repo", "a", MISMATCH),
-            Check("code", "refs", MISMATCH, fatal=True),
-        ]).exit_code() == 1
+        assert (
+            Verification(
+                [
+                    Check("repo", "a", MISMATCH),
+                    Check("code", "refs", MISMATCH, fatal=True),
+                ]
+            ).exit_code()
+            == 1
+        )
 
     def test_unknown_is_not_ok(self):
         v = Verification([Check("repo", "a", OK), Check("repo", "b", UNKNOWN)])
@@ -88,11 +94,15 @@ class TestModel:
             Check("repo", "a", "maybe")
 
     def test_to_dict_shape(self):
-        d = Check("security", "x", MISMATCH, expected=True, actual=False,
-                  remediation="r").to_dict()
+        d = Check("security", "x", MISMATCH, expected=True, actual=False, remediation="r").to_dict()
         assert d == {
-            "category": "security", "key": "x", "status": "mismatch",
-            "expected": True, "actual": False, "fatal": False, "advisory": False,
+            "category": "security",
+            "key": "x",
+            "status": "mismatch",
+            "expected": True,
+            "actual": False,
+            "fatal": False,
+            "advisory": False,
             "remediation": "r",
         }
 
@@ -118,7 +128,10 @@ class TestVerifyPlugins:
         v = verify_plugins([(plugin, applied)], sleep=sleep, remediation="fix it")
         (c,) = v.checks
         assert (c.status, c.expected, c.actual, c.remediation) == (
-            MISMATCH, True, False, "fix it",
+            MISMATCH,
+            True,
+            False,
+            "fix it",
         )
         assert [call.args[0] for call in sleep.call_args_list] == [1, 2, 4]
         assert v.exit_code() == 3
@@ -133,7 +146,7 @@ class TestVerifyPlugins:
     def test_retry_then_success(self):
         applied = plan_of(upd("a", False, True))
         plugin = make_plugin(
-            plan_of(upd("a", False, True)),   # eventual consistency: not yet
+            plan_of(upd("a", False, True)),  # eventual consistency: not yet
             APIError("boom", status_code=502),
             plan_of(skip("a")),
         )
@@ -155,8 +168,7 @@ class TestVerifyPlugins:
     def test_all_skip_plugin_is_never_fetched(self):
         applied = plan_of(skip("branch_protection", reason="Requires paid plan"))
         plugin = make_plugin()
-        v = verify_plugins([(plugin, applied), (make_plugin(), Plan())],
-                           sleep=MagicMock())
+        v = verify_plugins([(plugin, applied), (make_plugin(), Plan())], sleep=MagicMock())
         assert v.checks == []
         plugin.fetch_current_state.assert_not_called()
 
@@ -174,10 +186,19 @@ class TestVerifyPlugins:
 
     def test_create_only_rows_are_not_reported(self):
         applied = plan_of(
-            Change(type=ChangeType.ADD, category=ChangeCategory.REPO,
-                   key="repository", new="alice/demo"),
-            Change(type=ChangeType.UPDATE, category=ChangeCategory.REPO,
-                   key="has_wiki", old=True, new=False),
+            Change(
+                type=ChangeType.ADD,
+                category=ChangeCategory.REPO,
+                key="repository",
+                new="alice/demo",
+            ),
+            Change(
+                type=ChangeType.UPDATE,
+                category=ChangeCategory.REPO,
+                key="has_wiki",
+                old=True,
+                new=False,
+            ),
         )
         plugin = make_plugin(plan_of(skip("has_wiki", cat=ChangeCategory.REPO)))
         v = verify_plugins([(plugin, applied)], sleep=MagicMock())
@@ -196,6 +217,7 @@ class TestProbes:
 
         def boom():
             raise APIError("GET y returned 500", status_code=500)
+
         broken = Probe("x", "broken", True, boom, fatal=True)
         sleep = MagicMock()
         v = verify(probes=[flaky, wrong, broken], sleep=sleep)
@@ -245,14 +267,22 @@ class TestCreateProbes:
         bp = owned(MagicMock(branches=["main"]), client)
         tag = owned(MagicMock(), client)
         pairs = [
-            (repo, plan_of(
-                add(self.R, "description", "d"),
-                add(self.R, "repository", "alice/demo"),
-                add(self.R, "topics", "a, b"),
-                add(ChangeCategory.FILE, "readme", type_=ChangeType.DELETE),
-                upd("has_wiki", True, False, cat=self.R),
-            )),
-            (bp, plan_of(add(ChangeCategory.BRANCH_PROTECTION, "protected_branches", "master, main"))),
+            (
+                repo,
+                plan_of(
+                    add(self.R, "description", "d"),
+                    add(self.R, "repository", "alice/demo"),
+                    add(self.R, "topics", "a, b"),
+                    add(ChangeCategory.FILE, "readme", type_=ChangeType.DELETE),
+                    upd("has_wiki", True, False, cat=self.R),
+                ),
+            ),
+            (
+                bp,
+                plan_of(
+                    add(ChangeCategory.BRANCH_PROTECTION, "protected_branches", "master, main")
+                ),
+            ),
             (tag, plan_of(add(ChangeCategory.TAG_PROTECTION, "protected_tags", "v*, release-*"))),
             (owned(MagicMock(), client), plan_of(skip("branch_protection"))),
         ]
@@ -272,12 +302,17 @@ class TestCreateProbes:
     def test_reads(self):
         client = make_client(repo={"description": "d"}, topics=("b", "a", "extra"))
         repo = owned(MagicMock(), client)
-        pairs = [(repo, plan_of(
-            add(self.R, "repository", "alice/demo"),
-            add(self.R, "description", "d"),
-            add(self.R, "topics", "a, b"),
-            add(ChangeCategory.FILE, "readme", type_=ChangeType.DELETE),
-        ))]
+        pairs = [
+            (
+                repo,
+                plan_of(
+                    add(self.R, "repository", "alice/demo"),
+                    add(self.R, "description", "d"),
+                    add(self.R, "topics", "a, b"),
+                    add(ChangeCategory.FILE, "readme", type_=ChangeType.DELETE),
+                ),
+            )
+        ]
         v = verify_create(pairs, private=True, sleep=MagicMock())
         assert v.ok, v.to_dict()
         client.get_repo_data.assert_called_with("alice", "demo", refresh=True)
@@ -285,8 +320,12 @@ class TestCreateProbes:
         client.call_api.assert_called_with("GET", "/repos/alice/demo/contents/README.md")
 
     def test_readme_status_mapping(self):
-        pairs = lambda c: [(owned(MagicMock(), c), plan_of(
-            add(ChangeCategory.FILE, "readme", type_=ChangeType.DELETE)))]
+        pairs = lambda c: [
+            (
+                owned(MagicMock(), c),
+                plan_of(add(ChangeCategory.FILE, "readme", type_=ChangeType.DELETE)),
+            )
+        ]
         v = verify_create(pairs(make_client(readme_status=200)), private=True, sleep=MagicMock())
         assert [(c.status, c.actual) for c in v.checks] == [(MISMATCH, "present")]
         v = verify_create(pairs(make_client(readme_status=403)), private=True, sleep=MagicMock())
@@ -313,7 +352,8 @@ class TestCreateProbes:
         pairs = [(owned(MagicMock(), client), plan_of(add(self.R, "repository", "alice/demo")))]
         v = verify_create(pairs, private=True, sleep=MagicMock())
         assert [(c.key, c.status) for c in v.checks] == [
-            ("repository", OK), ("visibility", MISMATCH),
+            ("repository", OK),
+            ("visibility", MISMATCH),
         ]
         assert v.exit_code() == 1
         assert "--visibility private" in v.checks[1].remediation
@@ -342,6 +382,7 @@ def refs_client(refs):
         if isinstance(got, Exception):
             raise got
         return dict(got)
+
     client.matching_refs.side_effect = matching_refs
     client.ref_calls = calls
     return client
@@ -354,8 +395,9 @@ class TestPushedRefProbes:
 
     def _verify(self, client, branches=BRANCHES, tags=None):
         sleep = MagicMock()
-        probes = pushed_ref_probes(client, "alice", "demo", branches=branches,
-                                   tags=tags or {}, remediation="push again")
+        probes = pushed_ref_probes(
+            client, "alice", "demo", branches=branches, tags=tags or {}, remediation="push again"
+        )
         return verify(probes=probes, sleep=sleep), sleep
 
     def test_all_present_is_ok(self):
@@ -388,13 +430,16 @@ class TestPushedRefProbes:
         assert v.ok and sleep.call_count == 1
 
     def test_tags_checked_against_tag_object_sha(self):
-        client = refs_client({
-            ("demo", "heads"): self.BRANCHES,
-            ("demo", "tags"): {"v1": "c0mm1t"},  # peeled commit, not the tag object
-        })
+        client = refs_client(
+            {
+                ("demo", "heads"): self.BRANCHES,
+                ("demo", "tags"): {"v1": "c0mm1t"},  # peeled commit, not the tag object
+            }
+        )
         v, _ = self._verify(client, tags={"v1": "7a90bj"})
         assert [(c.name, c.status) for c in v.checks] == [
-            ("code/branches", OK), ("code/tags", MISMATCH),
+            ("code/branches", OK),
+            ("code/tags", MISMATCH),
         ]
         assert v.exit_code() == 1
 
@@ -419,54 +464,68 @@ class TestPushedRefProbes:
 
 class TestMirroredRefProbes:
     def test_source_refs_become_expected(self):
-        client = refs_client({
-            ("src", "heads"): {"main": "a1", "dev": "b2"},
-            ("src", "tags"): {"v1": "t1"},
-            ("demo", "heads"): {"main": "a1", "dev": "b2"},
-            ("demo", "tags"): {"v1": "t1"},
-        })
-        v = verify(probes=mirrored_ref_probes(client, "alice", "src", "alice", "demo"),
-                   sleep=MagicMock())
+        client = refs_client(
+            {
+                ("src", "heads"): {"main": "a1", "dev": "b2"},
+                ("src", "tags"): {"v1": "t1"},
+                ("demo", "heads"): {"main": "a1", "dev": "b2"},
+                ("demo", "tags"): {"v1": "t1"},
+            }
+        )
+        v = verify(
+            probes=mirrored_ref_probes(client, "alice", "src", "alice", "demo"), sleep=MagicMock()
+        )
         assert [(c.name, c.status) for c in v.checks] == [
-            ("code/branches", OK), ("code/tags", OK),
+            ("code/branches", OK),
+            ("code/tags", OK),
         ]
         assert v.checks[0].expected == {"main": "a1", "dev": "b2"}
 
     def test_destination_missing_source_ref_is_fatal(self):
-        client = refs_client({
-            ("src", "heads"): {"main": "a1", "dev": "b2"},
-            ("demo", "heads"): {"main": "a1"},
-        })
-        v = verify(probes=mirrored_ref_probes(client, "alice", "src", "alice", "demo",
-                                              remediation="mirror again"),
-                   sleep=MagicMock())
+        client = refs_client(
+            {
+                ("src", "heads"): {"main": "a1", "dev": "b2"},
+                ("demo", "heads"): {"main": "a1"},
+            }
+        )
+        v = verify(
+            probes=mirrored_ref_probes(
+                client, "alice", "src", "alice", "demo", remediation="mirror again"
+            ),
+            sleep=MagicMock(),
+        )
         assert v.checks[0].status == MISMATCH and v.checks[0].fatal
         assert v.checks[0].remediation == "mirror again"
         assert v.exit_code() == 1
 
     def test_source_read_once(self):
-        client = refs_client({("src", "heads"): {"main": "a1"},
-                              ("demo", "heads"): [{}, {}, {"main": "a1"}]})
-        v = verify(probes=mirrored_ref_probes(client, "alice", "src", "alice", "demo"),
-                   sleep=MagicMock())
+        client = refs_client(
+            {("src", "heads"): {"main": "a1"}, ("demo", "heads"): [{}, {}, {"main": "a1"}]}
+        )
+        v = verify(
+            probes=mirrored_ref_probes(client, "alice", "src", "alice", "demo"), sleep=MagicMock()
+        )
         assert v.ok
         assert client.ref_calls.count(("alice", "src", "heads")) == 1
 
     def test_unreadable_source_is_unknown(self):
         client = refs_client({("src", "heads"): APIError("HTTP 403", status_code=403)})
-        v = verify(probes=mirrored_ref_probes(client, "alice", "src", "alice", "demo"),
-                   sleep=MagicMock())
+        v = verify(
+            probes=mirrored_ref_probes(client, "alice", "src", "alice", "demo"), sleep=MagicMock()
+        )
         assert v.checks[0].status == UNKNOWN and v.exit_code() == 0
 
 
 class TestDefaultBranchProbe:
     def test_match_and_mismatch(self):
         client = make_client(repo={"default_branch": "main"})
-        v = verify(probes=[default_branch_probe(client, "alice", "demo", "main")],
-                   sleep=MagicMock())
+        v = verify(
+            probes=[default_branch_probe(client, "alice", "demo", "main")], sleep=MagicMock()
+        )
         assert v.ok
-        v = verify(probes=[default_branch_probe(client, "alice", "demo", "develop")],
-                   sleep=MagicMock())
+        v = verify(
+            probes=[default_branch_probe(client, "alice", "demo", "develop")], sleep=MagicMock()
+        )
         (c,) = v.checks
         assert (c.status, c.fatal, c.actual) == (MISMATCH, False, "main")
         assert c.remediation == "gh repo edit alice/demo --default-branch develop"
@@ -485,8 +544,7 @@ class TestLocalWiringProbes:
     def _repo(self, path, **config):
         subprocess.run(["git", "init", "-q", "-b", "main", str(path)], check=True)
         for k, v in config.items():
-            subprocess.run(["git", "-C", str(path), "config", k.replace("__", "."), v],
-                           check=True)
+            subprocess.run(["git", "-C", str(path), "config", k.replace("__", "."), v], check=True)
         return str(path)
 
     def _verify(self, path, branch="main", foreign=None):
@@ -495,19 +553,24 @@ class TestLocalWiringProbes:
         return verify(probes=probes, sleep=sleep), sleep
 
     def test_wired_repo_is_ok(self, tmp_path):
-        path = self._repo(tmp_path, remote__origin__url=self.URL,
-                          branch__main__remote="origin",
-                          branch__main__merge="refs/heads/main")
+        path = self._repo(
+            tmp_path,
+            remote__origin__url=self.URL,
+            branch__main__remote="origin",
+            branch__main__merge="refs/heads/main",
+        )
         v, _ = self._verify(path)
         assert [(c.name, c.status) for c in v.checks] == [
-            ("local/origin", OK), ("local/tracking", OK),
+            ("local/origin", OK),
+            ("local/tracking", OK),
         ]
 
     def test_unwired_repo_is_advisory_and_never_retried(self, tmp_path):
         path = self._repo(tmp_path)
         v, sleep = self._verify(path)
         assert [(c.name, c.status, c.advisory) for c in v.checks] == [
-            ("local/origin", MISMATCH, True), ("local/tracking", MISMATCH, True),
+            ("local/origin", MISMATCH, True),
+            ("local/tracking", MISMATCH, True),
         ]
         assert v.exit_code() == 0  # a warning, not a failure
         assert not v.has_mismatch and len(v.advisories) == 2
@@ -517,9 +580,12 @@ class TestLocalWiringProbes:
         assert "git push -u origin main:main" in v.checks[1].remediation
 
     def test_tracking_wrong_branch(self, tmp_path):
-        path = self._repo(tmp_path, remote__origin__url=self.URL,
-                          branch__main__remote="origin",
-                          branch__main__merge="refs/heads/other")
+        path = self._repo(
+            tmp_path,
+            remote__origin__url=self.URL,
+            branch__main__remote="origin",
+            branch__main__merge="refs/heads/other",
+        )
         v, _ = self._verify(path)
         assert v.checks[1].status == MISMATCH
         assert v.checks[1].actual == {"remote": "origin", "merge": "refs/heads/other"}
@@ -530,7 +596,10 @@ class TestLocalWiringProbes:
         v, _ = self._verify(path, foreign=other)
         (c,) = v.checks
         assert (c.name, c.status, c.advisory, c.actual) == (
-            "local/origin", MISMATCH, True, other,
+            "local/origin",
+            MISMATCH,
+            True,
+            other,
         )
         assert "already pointed at git@example.com:x/y.git" in c.remediation
         assert f"git remote set-url origin {self.URL}" in c.remediation

@@ -30,61 +30,129 @@ def make_spec_doc():
         "info": {"version": "9.9.9"},
         "paths": {
             "/repos/{owner}/{repo}": {
-                "get": {"responses": {
-                    "200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/repo"}}}},
-                    "404": {"description": "Not Found"},
-                }},
+                "get": {
+                    "responses": {
+                        "200": {
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/repo"}
+                                }
+                            }
+                        },
+                        "404": {"description": "Not Found"},
+                    }
+                },
                 "patch": {
                     "description": "Update a repository.",
-                    "requestBody": {"content": {"application/json": {"schema": {
-                        "type": "object",
-                        "properties": {
-                            "name": {"type": "string"},
-                            "security_and_analysis": {
-                                "type": "object",
-                                "properties": {
-                                    "secret_scanning": {"type": "object", "description": "Toggle scanning."},
-                                },
-                            },
-                        },
-                    }}}},
-                    "responses": {"200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/repo"}}}}},
+                    "requestBody": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "name": {"type": "string"},
+                                        "security_and_analysis": {
+                                            "type": "object",
+                                            "properties": {
+                                                "secret_scanning": {
+                                                    "type": "object",
+                                                    "description": "Toggle scanning.",
+                                                },
+                                            },
+                                        },
+                                    },
+                                }
+                            }
+                        }
+                    },
+                    "responses": {
+                        "200": {
+                            "content": {
+                                "application/json": {
+                                    "schema": {"$ref": "#/components/schemas/repo"}
+                                }
+                            }
+                        }
+                    },
                 },
             },
             "/repos/{owner}/{repo}/toggle": {
-                "get": {"responses": {
-                    "200": {"content": {"application/json": {"schema": {
-                        "type": "object",
-                        "properties": {"enabled": {"type": "boolean"}, "paused": {"type": "boolean"}},
-                        "required": ["enabled"],
-                    }}}},
-                    "404": {"description": "Not Found if not enabled"},
-                }},
-                "put": {
-                    "requestBody": {"content": {"application/json": {"schema": {
-                        "type": "object",
-                        "properties": {
-                            "enabled": {"type": "boolean"},
-                            "patterns": {"type": "array", "description": "Wildcards and tags allowed."},
+                "get": {
+                    "responses": {
+                        "200": {
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                            "enabled": {"type": "boolean"},
+                                            "paused": {"type": "boolean"},
+                                        },
+                                        "required": ["enabled"],
+                                    }
+                                }
+                            }
                         },
-                        "required": ["enabled"],
-                    }}}},
+                        "404": {"description": "Not Found if not enabled"},
+                    }
+                },
+                "put": {
+                    "requestBody": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "enabled": {"type": "boolean"},
+                                        "patterns": {
+                                            "type": "array",
+                                            "description": "Wildcards and tags allowed.",
+                                        },
+                                    },
+                                    "required": ["enabled"],
+                                }
+                            }
+                        }
+                    },
                     "responses": {"204": {"description": "No Content"}},
                 },
             },
             "/repos/{owner}/{repo}/items": {
-                "get": {"responses": {"200": {"content": {"application/json": {"schema": {
-                    "type": "array", "items": {"$ref": "#/components/schemas/item"},
-                }}}}}},
+                "get": {
+                    "responses": {
+                        "200": {
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "array",
+                                        "items": {"$ref": "#/components/schemas/item"},
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
             },
             "/repos/{owner}/{repo}/items/{item_id}": {
-                "get": {"responses": {"200": {"content": {"application/json": {"schema": {
-                    "$ref": "#/components/schemas/item",
-                }}}}}},
+                "get": {
+                    "responses": {
+                        "200": {
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "$ref": "#/components/schemas/item",
+                                    }
+                                }
+                            }
+                        }
+                    }
+                },
                 "put": {"responses": {"200": {"description": "OK"}}},
             },
             "/repos/{owner}/{repo}/contents/{path}": {
-                "get": {"responses": {"200": {"description": "OK"}, "404": {"description": "Not Found"}}},
+                "get": {
+                    "responses": {"200": {"description": "OK"}, "404": {"description": "Not Found"}}
+                },
             },
             "/repos/{owner}/{repo}/branches/{branch}/protection": {
                 "get": {"responses": {"200": {"description": "OK"}}},
@@ -97,16 +165,36 @@ def make_spec_doc():
             },
             "/user": {"get": {"responses": {"200": {"description": "OK"}}}},
         },
-        "components": {"schemas": {
-            "repo": {"allOf": [
-                {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]},
-                {"type": "object", "properties": {"name": {"type": "string"}, "default_branch": {"type": "string"}}},
-            ]},
-            "item": {"oneOf": [
-                {"type": "object", "properties": {"id": {}, "a": {}}, "required": ["id", "a"]},
-                {"type": "object", "properties": {"id": {}, "b": {}}, "required": ["id"]},
-            ]},
-        }},
+        "components": {
+            "schemas": {
+                "repo": {
+                    "allOf": [
+                        {
+                            "type": "object",
+                            "properties": {"id": {"type": "integer"}},
+                            "required": ["id"],
+                        },
+                        {
+                            "type": "object",
+                            "properties": {
+                                "name": {"type": "string"},
+                                "default_branch": {"type": "string"},
+                            },
+                        },
+                    ]
+                },
+                "item": {
+                    "oneOf": [
+                        {
+                            "type": "object",
+                            "properties": {"id": {}, "a": {}},
+                            "required": ["id", "a"],
+                        },
+                        {"type": "object", "properties": {"id": {}, "b": {}}, "required": ["id"]},
+                    ]
+                },
+            }
+        },
     }
 
 
@@ -141,11 +229,16 @@ class TestNormAndTemplate:
         assert spec.template("/repos/{o}/{r}/toggle") == "/repos/{owner}/{repo}/toggle"
 
     def test_concrete_segment_matches_a_parameter(self, spec):
-        assert spec.template("/repos/{}/{}/contents/README.md") == "/repos/{owner}/{repo}/contents/{path}"
+        assert (
+            spec.template("/repos/{}/{}/contents/README.md")
+            == "/repos/{owner}/{repo}/contents/{path}"
+        )
 
     def test_most_literal_template_wins(self, spec):
-        assert spec.template("/repos/{}/{}/branches/{}/protection") == \
-            "/repos/{owner}/{repo}/branches/{branch}/protection"
+        assert (
+            spec.template("/repos/{}/{}/branches/{}/protection")
+            == "/repos/{owner}/{repo}/branches/{branch}/protection"
+        )
 
     def test_unknown_path(self, spec):
         assert spec.template("/repos/{}/{}/nope") is None
@@ -177,8 +270,11 @@ class TestFields:
     def test_spec_block(self, spec):
         block = api_drift.spec_block(spec, "PUT", "/repos/{owner}/{repo}/toggle")
         assert block == {
-            "status_codes": ["204"], "response_fields": [], "response_required": [],
-            "request_fields": ["enabled", "patterns"], "request_required": ["enabled"],
+            "status_codes": ["204"],
+            "response_fields": [],
+            "response_required": [],
+            "request_fields": ["enabled", "patterns"],
+            "request_required": ["enabled"],
             "deprecated": False,
         }
         assert api_drift.spec_block(spec, "DELETE", "/repos/{owner}/{repo}/toggle") is None
@@ -191,45 +287,95 @@ class TestConditions:
         return api_drift.condition_holds(spec, quirk("q", method, path, check))[0]
 
     def test_method_absent(self, spec):
-        assert self.holds(spec, "PATCH", "/repos/{owner}/{repo}/items/{item_id}", {"type": "method_absent"}) is True
-        assert self.holds(spec, "PUT", "/repos/{owner}/{repo}/items/{item_id}", {"type": "method_absent"}) is False
+        assert (
+            self.holds(
+                spec, "PATCH", "/repos/{owner}/{repo}/items/{item_id}", {"type": "method_absent"}
+            )
+            is True
+        )
+        assert (
+            self.holds(
+                spec, "PUT", "/repos/{owner}/{repo}/items/{item_id}", {"type": "method_absent"}
+            )
+            is False
+        )
 
     def test_status_undocumented(self, spec):
-        assert self.holds(spec, "GET", self.T, {"type": "status_undocumented", "status": "403"}) is True
-        assert self.holds(spec, "GET", self.T, {"type": "status_undocumented", "status": 404}) is False
+        assert (
+            self.holds(spec, "GET", self.T, {"type": "status_undocumented", "status": "403"})
+            is True
+        )
+        assert (
+            self.holds(spec, "GET", self.T, {"type": "status_undocumented", "status": 404}) is False
+        )
 
     def test_status_documented(self, spec):
-        assert self.holds(spec, "GET", self.T, {"type": "status_documented", "status": "404"}) is True
-        assert self.holds(spec, "GET", self.T, {"type": "status_documented", "status": "409"}) is False
+        assert (
+            self.holds(spec, "GET", self.T, {"type": "status_documented", "status": "404"}) is True
+        )
+        assert (
+            self.holds(spec, "GET", self.T, {"type": "status_documented", "status": "409"}) is False
+        )
 
     def test_field_optional_and_required(self, spec):
-        assert self.holds(spec, "GET", self.T, {"type": "field_optional", "field": "paused"}) is True
-        assert self.holds(spec, "GET", self.T, {"type": "field_optional", "field": "enabled"}) is False
-        assert self.holds(spec, "PUT", self.T, {"type": "field_required", "field": "enabled", "where": "request"}) is True
+        assert (
+            self.holds(spec, "GET", self.T, {"type": "field_optional", "field": "paused"}) is True
+        )
+        assert (
+            self.holds(spec, "GET", self.T, {"type": "field_optional", "field": "enabled"}) is False
+        )
+        assert (
+            self.holds(
+                spec,
+                "PUT",
+                self.T,
+                {"type": "field_required", "field": "enabled", "where": "request"},
+            )
+            is True
+        )
         # A field that vanished entirely no longer matches either way.
         assert self.holds(spec, "GET", self.T, {"type": "field_required", "field": "gone"}) is False
 
     def test_field_absent_with_descend(self, spec):
         check = {"type": "field_absent", "where": "request", "descend": ["security_and_analysis"]}
-        assert self.holds(spec, "PATCH", "/repos/{owner}/{repo}", dict(check, field="autosubmit")) is True
-        assert self.holds(spec, "PATCH", "/repos/{owner}/{repo}", dict(check, field="secret_scanning")) is False
+        assert (
+            self.holds(spec, "PATCH", "/repos/{owner}/{repo}", dict(check, field="autosubmit"))
+            is True
+        )
+        assert (
+            self.holds(spec, "PATCH", "/repos/{owner}/{repo}", dict(check, field="secret_scanning"))
+            is False
+        )
 
     def test_text_lacks(self, spec):
         op_check = {"type": "text_lacks", "pattern": "eventual"}
         assert self.holds(spec, "PATCH", "/repos/{owner}/{repo}", op_check) is True
-        assert self.holds(spec, "PATCH", "/repos/{owner}/{repo}", dict(op_check, pattern="update")) is False
+        assert (
+            self.holds(spec, "PATCH", "/repos/{owner}/{repo}", dict(op_check, pattern="update"))
+            is False
+        )
         field_check = {"type": "text_lacks", "field": "patterns", "where": "request"}
         assert self.holds(spec, "PUT", self.T, dict(field_check, pattern="docker")) is True
-        assert self.holds(spec, "PUT", self.T, dict(field_check, pattern="WILDCARD")) is False  # case-insensitive
-        nested = {"type": "text_lacks", "field": "secret_scanning", "where": "request",
-                  "descend": ["security_and_analysis"], "pattern": "toggle"}
+        assert (
+            self.holds(spec, "PUT", self.T, dict(field_check, pattern="WILDCARD")) is False
+        )  # case-insensitive
+        nested = {
+            "type": "text_lacks",
+            "field": "secret_scanning",
+            "where": "request",
+            "descend": ["security_and_analysis"],
+            "pattern": "toggle",
+        }
         assert self.holds(spec, "PATCH", "/repos/{owner}/{repo}", nested) is False
 
     def test_none_type_always_holds(self, spec):
         assert self.holds(spec, "GET", "/nowhere", {"type": "none"}) is True
 
     def test_missing_endpoint_is_none(self, spec):
-        assert self.holds(spec, "GET", "/nowhere", {"type": "status_undocumented", "status": "403"}) is None
+        assert (
+            self.holds(spec, "GET", "/nowhere", {"type": "status_undocumented", "status": "403"})
+            is None
+        )
 
     def test_unknown_type(self, spec):
         with pytest.raises(api_drift.DriftError):
@@ -283,20 +429,33 @@ class TestCheck:
         assert [c["change"] for c in changes] == ["deprecated"]
 
     def test_quirk_states(self, spec):
-        cat = make_catalog(spec, [("GET", self.T, {})], [
-            quirk("open", "GET", self.T, {"type": "status_undocumented", "status": "403"}),
-            quirk("fixed", "GET", self.T, {"type": "status_undocumented", "status": "404"}),
-            quirk("gone", "GET", "/repos/{owner}/{repo}/gone", {"type": "status_documented", "status": "200"}),
-        ])
+        cat = make_catalog(
+            spec,
+            [("GET", self.T, {})],
+            [
+                quirk("open", "GET", self.T, {"type": "status_undocumented", "status": "403"}),
+                quirk("fixed", "GET", self.T, {"type": "status_undocumented", "status": "404"}),
+                quirk(
+                    "gone",
+                    "GET",
+                    "/repos/{owner}/{repo}/gone",
+                    {"type": "status_documented", "status": "200"},
+                ),
+            ],
+        )
         report = api_drift.check(cat, spec)
         states = {q["id"]: q["state"] for q in report["quirks"]}
         assert states == {"open": "still_open", "fixed": "spec_changed", "gone": "endpoint_missing"}
         assert report["drift"] is True
 
     def test_open_quirks_alone_are_not_drift(self, spec):
-        cat = make_catalog(spec, [("GET", self.T, {"observed": {"status_codes": ["200", "403"]}})], [
-            quirk("open", "GET", self.T, {"type": "status_undocumented", "status": "403"}),
-        ])
+        cat = make_catalog(
+            spec,
+            [("GET", self.T, {"observed": {"status_codes": ["200", "403"]}})],
+            [
+                quirk("open", "GET", self.T, {"type": "status_undocumented", "status": "403"}),
+            ],
+        )
         report = api_drift.check(cat, spec)
         assert report["drift"] is False
         assert report["undocumented"] == [
@@ -310,16 +469,23 @@ class TestCheck:
         assert "409" in report["uncataloged_gaps"][0]["detail"]
 
     def test_observed_undocumented_field(self, spec):
-        cat = make_catalog(spec, [("GET", self.T, {"observed": {"response_fields": ["enabled", "extra"]}})])
+        cat = make_catalog(
+            spec, [("GET", self.T, {"observed": {"response_fields": ["enabled", "extra"]}})]
+        )
         assert api_drift.check(cat, spec)["undocumented"][0]["response_fields"] == ["extra"]
 
-    @pytest.mark.parametrize("mutate", [
-        lambda c: c.pop("quirks"),
-        lambda c: c["endpoints"].append(copy.deepcopy(c["endpoints"][0])),
-        lambda c: c["endpoints"].append({"path": "/x"}),
-        lambda c: c["quirks"].extend([quirk("a", "GET", "/x", {}), quirk("a", "GET", "/y", {})]),
-        lambda c: c["quirks"].append({"id": "nocheck", "method": "GET", "path": "/x"}),
-    ])
+    @pytest.mark.parametrize(
+        "mutate",
+        [
+            lambda c: c.pop("quirks"),
+            lambda c: c["endpoints"].append(copy.deepcopy(c["endpoints"][0])),
+            lambda c: c["endpoints"].append({"path": "/x"}),
+            lambda c: c["quirks"].extend(
+                [quirk("a", "GET", "/x", {}), quirk("a", "GET", "/y", {})]
+            ),
+            lambda c: c["quirks"].append({"id": "nocheck", "method": "GET", "path": "/x"}),
+        ],
+    )
     def test_invalid_catalog(self, spec, mutate):
         cat = make_catalog(spec, [("GET", self.T, {})])
         mutate(cat)
@@ -327,9 +493,13 @@ class TestCheck:
             api_drift.check(cat, spec)
 
     def test_format_check_mentions_each_section(self, spec):
-        cat = make_catalog(spec, [("GET", self.T, {})], [
-            quirk("fixed", "GET", self.T, {"type": "status_undocumented", "status": "404"}),
-        ])
+        cat = make_catalog(
+            spec,
+            [("GET", self.T, {})],
+            [
+                quirk("fixed", "GET", self.T, {"type": "status_undocumented", "status": "404"}),
+            ],
+        )
         text = api_drift.format_check(api_drift.check(cat, spec))
         assert "[fixed]" in text and "DRIFT" in text
 
@@ -342,7 +512,9 @@ class TestSourceScan:
         return str(pkg)
 
     def test_finds_paths(self, tmp_path, spec):
-        pkg = self.write_pkg(tmp_path, '''
+        pkg = self.write_pkg(
+            tmp_path,
+            """
             TOGGLES = {"x": ("toggle", "a-b")}
             def f(client, o, r, item, sep):
                 client.repo_path(o, r, "toggle")
@@ -355,11 +527,17 @@ class TestSourceScan:
                 x = "branches/main/protection"  # implicit, spec-gated
                 y = "not-an-endpoint"          # implicit, not in spec: ignored
                 z = "/"                        # never a path
-        ''')
+        """,
+        )
         found = api_drift.scan_source(pkg, spec)
         assert set(found) == {
-            "/repos/{}/{}/toggle", "/repos/{}/{}/items/{}", "/repos/{}/{}/contents/{}",
-            "/user", "/repos/{}/{}/items", "/repos/{}/{}", "/repos/{}/{}/missing/endpoint",
+            "/repos/{}/{}/toggle",
+            "/repos/{}/{}/items/{}",
+            "/repos/{}/{}/contents/{}",
+            "/user",
+            "/repos/{}/{}/items",
+            "/repos/{}/{}",
+            "/repos/{}/{}/missing/endpoint",
             "/repos/{}/{}/branches/{}/protection",
         }
         assert found["/repos/{}/{}/missing/endpoint"]["in_spec"] is False
@@ -367,22 +545,30 @@ class TestSourceScan:
 
     def test_fstring_pieces_are_not_scanned_alone(self, tmp_path, spec):
         # "/repos/" and "/items" are fragments of the f-string, not paths.
-        pkg = self.write_pkg(tmp_path, '''
+        pkg = self.write_pkg(
+            tmp_path,
+            """
             def f(o, r):
                 return f"/repos/{o}/{r}/items"
-        ''')
+        """,
+        )
         assert set(api_drift.scan_source(pkg, spec)) == {"/repos/{}/{}/items"}
 
     def test_check_reports_untracked_and_unknown(self, tmp_path, spec):
-        pkg = self.write_pkg(tmp_path, '''
+        pkg = self.write_pkg(
+            tmp_path,
+            """
             def f(client, o, r):
                 client.repo_path(o, r, "toggle")
                 client.repo_path(o, r, "items")
                 client.repo_path(o, r, "missing")
-        ''')
+        """,
+        )
         cat = make_catalog(spec, [("GET", "/repos/{owner}/{repo}/toggle", {})])
         report = api_drift.check(cat, spec, pkg)
-        assert [u["path"] for u in report["untracked_code_paths"]] == ["/repos/{owner}/{repo}/items"]
+        assert [u["path"] for u in report["untracked_code_paths"]] == [
+            "/repos/{owner}/{repo}/items"
+        ]
         assert [u["path"] for u in report["code_paths_not_in_spec"]] == ["/repos/{}/{}/missing"]
         assert report["drift"] is True
 
@@ -394,10 +580,16 @@ class TestSourceScan:
 
 class TestSnapshot:
     def test_refreshes_blocks_and_metadata(self, spec):
-        cat = make_catalog(spec, [("GET", "/repos/{owner}/{repo}/toggle", {"spec": {"status_codes": ["200"]}})])
+        cat = make_catalog(
+            spec, [("GET", "/repos/{owner}/{repo}/toggle", {"spec": {"status_codes": ["200"]}})]
+        )
         out = api_drift.snapshot(cat, spec, today=date(2026, 10, 27), source_ref="abc")
         assert out["endpoints"][0]["spec"]["status_codes"] == ["200", "404"]
-        assert out["snapshot"] == {"info_version": "9.9.9", "taken": "2026-10-27", "source_ref": "abc"}
+        assert out["snapshot"] == {
+            "info_version": "9.9.9",
+            "taken": "2026-10-27",
+            "source_ref": "abc",
+        }
         assert cat["endpoints"][0]["spec"]["status_codes"] == ["200"]  # input untouched
 
     def test_missing_endpoint_refuses(self, spec):
@@ -429,6 +621,7 @@ class FakeGh:
             returncode = 0 if status < 400 else 1
             stdout = f"HTTP/2.0 {status} X\r\nContent-Type: application/json\r\n\r\n{text}"
             stderr = ""
+
         return R()
 
 
@@ -447,13 +640,16 @@ class TestProbe:
         return t
 
     def catalog(self, spec, **observed):
-        return make_catalog(spec, [
-            ("GET", "/repos/{owner}/{repo}", {}),
-            ("GET", self.T, {"observed": observed} if observed else {}),
-            ("PUT", self.T, {}),
-            ("GET", "/repos/{owner}/{repo}/items/{item_id}", {}),
-            ("GET", "/repos/{owner}/{repo}/branches/{branch}/protection", {}),
-        ])
+        return make_catalog(
+            spec,
+            [
+                ("GET", "/repos/{owner}/{repo}", {}),
+                ("GET", self.T, {"observed": observed} if observed else {}),
+                ("PUT", self.T, {}),
+                ("GET", "/repos/{owner}/{repo}/items/{item_id}", {}),
+                ("GET", "/repos/{owner}/{repo}/branches/{branch}/protection", {}),
+            ],
+        )
 
     def test_get_only_and_params_filled(self, spec):
         cat = self.catalog(spec)
@@ -518,7 +714,9 @@ class TestMain:
 
     def test_exit_0_and_json(self, tmp_path, spec, capsys):
         sp, cp = self.files(tmp_path, spec, make_catalog(spec, [("GET", "/user", {})]))
-        assert api_drift.main(["--catalog", cp, "check", "--spec", sp, "--no-source", "--json"]) == 0
+        assert (
+            api_drift.main(["--catalog", cp, "check", "--spec", sp, "--no-source", "--json"]) == 0
+        )
         assert json.loads(capsys.readouterr().out)["drift"] is False
 
     def test_exit_1_on_drift(self, tmp_path, spec, capsys):
@@ -531,13 +729,17 @@ class TestMain:
     def test_exit_2_on_bad_input(self, tmp_path, spec, capsys):
         sp, cp = self.files(tmp_path, spec, {"endpoints": []})
         assert api_drift.main(["--catalog", cp, "check", "--spec", sp]) == 2
-        assert api_drift.main(["--catalog", cp, "check", "--spec", str(tmp_path / "nope.json")]) == 2
+        assert (
+            api_drift.main(["--catalog", cp, "check", "--spec", str(tmp_path / "nope.json")]) == 2
+        )
         assert "api_drift:" in capsys.readouterr().err
 
     def test_snapshot_writes_catalog(self, tmp_path, spec):
         cat = make_catalog(spec, [("GET", "/user", {"spec": {}})])
         sp, cp = self.files(tmp_path, spec, cat)
-        assert api_drift.main(["--catalog", cp, "snapshot", "--spec", sp, "--source-ref", "sha1"]) == 0
+        assert (
+            api_drift.main(["--catalog", cp, "snapshot", "--spec", sp, "--source-ref", "sha1"]) == 0
+        )
         written = json.loads(open(cp).read())
         assert written["endpoints"][0]["spec"]["status_codes"] == ["200"]
         assert written["snapshot"]["source_ref"] == "sha1"
@@ -574,12 +776,32 @@ class TestCheckedInCatalog:
                 assert (q["method"], api_drift.norm(q["path"])) in tracked, q["id"]
 
     def test_quirk_fields_and_check_types(self, catalog):
-        types = {"method_absent", "status_undocumented", "status_documented", "field_optional",
-                 "field_required", "field_absent", "text_lacks", "none"}
-        kinds = {"spec_gap", "undocumented_semantics", "cross_endpoint_inconsistency",
-                 "eventual_consistency"}
+        types = {
+            "method_absent",
+            "status_undocumented",
+            "status_documented",
+            "field_optional",
+            "field_required",
+            "field_absent",
+            "text_lacks",
+            "none",
+        }
+        kinds = {
+            "spec_gap",
+            "undocumented_semantics",
+            "cross_endpoint_inconsistency",
+            "eventual_consistency",
+        }
         for q in catalog["quirks"]:
-            for f in ("summary", "spec_says", "observed", "workaround", "evidence", "observed_on", "kind"):
+            for f in (
+                "summary",
+                "spec_says",
+                "observed",
+                "workaround",
+                "evidence",
+                "observed_on",
+                "kind",
+            ):
                 assert q.get(f), (q["id"], f)
             assert q["check"]["type"] in types, q["id"]
             assert q["kind"] in kinds, q["id"]

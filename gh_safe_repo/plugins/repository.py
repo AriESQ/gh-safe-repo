@@ -47,8 +47,17 @@ class RepositoryPlugin(BasePlugin):
     section = "repo"
     github_defaults = GITHUB_DEFAULTS
 
-    def __init__(self, client, owner, repo, config, auto_init: bool = None,
-                 source_description="", source_topics=None, suppress_readme: bool = False):
+    def __init__(
+        self,
+        client,
+        owner,
+        repo,
+        config,
+        auto_init: bool = None,
+        source_description="",
+        source_topics=None,
+        suppress_readme: bool = False,
+    ):
         super().__init__(client, owner, repo, config)
         self._auto_init_override = auto_init
         self._source_description = source_description or ""
@@ -94,24 +103,28 @@ class RepositoryPlugin(BasePlugin):
             if current is None:
                 continue
             if desired != current:
-                plan.add(self.annotate(
-                    Change(
-                        type=ChangeType.UPDATE,
-                        category=ChangeCategory.REPO,
-                        key=key,
-                        old=current,
-                        new=desired,
+                plan.add(
+                    self.annotate(
+                        Change(
+                            type=ChangeType.UPDATE,
+                            category=ChangeCategory.REPO,
+                            key=key,
+                            old=current,
+                            new=desired,
+                        )
                     )
-                ))
+                )
             elif is_audit:
-                plan.add(self.annotate(
-                    Change(
-                        type=ChangeType.SKIP,
-                        category=ChangeCategory.REPO,
-                        key=key,
-                        reason="Already at desired value",
+                plan.add(
+                    self.annotate(
+                        Change(
+                            type=ChangeType.SKIP,
+                            category=ChangeCategory.REPO,
+                            key=key,
+                            reason="Already at desired value",
+                        )
                     )
-                ))
+                )
 
         if not is_audit and self._source_description:
             plan.add(
@@ -150,8 +163,7 @@ class RepositoryPlugin(BasePlugin):
 
         # Only POST to create the repo if the plan has a CREATE entry for it
         has_create = any(
-            c.type == ChangeType.ADD and c.key == "repository"
-            for c in plan.actionable_changes
+            c.type == ChangeType.ADD and c.key == "repository" for c in plan.actionable_changes
         )
 
         self.created_default_branch = None
@@ -197,8 +209,11 @@ class RepositoryPlugin(BasePlugin):
                 self.client.call_json("PATCH", path, patch_body)
 
         topics_change = next(
-            (c for c in plan.actionable_changes
-             if c.category == ChangeCategory.REPO and c.key == "topics"),
+            (
+                c
+                for c in plan.actionable_changes
+                if c.category == ChangeCategory.REPO and c.key == "topics"
+            ),
             None,
         )
         if topics_change:

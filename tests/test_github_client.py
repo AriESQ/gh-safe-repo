@@ -80,18 +80,14 @@ class TestCallApi:
         client = self._make_client()
         user_data = {"login": "testuser", "id": 12345}
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = make_completed_process(
-                stdout=json.dumps(user_data), stderr=""
-            )
+            mock_run.return_value = make_completed_process(stdout=json.dumps(user_data), stderr="")
             result = client.get_json("/user")
         assert result["login"] == "testuser"
 
     def test_get_json_raises_on_4xx(self):
         client = self._make_client()
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = make_completed_process(
-                stdout="", stderr="HTTP 404 Not Found"
-            )
+            mock_run.return_value = make_completed_process(stdout="", stderr="HTTP 404 Not Found")
             with pytest.raises(APIError) as exc_info:
                 client.get_json("/repos/owner/missing")
             assert exc_info.value.status_code == 404
@@ -165,8 +161,12 @@ class TestCopyRepo:
         client = self._make_client()
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = make_completed_process()
-            client.copy_repo(source_owner="alice", source_repo="private-repo",
-                             dest_owner="alice", dest_repo="public-repo")
+            client.copy_repo(
+                source_owner="alice",
+                source_repo="private-repo",
+                dest_owner="alice",
+                dest_repo="public-repo",
+            )
 
         # First subprocess.run call: git clone --bare (not --mirror, which
         # also fetches GitHub's refs/pull/*, #171)
@@ -186,14 +186,20 @@ class TestCopyRepo:
         client = self._make_client()
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = make_completed_process()
-            client.copy_repo(source_owner="alice", source_repo="private-repo",
-                             dest_owner="alice", dest_repo="public-repo")
+            client.copy_repo(
+                source_owner="alice",
+                source_repo="private-repo",
+                dest_owner="alice",
+                dest_repo="public-repo",
+            )
 
         cmds = [c.args[0] for c in mock_run.call_args_list]
         pushes = [c for c in cmds if "push" in c]
         assert len(pushes) == 1
         assert pushes[0][-3:] == [
-            "origin", "refs/heads/*:refs/heads/*", "refs/tags/*:refs/tags/*",
+            "origin",
+            "refs/heads/*:refs/heads/*",
+            "refs/tags/*:refs/tags/*",
         ]
         assert not any("--mirror" in c for c in cmds)
 
@@ -201,13 +207,20 @@ class TestCopyRepo:
         """#171 against real git: a source with refs/pull/1/{head,merge}
         lands on the destination with every branch and both tag kinds, and
         no refs/pull. Only the URLs are redirected to local paths."""
-        env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t",
-               "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t",
-               "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        env = {
+            **os.environ,
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@t",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@t",
+            "GIT_CONFIG_GLOBAL": os.devnull,
+            "GIT_CONFIG_NOSYSTEM": "1",
+        }
 
         def git(*args):
-            return subprocess.run(["git", *args], check=True, env=env,
-                                  capture_output=True, text=True).stdout
+            return subprocess.run(
+                ["git", *args], check=True, env=env, capture_output=True, text=True
+            ).stdout
 
         src, dest = str(tmp_path / "src"), str(tmp_path / "dest.git")
         git("init", "-q", "-b", "main", src)
@@ -228,16 +241,21 @@ class TestCopyRepo:
 
         client = self._make_client()
         urls = {("alice", "src"): src, ("alice", "dest"): dest}
-        with patch.object(GitTransport, "remote_url",
-                          lambda self, o, r: urls[(o, r)]), \
-             patch.object(GitTransport, "env", lambda self: env):
-            client.copy_repo(source_owner="alice", source_repo="src",
-                             dest_owner="alice", dest_repo="dest")
+        with (
+            patch.object(GitTransport, "remote_url", lambda self, o, r: urls[(o, r)]),
+            patch.object(GitTransport, "env", lambda self: env),
+        ):
+            client.copy_repo(
+                source_owner="alice", source_repo="src", dest_owner="alice", dest_repo="dest"
+            )
 
-        expected = {k: v for k, v in refs(src).items()
-                    if not k.startswith("refs/pull/")}
-        assert set(expected) == {"refs/heads/feature", "refs/heads/main",
-                                 "refs/tags/ann", "refs/tags/light"}
+        expected = {k: v for k, v in refs(src).items() if not k.startswith("refs/pull/")}
+        assert set(expected) == {
+            "refs/heads/feature",
+            "refs/heads/main",
+            "refs/tags/ann",
+            "refs/tags/light",
+        }
         # Same SHAs; the annotated tag keeps its tag object.
         assert refs(dest) == expected
         assert git("-C", dest, "cat-file", "-t", "refs/tags/ann").strip() == "tag"
@@ -246,8 +264,12 @@ class TestCopyRepo:
         client = self._make_client()
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = make_completed_process()
-            client.copy_repo(source_owner="alice", source_repo="private-repo",
-                             dest_owner="alice", dest_repo="public-repo")
+            client.copy_repo(
+                source_owner="alice",
+                source_repo="private-repo",
+                dest_owner="alice",
+                dest_repo="public-repo",
+            )
 
         # Middle call should be git remote set-url --push with dest URL
         set_url_call = mock_run.call_args_list[1]
@@ -262,27 +284,41 @@ class TestCopyRepo:
         with patch("subprocess.run") as mock_run:
             mock_run.side_effect = clone_error
             with pytest.raises(APIError) as exc_info:
-                client.copy_repo(source_owner="alice", source_repo="private-repo",
-                             dest_owner="alice", dest_repo="public-repo")
+                client.copy_repo(
+                    source_owner="alice",
+                    source_repo="private-repo",
+                    dest_owner="alice",
+                    dest_repo="public-repo",
+                )
         assert "clone" in str(exc_info.value).lower()
 
     def test_copy_repo_sets_source_default_branch(self):
         """#77: a mirror push carries no HEAD, so the default is set explicitly."""
         client = self._make_client()
-        with patch("subprocess.run", return_value=make_completed_process()), \
-             patch.object(client, "call_api", return_value=(200, "{}")) as mock_api:
-            client.copy_repo(source_owner="alice", source_repo="src",
-                             dest_owner="alice", dest_repo="dest", default_branch="develop")
+        with (
+            patch("subprocess.run", return_value=make_completed_process()),
+            patch.object(client, "call_api", return_value=(200, "{}")) as mock_api,
+        ):
+            client.copy_repo(
+                source_owner="alice",
+                source_repo="src",
+                dest_owner="alice",
+                dest_repo="dest",
+                default_branch="develop",
+            )
         mock_api.assert_called_once_with(
             "PATCH", "/repos/alice/dest", {"default_branch": "develop"}
         )
 
     def test_copy_repo_without_default_branch_makes_no_api_call(self):
         client = self._make_client()
-        with patch("subprocess.run", return_value=make_completed_process()), \
-             patch.object(client, "call_api") as mock_api:
-            client.copy_repo(source_owner="alice", source_repo="src",
-                             dest_owner="alice", dest_repo="dest")
+        with (
+            patch("subprocess.run", return_value=make_completed_process()),
+            patch.object(client, "call_api") as mock_api,
+        ):
+            client.copy_repo(
+                source_owner="alice", source_repo="src", dest_owner="alice", dest_repo="dest"
+            )
         mock_api.assert_not_called()
 
     def test_copy_repo_raises_api_error_on_push_failure(self):
@@ -294,8 +330,12 @@ class TestCopyRepo:
             # clone and set-url succeed, push fails
             mock_run.side_effect = [success, success, push_error]
             with pytest.raises(APIError) as exc_info:
-                client.copy_repo(source_owner="alice", source_repo="private-repo",
-                             dest_owner="alice", dest_repo="public-repo")
+                client.copy_repo(
+                    source_owner="alice",
+                    source_repo="private-repo",
+                    dest_owner="alice",
+                    dest_repo="public-repo",
+                )
         assert "push" in str(exc_info.value).lower()
 
 
@@ -310,8 +350,7 @@ class TestPushLocal:
 
     def test_push_local_git_repo_clones_then_pushes(self):
         client = self._make_client()
-        with patch("os.path.isdir", return_value=True), \
-             patch("subprocess.run") as mock_run:
+        with patch("os.path.isdir", return_value=True), patch("subprocess.run") as mock_run:
             mock_run.side_effect = self._wiring_run()
             client.push_local("/some/local/repo", "alice", "dest-repo")
 
@@ -328,14 +367,14 @@ class TestPushLocal:
         assert "refs/tags/*:refs/tags/*" in pushes[0]
         # remote add on original local repo
         assert any(
-            "remote" in c and "add" in c and "origin" in c and "/some/local/repo" in c
-            for c in cmds
+            "remote" in c and "add" in c and "origin" in c and "/some/local/repo" in c for c in cmds
         )
         # tracking branch set on original local repo
         assert any("branch" in c and "--set-upstream-to=origin/master" in c for c in cmds)
 
     def _wiring_run(self, origin_url=None, head="master\n", tags=""):
         """subprocess.run fake for push_local on a git repo (#70)."""
+
         def side_effect(cmd, **kwargs):
             if "for-each-ref" in cmd and "refs/tags" in cmd:
                 return make_completed_process(stdout=tags)
@@ -348,13 +387,16 @@ class TestPushLocal:
                     return make_completed_process(returncode=2)
                 return make_completed_process(stdout=origin_url + "\n")
             return make_completed_process()
+
         return side_effect
 
     def test_push_local_writes_tracking_refs_without_fetch(self):
         """#70: remote-tracking refs come from the pushed SHAs, not a fetch."""
         client = self._make_client()
-        with patch("os.path.isdir", return_value=True), \
-             patch("subprocess.run", side_effect=self._wiring_run()) as mock_run:
+        with (
+            patch("os.path.isdir", return_value=True),
+            patch("subprocess.run", side_effect=self._wiring_run()) as mock_run,
+        ):
             wiring = client.push_local("/repo", "alice", "dest-repo")
 
         cmds = [call.args[0] for call in mock_run.call_args_list]
@@ -366,9 +408,12 @@ class TestPushLocal:
 
     def test_push_local_leaves_foreign_origin_alone(self):
         client = self._make_client()
-        with patch("os.path.isdir", return_value=True), \
-             patch("subprocess.run",
-                   side_effect=self._wiring_run(origin_url="git@example.com:x/y.git")) as mock_run:
+        with (
+            patch("os.path.isdir", return_value=True),
+            patch(
+                "subprocess.run", side_effect=self._wiring_run(origin_url="git@example.com:x/y.git")
+            ) as mock_run,
+        ):
             wiring = client.push_local("/repo", "alice", "dest-repo")
 
         cmds = [call.args[0] for call in mock_run.call_args_list]
@@ -388,8 +433,10 @@ class TestPushLocal:
         """
         client = self._make_client()
         tags = "v1.0 7a9000\nlight c0ffee\n"
-        with patch("os.path.isdir", return_value=True), \
-             patch("subprocess.run", side_effect=self._wiring_run(tags=tags)) as mock_run:
+        with (
+            patch("os.path.isdir", return_value=True),
+            patch("subprocess.run", side_effect=self._wiring_run(tags=tags)) as mock_run,
+        ):
             wiring = client.push_local("/repo", "alice", "dest-repo")
         assert wiring.pushed == {"master": "abc123", "feat": "def456"}
         assert wiring.tags == {"v1.0": "7a9000", "light": "c0ffee"}
@@ -400,15 +447,19 @@ class TestPushLocal:
 
     def test_push_local_non_git_records_pushed(self):
         client = self._make_client()
-        with patch("os.path.isdir", return_value=False), \
-             patch("shutil.copytree"), \
-             patch("subprocess.run") as mock_run:
+        with (
+            patch("os.path.isdir", return_value=False),
+            patch("shutil.copytree"),
+            patch("subprocess.run") as mock_run,
+        ):
+
             def side_effect(cmd, **kwargs):
                 if "diff" in cmd and "--cached" in cmd:
                     return make_completed_process(returncode=1)
                 if "for-each-ref" in cmd and "refs/heads" in cmd:
                     return make_completed_process(stdout="main abc123\n")
                 return make_completed_process()
+
             mock_run.side_effect = side_effect
             wiring = client.push_local("/plain", "alice", "dest-repo")
         assert wiring.pushed == {"main": "abc123"}
@@ -417,24 +468,30 @@ class TestPushLocal:
 
     def test_push_local_empty_dir_records_nothing(self):
         client = self._make_client()
-        with patch("os.path.isdir", return_value=False), \
-             patch("shutil.copytree"), \
-             patch("subprocess.run", return_value=make_completed_process()):
+        with (
+            patch("os.path.isdir", return_value=False),
+            patch("shutil.copytree"),
+            patch("subprocess.run", return_value=make_completed_process()),
+        ):
             wiring = client.push_local("/empty", "alice", "dest-repo")
         assert wiring.pushed == {} and wiring.tags == {}
 
     def test_push_local_reuses_matching_origin(self):
         client = self._make_client()
         url = "https://github.com/alice/dest-repo.git"
-        with patch("os.path.isdir", return_value=True), \
-             patch("subprocess.run", side_effect=self._wiring_run(origin_url=url)):
+        with (
+            patch("os.path.isdir", return_value=True),
+            patch("subprocess.run", side_effect=self._wiring_run(origin_url=url)),
+        ):
             wiring = client.push_local("/repo", "alice", "dest-repo")
         assert wiring.tracking and wiring.error is None
 
     def test_push_local_detached_head_reports_error(self):
         client = self._make_client()
-        with patch("os.path.isdir", return_value=True), \
-             patch("subprocess.run", side_effect=self._wiring_run(head="")):
+        with (
+            patch("os.path.isdir", return_value=True),
+            patch("subprocess.run", side_effect=self._wiring_run(head="")),
+        ):
             wiring = client.push_local("/repo", "alice", "dest-repo")
         assert wiring.origin and not wiring.tracking
         assert "detached HEAD" in wiring.error
@@ -442,9 +499,11 @@ class TestPushLocal:
     def test_push_local_non_git_copies_and_inits(self):
         client = self._make_client()
         # isdir: first call (check for .git) returns False
-        with patch("os.path.isdir", return_value=False), \
-             patch("shutil.copytree"), \
-             patch("subprocess.run") as mock_run:
+        with (
+            patch("os.path.isdir", return_value=False),
+            patch("shutil.copytree"),
+            patch("subprocess.run") as mock_run,
+        ):
             # git diff --cached --quiet returns 1 (has staged changes)
             def side_effect(cmd, **kwargs):
                 if "diff" in cmd and "--cached" in cmd:
@@ -452,6 +511,7 @@ class TestPushLocal:
                 if "for-each-ref" in cmd:
                     return make_completed_process(stdout="main abc123\n")
                 return make_completed_process()
+
             mock_run.side_effect = side_effect
             client.push_local("/some/plain/dir", "alice", "dest-repo")
 
@@ -463,14 +523,17 @@ class TestPushLocal:
 
     def test_push_local_non_git_empty_dir_skips_push(self):
         client = self._make_client()
-        with patch("os.path.isdir", return_value=False), \
-             patch("shutil.copytree"), \
-             patch("subprocess.run") as mock_run:
+        with (
+            patch("os.path.isdir", return_value=False),
+            patch("shutil.copytree"),
+            patch("subprocess.run") as mock_run,
+        ):
             # git diff --cached --quiet returns 0 (nothing staged → empty dir)
             def side_effect(cmd, **kwargs):
                 if "diff" in cmd and "--cached" in cmd:
                     return make_completed_process(returncode=0)
                 return make_completed_process()
+
             mock_run.side_effect = side_effect
             client.push_local("/empty/dir", "alice", "dest-repo")
 
@@ -480,8 +543,10 @@ class TestPushLocal:
     def test_push_local_raises_api_error_on_clone_failure(self):
         client = self._make_client()
         clone_error = subprocess.CalledProcessError(128, "git", stderr="fatal: not a repo")
-        with patch("os.path.isdir", return_value=True), \
-             patch("subprocess.run", side_effect=clone_error):
+        with (
+            patch("os.path.isdir", return_value=True),
+            patch("subprocess.run", side_effect=clone_error),
+        ):
             with pytest.raises(APIError) as exc_info:
                 client.push_local("/some/repo", "alice", "dest-repo")
         assert "clone" in str(exc_info.value).lower()
@@ -489,13 +554,12 @@ class TestPushLocal:
     def test_push_local_raises_api_error_on_push_failure(self):
         client = self._make_client()
         push_error = subprocess.CalledProcessError(1, "git", stderr="error: push rejected")
-        with patch("os.path.isdir", return_value=True), \
-             patch("subprocess.run") as mock_run:
+        with patch("os.path.isdir", return_value=True), patch("subprocess.run") as mock_run:
             # clone ok, remote add ok, push --all fails
             mock_run.side_effect = [
-                make_completed_process(),   # clone
-                make_completed_process(),   # remote add
-                push_error,                 # push --all
+                make_completed_process(),  # clone
+                make_completed_process(),  # remote add
+                push_error,  # push --all
             ]
             with pytest.raises(APIError) as exc_info:
                 client.push_local("/some/repo", "alice", "dest-repo")
@@ -549,11 +613,17 @@ class TestCopyRepoDistinctOwners:
             client = GitHubClient()
         client._token = "ghp_testtoken"
         client.transport = make_transport(protocol=protocol)
-        with patch("subprocess.run", return_value=make_completed_process()) as mock_run, \
-             patch.object(client, "call_api", return_value=(200, "{}")) as mock_api:
-            client.copy_repo(source_owner=source_owner, source_repo="src",
-                             dest_owner=dest_owner, dest_repo="dst",
-                             default_branch="main")
+        with (
+            patch("subprocess.run", return_value=make_completed_process()) as mock_run,
+            patch.object(client, "call_api", return_value=(200, "{}")) as mock_api,
+        ):
+            client.copy_repo(
+                source_owner=source_owner,
+                source_repo="src",
+                dest_owner=dest_owner,
+                dest_repo="dst",
+                default_branch="main",
+            )
         cmds = [c.args[0] for c in mock_run.call_args_list]
         return cmds, mock_api
 
@@ -564,9 +634,7 @@ class TestCopyRepoDistinctOwners:
         assert "https://github.com/some-org/src.git" in clone
         assert set_url[-1] == "https://github.com/me/dst.git"
         assert not any("some-org/dst" in str(a) for c in cmds for a in c)
-        mock_api.assert_called_once_with(
-            "PATCH", "/repos/me/dst", {"default_branch": "main"}
-        )
+        mock_api.assert_called_once_with("PATCH", "/repos/me/dst", {"default_branch": "main"})
 
     def test_ssh_urls_use_distinct_owners(self):
         cmds, _ = self._run("some-org", "me", protocol="ssh")
@@ -581,9 +649,7 @@ class TestCopyRepoDistinctOwners:
         set_url = next(c for c in cmds if "set-url" in c)
         assert "https://github.com/alice/src.git" in clone
         assert set_url[-1] == "https://github.com/Alice/dst.git"
-        mock_api.assert_called_once_with(
-            "PATCH", "/repos/Alice/dst", {"default_branch": "main"}
-        )
+        mock_api.assert_called_once_with("PATCH", "/repos/Alice/dst", {"default_branch": "main"})
 
     def test_owners_are_keyword_only(self):
         client = GitHubClient.__new__(GitHubClient)
@@ -602,10 +668,13 @@ class TestCopyRepoUrlConstruction:
         client.transport = make_transport(protocol="ssh")
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = make_completed_process()
-            client.copy_repo(source_owner="alice", source_repo="src",
-                             dest_owner="alice", dest_repo="dst")
+            client.copy_repo(
+                source_owner="alice", source_repo="src", dest_owner="alice", dest_repo="dst"
+            )
         urls_in_calls = [
-            str(arg) for call_ in mock_run.call_args_list for arg in call_.args[0]
+            str(arg)
+            for call_ in mock_run.call_args_list
+            for arg in call_.args[0]
             if str(arg).startswith(("git@github.com:", "https://github.com/"))
         ]
         assert urls_in_calls, "expected at least one github.com URL in subprocess calls"
@@ -624,9 +693,7 @@ class TestGetRepoData:
         client = self._make_client()
         repo_data = {"name": "my-repo", "default_branch": "main"}
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = make_completed_process(
-                stdout=json.dumps(repo_data), stderr=""
-            )
+            mock_run.return_value = make_completed_process(stdout=json.dumps(repo_data), stderr="")
             result1 = client.get_repo_data("alice", "my-repo")
             result2 = client.get_repo_data("alice", "my-repo")
         mock_run.assert_called_once()
@@ -650,9 +717,7 @@ class TestGetRepoData:
     def test_raises_api_error_on_404(self):
         client = self._make_client()
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = make_completed_process(
-                stdout="", stderr="HTTP 404 Not Found"
-            )
+            mock_run.return_value = make_completed_process(stdout="", stderr="HTTP 404 Not Found")
             with pytest.raises(APIError) as exc_info:
                 client.get_repo_data("alice", "missing-repo")
         assert exc_info.value.status_code == 404
@@ -677,9 +742,7 @@ class TestGetRepoData:
         client = self._make_client()
         data = {"name": "my-repo"}
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = make_completed_process(
-                stdout=json.dumps(data), stderr=""
-            )
+            mock_run.return_value = make_completed_process(stdout=json.dumps(data), stderr="")
             client.get_repo_data("alice", "my-repo")
             client.forget_repo("alice", "my-repo")
             client.forget_repo("alice", "never-cached")  # no error
@@ -710,9 +773,7 @@ class TestGetDefaultBranch:
         client = self._make_client()
         repo_data = {"default_branch": "main", "name": "my-repo"}
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = make_completed_process(
-                stdout=json.dumps(repo_data), stderr=""
-            )
+            mock_run.return_value = make_completed_process(stdout=json.dumps(repo_data), stderr="")
             result = client.get_default_branch("alice", "my-repo")
         assert result == "main"
 
@@ -720,27 +781,21 @@ class TestGetDefaultBranch:
         client = self._make_client()
         repo_data = {"default_branch": "master", "name": "old-repo"}
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = make_completed_process(
-                stdout=json.dumps(repo_data), stderr=""
-            )
+            mock_run.return_value = make_completed_process(stdout=json.dumps(repo_data), stderr="")
             result = client.get_default_branch("alice", "old-repo")
         assert result == "master"
 
     def test_returns_none_on_404(self):
         client = self._make_client()
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = make_completed_process(
-                stdout="", stderr="HTTP 404 Not Found"
-            )
+            mock_run.return_value = make_completed_process(stdout="", stderr="HTTP 404 Not Found")
             result = client.get_default_branch("alice", "missing-repo")
         assert result is None
 
     def test_returns_none_on_non_json_response(self):
         client = self._make_client()
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = make_completed_process(
-                stdout="not-json", stderr=""
-            )
+            mock_run.return_value = make_completed_process(stdout="not-json", stderr="")
             result = client.get_default_branch("alice", "my-repo")
         assert result is None
 
@@ -755,9 +810,7 @@ class TestGetPlanName:
         client = self._make_client()
         user_data = {"login": "alice", "plan": {"name": "pro"}}
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = make_completed_process(
-                stdout=json.dumps(user_data), stderr=""
-            )
+            mock_run.return_value = make_completed_process(stdout=json.dumps(user_data), stderr="")
             result = client.get_plan_name()
         assert result == "pro"
 
@@ -765,9 +818,7 @@ class TestGetPlanName:
         client = self._make_client()
         user_data = {"login": "alice"}
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = make_completed_process(
-                stdout=json.dumps(user_data), stderr=""
-            )
+            mock_run.return_value = make_completed_process(stdout=json.dumps(user_data), stderr="")
             result = client.get_plan_name()
         assert result == "free"
 
@@ -775,9 +826,7 @@ class TestGetPlanName:
         client = self._make_client()
         user_data = {"login": "alice", "plan": {}}
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = make_completed_process(
-                stdout=json.dumps(user_data), stderr=""
-            )
+            mock_run.return_value = make_completed_process(stdout=json.dumps(user_data), stderr="")
             result = client.get_plan_name()
         assert result == "free"
 
@@ -787,17 +836,21 @@ class TestPushLocalAllBranches(TestPushLocal):
 
     def test_clones_bare_so_all_branches_are_heads(self):
         client = self._make_client()
-        with patch("os.path.isdir", return_value=True), \
-             patch("subprocess.run", side_effect=self._wiring_run()) as mock_run:
+        with (
+            patch("os.path.isdir", return_value=True),
+            patch("subprocess.run", side_effect=self._wiring_run()) as mock_run,
+        ):
             client.push_local("/repo", "alice", "dest-repo")
         cmds = [c.args[0] for c in mock_run.call_args_list]
         assert any(c[:3] == ["git", "clone", "--bare"] for c in cmds)
 
     def test_default_branch_pushed_first_then_set(self):
         client = self._make_client()
-        with patch("os.path.isdir", return_value=True), \
-             patch("subprocess.run", side_effect=self._wiring_run(head="feat\n")) as mock_run, \
-             patch.object(client, "call_api", return_value=(200, "{}")) as mock_api:
+        with (
+            patch("os.path.isdir", return_value=True),
+            patch("subprocess.run", side_effect=self._wiring_run(head="feat\n")) as mock_run,
+            patch.object(client, "call_api", return_value=(200, "{}")) as mock_api,
+        ):
             wiring = client.push_local("/repo", "alice", "dest-repo", default_branch="master")
         pushes = [c.args[0] for c in mock_run.call_args_list if "push" in c.args[0]]
         assert len(pushes) == 1
@@ -812,9 +865,11 @@ class TestPushLocalAllBranches(TestPushLocal):
 
     def test_unknown_default_branch_is_ignored(self):
         client = self._make_client()
-        with patch("os.path.isdir", return_value=True), \
-             patch("subprocess.run", side_effect=self._wiring_run()) as mock_run, \
-             patch.object(client, "call_api") as mock_api:
+        with (
+            patch("os.path.isdir", return_value=True),
+            patch("subprocess.run", side_effect=self._wiring_run()) as mock_run,
+            patch.object(client, "call_api") as mock_api,
+        ):
             wiring = client.push_local("/repo", "alice", "dest-repo", default_branch="nope")
         pushes = [c.args[0] for c in mock_run.call_args_list if "push" in c.args[0]]
         assert not any("refs/heads/nope" in " ".join(p) for p in pushes)
@@ -851,8 +906,9 @@ class TestMatchingRefs:
 
     def test_annotated_tag_keeps_tag_object_sha(self):
         client = self._make_client()
-        body = json.dumps([_ref("refs/tags/v1", "7a9000", "tag"),
-                           _ref("refs/tags/light", "c0ffee")])
+        body = json.dumps(
+            [_ref("refs/tags/v1", "7a9000", "tag"), _ref("refs/tags/light", "c0ffee")]
+        )
         refs, cmd = self._call(client, "tags", stdout=body)
         assert refs == {"v1": "7a9000", "light": "c0ffee"}
         assert any("git/matching-refs/tags/" in a for a in cmd)
@@ -863,7 +919,8 @@ class TestMatchingRefs:
 
     def test_empty_repository_409_is_empty(self):
         refs, _ = self._call(
-            self._make_client(), stderr="gh: Git Repository is empty. (HTTP 409)",
+            self._make_client(),
+            stderr="gh: Git Repository is empty. (HTTP 409)",
             returncode=1,
         )
         assert refs == {}

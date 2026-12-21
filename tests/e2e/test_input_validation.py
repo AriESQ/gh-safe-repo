@@ -9,7 +9,6 @@ Shared helpers (CLI binary location, run()) live in conftest.py.
 
 from .conftest import run
 
-
 # ── Section 0: Sanity / help ────────────────────────────────────────
 
 
@@ -148,6 +147,7 @@ class TestScanArgValidation:
         """6.7 — scan with no path scans the current directory."""
         import subprocess
         from .conftest import CLI
+
         (tmp_path / "README.md").write_text("# clean\n")
         r = subprocess.run([CLI, "scan"], cwd=tmp_path, capture_output=True, text=True, timeout=30)
         assert r.returncode == 0
@@ -165,8 +165,10 @@ class TestConfigFileHandling:
         explicit --config path doesn't exist (previously silent).
         """
         r = run(
-            "new", "alice/my-repo",
-            "--config", "/tmp/path-that-does-not-exist/gh-safe-repo.ini",
+            "new",
+            "alice/my-repo",
+            "--config",
+            "/tmp/path-that-does-not-exist/gh-safe-repo.ini",
             "--dry-run",
         )
         assert r.returncode == 1

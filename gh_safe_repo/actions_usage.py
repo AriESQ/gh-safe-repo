@@ -57,8 +57,8 @@ POLICY_KEYS = (
 
 GITHUB_OWNERS = frozenset({"actions", "github"})
 WORKFLOW_DIR = ".github/workflows"
-MAX_PIN_LOOKUPS = 25        # API calls spent on remediation SHAs, at most
-MAX_LOCAL_DEPTH = 3         # local composite actions followed this deep
+MAX_PIN_LOOKUPS = 25  # API calls spent on remediation SHAs, at most
+MAX_LOCAL_DEPTH = 3  # local composite actions followed this deep
 
 _SHA_RE = re.compile(r"^[0-9a-fA-F]{40}$")
 _USES_RE = re.compile(r"^\s*(?:-\s+)?uses\s*:\s*(.*?)\s*$")
@@ -97,11 +97,12 @@ def parse_uses(text: str) -> List[tuple]:
 @dataclass
 class ActionRef:
     """One `uses:` reference, classified."""
+
     uses: str
-    kind: str                     # "action" | "reusable_workflow" | "local" | "docker" | "invalid"
+    kind: str  # "action" | "reusable_workflow" | "local" | "docker" | "invalid"
     owner: str = ""
     repo: str = ""
-    name: str = ""                # owner/repo[/path], without the @ref
+    name: str = ""  # owner/repo[/path], without the @ref
     ref: str = ""
 
     @property
@@ -156,9 +157,11 @@ def pattern_matches(pattern: str, ref: ActionRef) -> bool:
 
 def normalise_policy(state: dict) -> dict:
     """The five policy keys from a plugin state dict, typed, defaults filled."""
+
     def get(k):
         v = state.get(k)
         return GITHUB_DEFAULTS[k] if v is None else v
+
     return {
         "allowed_actions": get("allowed_actions"),
         "github_owned_allowed": _parse_bool(get("github_owned_allowed")),
@@ -173,7 +176,7 @@ def evaluate(ref: ActionRef, policy: dict, repo_owner: str):
     if ref.kind == "local":
         return ALLOWED, []
     if ref.kind == "invalid":
-        return ALLOWED, []          # not ours to judge; GitHub rejects the workflow anyway
+        return ALLOWED, []  # not ours to judge; GitHub rejects the workflow anyway
     allowed = policy["allowed_actions"]
     if ref.kind == "docker":
         if allowed == "all":
@@ -278,8 +281,9 @@ class GitSource:
 
     def _git(self, *args) -> Optional[str]:
         try:
-            r = subprocess.run(["git", "-C", self.local_path, *args],
-                               capture_output=True, text=True, timeout=10)
+            r = subprocess.run(
+                ["git", "-C", self.local_path, *args], capture_output=True, text=True, timeout=10
+            )
         except (OSError, subprocess.TimeoutExpired):
             return None
         return r.stdout if r.returncode == 0 else None
@@ -295,9 +299,9 @@ class GitSource:
 @dataclass
 class Usage:
     ref: ActionRef
-    workflow: str        # the workflow file that (transitively) uses it
+    workflow: str  # the workflow file that (transitively) uses it
     line: int
-    file: str = ""       # file holding the `uses:` line (a local action.yml when nested)
+    file: str = ""  # file holding the `uses:` line (a local action.yml when nested)
 
     def __post_init__(self):
         self.file = self.file or self.workflow
@@ -307,7 +311,7 @@ def collect_usages(source) -> tuple:
     """Return (usages, workflow_count) for every workflow on the source branch."""
     files = [p for p in source.list_dir(WORKFLOW_DIR) if p.endswith((".yml", ".yaml"))]
     usages: List[Usage] = []
-    local_files: Dict[str, Optional[tuple]] = {}   # dir -> (path, text) | None
+    local_files: Dict[str, Optional[tuple]] = {}  # dir -> (path, text) | None
 
     def local_action(d):
         if d not in local_files:
@@ -353,11 +357,13 @@ def whitelist_warnings(plan) -> List[PlanWarning]:
         if c.category == ChangeCategory.ACTIONS and c.key == "patterns_allowed":
             dropped = sorted(set(_parse_patterns(c.old)) - set(_parse_patterns(c.new)))
             for p in dropped:
-                out.append(PlanWarning(
-                    kind="whitelist_pattern_removed",
-                    message=f"removes whitelisted action {p}",
-                    details={"pattern": p},
-                ))
+                out.append(
+                    PlanWarning(
+                        kind="whitelist_pattern_removed",
+                        message=f"removes whitelisted action {p}",
+                        details={"pattern": p},
+                    )
+                )
     return out
 
 
@@ -373,8 +379,9 @@ def resolve_pin(client, ref: ActionRef) -> Optional[str]:
     return sha if sha and _SHA_RE.match(sha) else None
 
 
-def usage_warnings(usages, workflow_count, before, after, repo_owner, *,
-                   branch=None, source=None, client=None) -> List[PlanWarning]:
+def usage_warnings(
+    usages, workflow_count, before, after, repo_owner, *, branch=None, source=None, client=None
+) -> List[PlanWarning]:
     """Warnings for refs the change newly blocks or newly makes uncertain.
 
     A ref already blocked under `before` is not reported: the change does
@@ -394,15 +401,20 @@ def usage_warnings(usages, workflow_count, before, after, repo_owner, *,
     where = {"branch": branch, "source": source, "workflows_scanned": workflow_count}
 
     def item(u, reasons):
-        return {"uses": u.ref.uses, "kind": u.ref.kind, "workflow": u.workflow,
-                "file": u.file, "line": u.line, "reasons": reasons}
+        return {
+            "uses": u.ref.uses,
+            "kind": u.ref.kind,
+            "workflow": u.workflow,
+            "file": u.file,
+            "line": u.line,
+            "reasons": reasons,
+        }
 
     if blocked:
         pins: Dict[str, Optional[str]] = {}
         if client is not None:
             for u, reasons in blocked:
-                if (_UNPINNED in reasons
-                        and u.ref.uses not in pins and len(pins) < MAX_PIN_LOOKUPS):
+                if _UNPINNED in reasons and u.ref.uses not in pins and len(pins) < MAX_PIN_LOOKUPS:
                     pins[u.ref.uses] = resolve_pin(client, u.ref)
         items = []
         for u, reasons in blocked:
@@ -413,19 +425,23 @@ def usage_warnings(usages, workflow_count, before, after, repo_owner, *,
             items.append(d)
         n = len({u.ref.uses for u, _ in blocked})
         m = len({u.workflow for u, _ in blocked})
-        out.append(PlanWarning(
-            kind="actions_blocked",
-            message=f"would block {_plural(n, 'action')} in {_plural(m, 'workflow')}",
-            details={**where, "actions": items},
-        ))
+        out.append(
+            PlanWarning(
+                kind="actions_blocked",
+                message=f"would block {_plural(n, 'action')} in {_plural(m, 'workflow')}",
+                details={**where, "actions": items},
+            )
+        )
     if unknown:
         n = len({u.ref.uses for u, _ in unknown})
         m = len({u.workflow for u, _ in unknown})
-        out.append(PlanWarning(
-            kind="actions_unknown",
-            message=f"cannot confirm {_plural(n, 'action')} in {_plural(m, 'workflow')} will still run",
-            details={**where, "actions": [item(u, r) for u, r in unknown]},
-        ))
+        out.append(
+            PlanWarning(
+                kind="actions_unknown",
+                message=f"cannot confirm {_plural(n, 'action')} in {_plural(m, 'workflow')} will still run",
+                details={**where, "actions": [item(u, r) for u, r in unknown]},
+            )
+        )
     return out
 
 
@@ -437,8 +453,9 @@ def scan_skipped(reason) -> PlanWarning:
     )
 
 
-def plan_warnings(plan, baseline, repo_owner, source=None, *, client=None,
-                  skip_reason=None) -> List[PlanWarning]:
+def plan_warnings(
+    plan, baseline, repo_owner, source=None, *, client=None, skip_reason=None
+) -> List[PlanWarning]:
     """Every #111 warning for one plan. Never raises on a read failure.
 
     `baseline` is the Actions state the plan was diffed against (the repo's
@@ -459,7 +476,13 @@ def plan_warnings(plan, baseline, repo_owner, source=None, *, client=None,
         warnings.append(scan_skipped(f"could not read workflows ({e})"))
         return warnings
     warnings += usage_warnings(
-        usages, count, normalise_policy(baseline), after, repo_owner,
-        branch=getattr(source, "branch", None), source=source.label, client=client,
+        usages,
+        count,
+        normalise_policy(baseline),
+        after,
+        repo_owner,
+        branch=getattr(source, "branch", None),
+        source=source.label,
+        client=client,
     )
     return warnings

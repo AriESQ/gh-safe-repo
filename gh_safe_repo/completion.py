@@ -25,7 +25,7 @@ SHELLS = ("bash", "zsh", "fish")
 
 @dataclass(frozen=True)
 class Option:
-    flags: tuple          # ("-y", "--yes")
+    flags: tuple  # ("-y", "--yes")
     help: str
     takes_value: bool
     kind: str = ""
@@ -34,7 +34,7 @@ class Option:
 
 @dataclass(frozen=True)
 class Positional:
-    name: str             # metavar, e.g. "OWNER/REPO"
+    name: str  # metavar, e.g. "OWNER/REPO"
     optional: bool
     repeat: bool
     kind: str = ""
@@ -52,7 +52,7 @@ class Command:
 @dataclass(frozen=True)
 class Spec:
     prog: str
-    options: tuple        # top-level options, valid before the command
+    options: tuple  # top-level options, valid before the command
     commands: tuple
 
 
@@ -83,22 +83,26 @@ def _describe_actions(parser):
             continue  # hidden options (e.g. --completion) stay hidden
         elif action.option_strings:
             kind, choices = _kind(action, positional=False)
-            options.append(Option(
-                flags=tuple(action.option_strings),
-                help=_help(action),
-                takes_value=action.nargs != 0,
-                kind=kind,
-                choices=choices,
-            ))
+            options.append(
+                Option(
+                    flags=tuple(action.option_strings),
+                    help=_help(action),
+                    takes_value=action.nargs != 0,
+                    kind=kind,
+                    choices=choices,
+                )
+            )
         else:
             kind, choices = _kind(action, positional=True)
-            positionals.append(Positional(
-                name=action.metavar or action.dest,
-                optional=action.nargs in ("?", "*"),
-                repeat=action.nargs in ("*", "+"),
-                kind=kind,
-                choices=choices,
-            ))
+            positionals.append(
+                Positional(
+                    name=action.metavar or action.dest,
+                    optional=action.nargs in ("?", "*"),
+                    repeat=action.nargs in ("*", "+"),
+                    kind=kind,
+                    choices=choices,
+                )
+            )
     return tuple(options), tuple(positionals), subparsers
 
 
@@ -145,6 +149,7 @@ def _value_options(options):
 
 # --- bash -------------------------------------------------------------------
 
+
 def _bash_kind(kind, choices):
     """Encode a value kind for the generated `_values` helper."""
     if kind == "choice":
@@ -186,7 +191,7 @@ def bash_script(spec):
         "    COMPREPLY=()",
         '    cur="${COMP_WORDS[COMP_CWORD]}"',
         "    n=$((COMP_CWORD - 1))",
-        '    # `--opt=value`: COMP_WORDBREAKS splits it into `--opt`, `=`, `value`.',
+        "    # `--opt=value`: COMP_WORDBREAKS splits it into `--opt`, `=`, `value`.",
         '    if [[ "$cur" == "=" ]]; then cur=""; prev="${COMP_WORDS[n]}"',
         "    else",
         '        prev="${COMP_WORDS[n]-}"',
@@ -232,8 +237,10 @@ def bash_script(spec):
             out.append('            case "$prev" in')
             for o in cases:
                 out.append(f"                {'|'.join(o.flags)})")
-                out.append(f'                    {_func(spec.prog)}_values '
-                           f'{_sq(_bash_kind(o.kind, o.choices))} "$cur"; return 0 ;;')
+                out.append(
+                    f"                    {_func(spec.prog)}_values "
+                    f'{_sq(_bash_kind(o.kind, o.choices))} "$cur"; return 0 ;;'
+                )
             out.append("            esac")
         out.append("            ;;")
         return out
@@ -250,7 +257,7 @@ def bash_script(spec):
         "        return 0",
         "    fi",
         '    if [[ -z "$cmd" ]]; then',
-        f"        COMPREPLY=( $(compgen -W {_sq(commands)} -- \"$cur\") )",
+        f'        COMPREPLY=( $(compgen -W {_sq(commands)} -- "$cur") )',
         "        return 0",
         "    fi",
         "",
@@ -284,6 +291,7 @@ def bash_script(spec):
 
 
 # --- zsh --------------------------------------------------------------------
+
 
 def _zsh_desc(text):
     """Escape text for the [...] or :message: part of an _arguments spec."""
@@ -358,7 +366,7 @@ def zsh_script(spec):
         "        '*:: :->args' && ret=0",
         "",
         '    [[ "$state" == args ]] || return ret',
-        f"    curcontext=\"${{curcontext%:*:*}}:{spec.prog}-$words[1]:\"",
+        f'    curcontext="${{curcontext%:*:*}}:{spec.prog}-$words[1]:"',
         "    case $words[1] in",
     ]
     for c in spec.commands:
@@ -387,6 +395,7 @@ def zsh_script(spec):
 
 
 # --- fish -------------------------------------------------------------------
+
 
 def _fq(text):
     """Single-quote for fish (backslash escapes only \\ and ')."""

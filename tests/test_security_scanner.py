@@ -21,8 +21,8 @@ from gh_safe_repo.security_scanner import (
     _trufflehog_scan_error,
 )
 
-
 # --- Test helpers ---
+
 
 class FakeConfig:
     """Minimal config that returns values from a dict."""
@@ -65,23 +65,30 @@ def write_file(dir_path, filename, content):
 def make_git_repo(tmpdir: str) -> None:
     """Initialise a throwaway git repo with a known identity."""
     subprocess.run(["git", "init", tmpdir], check=True, capture_output=True)
-    subprocess.run(["git", "-C", tmpdir, "config", "user.email", "test@example.com"],
-                   check=True, capture_output=True)
-    subprocess.run(["git", "-C", tmpdir, "config", "user.name", "Test"],
-                   check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", tmpdir, "config", "user.email", "test@example.com"],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "-C", tmpdir, "config", "user.name", "Test"], check=True, capture_output=True
+    )
     # Isolate from the developer's global config: a global gitignore listing
     # node_modules/ would leave nothing to commit, and commit signing could
     # block on a hardware key.
-    subprocess.run(["git", "-C", tmpdir, "config", "core.excludesFile", os.devnull],
-                   check=True, capture_output=True)
-    subprocess.run(["git", "-C", tmpdir, "config", "commit.gpgsign", "false"],
-                   check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", tmpdir, "config", "core.excludesFile", os.devnull],
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "-C", tmpdir, "config", "commit.gpgsign", "false"], check=True, capture_output=True
+    )
 
 
 def git_add_commit(tmpdir: str, message: str) -> None:
     subprocess.run(["git", "-C", tmpdir, "add", "-A"], check=True, capture_output=True)
-    subprocess.run(["git", "-C", tmpdir, "commit", "-m", message],
-                   check=True, capture_output=True)
+    subprocess.run(["git", "-C", tmpdir, "commit", "-m", message], check=True, capture_output=True)
 
 
 def mock_popen(stdout="", returncode=0):
@@ -98,6 +105,7 @@ def mock_popen(stdout="", returncode=0):
 
 
 # --- Test classes ---
+
 
 class TestLargeFileScanning:
     def test_detects_oversized_file(self):
@@ -174,10 +182,12 @@ class TestSecretScanning:
 
     def test_clean_file_produces_no_secret_findings(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "scan_for_emails"): "false",
-                ("pre_flight_scan", "scan_for_todos"): "false",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "scan_for_emails"): "false",
+                    ("pre_flight_scan", "scan_for_todos"): "false",
+                }
+            )
             write_file(tmpdir, "clean.py", "x = 1\nprint('hello')\n")
             findings = scanner.scan(tmpdir)
         assert findings == []
@@ -355,11 +365,13 @@ class TestTruffleHogIntegration:
         # When neither native trufflehog nor a container runtime is available,
         # the scanner falls back to regex and still finds secrets.
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "trufflehog_mode"): "auto",
-                ("pre_flight_scan", "scan_for_emails"): "false",
-                ("pre_flight_scan", "scan_for_todos"): "false",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "trufflehog_mode"): "auto",
+                    ("pre_flight_scan", "scan_for_emails"): "false",
+                    ("pre_flight_scan", "scan_for_todos"): "false",
+                }
+            )
             write_file(tmpdir, "creds.txt", "AKIAIOSFODNN7EXAMPLE\n")
             with patch.object(scanner, "_detect_native", return_value=None):
                 with patch.object(scanner, "_detect_container_runtime", return_value=None):
@@ -369,10 +381,12 @@ class TestTruffleHogIntegration:
 
     def test_trufflehog_success_still_runs_regex_for_emails(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "trufflehog_mode"): "auto",
-                ("pre_flight_scan", "scan_for_todos"): "false",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "trufflehog_mode"): "auto",
+                    ("pre_flight_scan", "scan_for_todos"): "false",
+                }
+            )
             write_file(tmpdir, "file.txt", "example@example.com\n")
             # truffleHog returns success with no findings (non-None empty list)
             scanner._try_trufflehog = MagicMock(return_value=[])
@@ -406,10 +420,13 @@ class TestTruffleHogIntegration:
     def test_parses_git_source_metadata(self):
         # trufflehog git emits Git metadata; the parser must handle it.
         import json as _json
-        git_line = _json.dumps({
-            "SourceMetadata": {"Data": {"Git": {"file": "/abs/path/secrets.txt", "line": 7}}},
-            "DetectorName": "AWSKeyID",
-        })
+
+        git_line = _json.dumps(
+            {
+                "SourceMetadata": {"Data": {"Git": {"file": "/abs/path/secrets.txt", "line": 7}}},
+                "DetectorName": "AWSKeyID",
+            }
+        )
         with tempfile.TemporaryDirectory() as tmpdir:
             scanner = make_scanner({("pre_flight_scan", "trufflehog_mode"): "native"})
             scanner._discovery = {"method": "native", "version": "3.99.0"}
@@ -424,10 +441,13 @@ class TestTruffleHogIntegration:
         # trufflehog git mode may emit relative paths (no leading /);
         # these must be used as-is, not mangled by os.path.relpath().
         import json as _json
-        git_line = _json.dumps({
-            "SourceMetadata": {"Data": {"Git": {"file": "secrets.txt", "line": 3}}},
-            "DetectorName": "Generic",
-        })
+
+        git_line = _json.dumps(
+            {
+                "SourceMetadata": {"Data": {"Git": {"file": "secrets.txt", "line": 3}}},
+                "DetectorName": "Generic",
+            }
+        )
         with tempfile.TemporaryDirectory() as tmpdir:
             scanner = make_scanner({("pre_flight_scan", "trufflehog_mode"): "native"})
             scanner._discovery = {"method": "native", "version": "3.99.0"}
@@ -462,7 +482,9 @@ class TestTruffleHogIntegration:
 
     def test_container_runtime_detected_podman(self):
         scanner = make_scanner({("pre_flight_scan", "trufflehog_mode"): "auto"})
-        with patch("shutil.which", side_effect=lambda name: "/usr/bin/podman" if name == "podman" else None):
+        with patch(
+            "shutil.which", side_effect=lambda name: "/usr/bin/podman" if name == "podman" else None
+        ):
             result = scanner._detect_container_runtime()
         assert result is not None
         assert result[0] == "podman"
@@ -470,7 +492,9 @@ class TestTruffleHogIntegration:
 
     def test_container_runtime_detected_docker_fallback(self):
         scanner = make_scanner({("pre_flight_scan", "trufflehog_mode"): "auto"})
-        with patch("shutil.which", side_effect=lambda name: "/usr/bin/docker" if name == "docker" else None):
+        with patch(
+            "shutil.which", side_effect=lambda name: "/usr/bin/docker" if name == "docker" else None
+        ):
             result = scanner._detect_container_runtime()
         assert result is not None
         assert result[0] == "docker"
@@ -478,7 +502,10 @@ class TestTruffleHogIntegration:
     def test_container_runtime_env_override(self):
         scanner = make_scanner({("pre_flight_scan", "trufflehog_mode"): "auto"})
         with patch.dict(os.environ, {"CONTAINER_RUNTIME": "podman"}):
-            with patch("shutil.which", side_effect=lambda name: f"/usr/bin/{name}" if name == "podman" else None):
+            with patch(
+                "shutil.which",
+                side_effect=lambda name: f"/usr/bin/{name}" if name == "podman" else None,
+            ):
                 result = scanner._detect_container_runtime()
         assert result is not None
         assert result[0] == "podman"
@@ -496,12 +523,20 @@ class TestTruffleHogIntegration:
 
     def test_scanner_description_container_podman(self):
         scanner = make_scanner({("pre_flight_scan", "trufflehog_mode"): "auto"})
-        scanner._discovery = {"method": "container", "runtime": "podman", "runtime_path": "/usr/bin/podman"}
+        scanner._discovery = {
+            "method": "container",
+            "runtime": "podman",
+            "runtime_path": "/usr/bin/podman",
+        }
         assert scanner.scanner_description == "truffleHog via podman"
 
     def test_scanner_description_container_docker(self):
         scanner = make_scanner({("pre_flight_scan", "trufflehog_mode"): "auto"})
-        scanner._discovery = {"method": "container", "runtime": "docker", "runtime_path": "/usr/bin/docker"}
+        scanner._discovery = {
+            "method": "container",
+            "runtime": "docker",
+            "runtime_path": "/usr/bin/docker",
+        }
         assert scanner.scanner_description == "truffleHog via docker"
 
     def test_scanner_description_regex_only_mode_off(self):
@@ -540,10 +575,12 @@ class TestTruffleHogIntegration:
 
     def test_backwards_compat_use_trufflehog_false(self):
         # Old configs with use_trufflehog = false should be treated as trufflehog_mode = off.
-        config = FakeConfig({
-            ("pre_flight_scan", "trufflehog_mode"): "auto",   # default
-            ("pre_flight_scan", "use_trufflehog"): "false",   # old override
-        })
+        config = FakeConfig(
+            {
+                ("pre_flight_scan", "trufflehog_mode"): "auto",  # default
+                ("pre_flight_scan", "use_trufflehog"): "false",  # old override
+            }
+        )
         scanner = SecurityScanner(config)
         assert scanner._trufflehog_mode == "off"
 
@@ -551,20 +588,34 @@ class TestTruffleHogIntegration:
 class TestEngineUsed:
     """scan() records the engine that actually ran, not the plan-time guess (#77)."""
 
-    def _scan(self, mode, tmpdir, *, native=None, runtime=None, popen_rc=0,
-              popen_missing=False, overrides=None):
+    def _scan(
+        self,
+        mode,
+        tmpdir,
+        *,
+        native=None,
+        runtime=None,
+        popen_rc=0,
+        popen_missing=False,
+        overrides=None,
+    ):
         cfg = {("pre_flight_scan", "trufflehog_mode"): mode}
         cfg.update(overrides or {})
         scanner = make_scanner(cfg)
         popen_kwargs = (
-            {"side_effect": FileNotFoundError()} if popen_missing
-            else {"return_value": MagicMock(
-                communicate=MagicMock(return_value=("", "")), returncode=popen_rc
-            )}
+            {"side_effect": FileNotFoundError()}
+            if popen_missing
+            else {
+                "return_value": MagicMock(
+                    communicate=MagicMock(return_value=("", "")), returncode=popen_rc
+                )
+            }
         )
-        with patch.object(scanner, "_detect_native", return_value=native), \
-             patch.object(scanner, "_detect_container_runtime", return_value=runtime), \
-             patch("subprocess.Popen", **popen_kwargs) as mock_popen:
+        with (
+            patch.object(scanner, "_detect_native", return_value=native),
+            patch.object(scanner, "_detect_container_runtime", return_value=runtime),
+            patch("subprocess.Popen", **popen_kwargs) as mock_popen,
+        ):
             scanner.scan(tmpdir)
         return scanner, mock_popen
 
@@ -583,7 +634,10 @@ class TestEngineUsed:
         assert scanner.fell_back is False
         assert scanner.engine_error() is None
         assert scanner.engine_report() == {
-            "configured": "docker", "used": "trufflehog-container", "fell_back": False, "error": None,
+            "configured": "docker",
+            "used": "trufflehog-container",
+            "fell_back": False,
+            "error": None,
         }
 
     def test_off_is_regex_without_fallback(self):
@@ -601,7 +655,10 @@ class TestEngineUsed:
             )
         mock_popen.assert_not_called()
         assert scanner.engine_report() == {
-            "configured": "off", "used": "regex", "fell_back": False, "error": None,
+            "configured": "off",
+            "used": "regex",
+            "fell_back": False,
+            "error": None,
         }
 
     def test_secret_scanning_disabled_is_not_a_fallback(self):
@@ -664,7 +721,10 @@ class TestEngineUsed:
         assert "trufflehog_mode = docker" in msg
         assert "no container runtime" in msg
         assert scanner.engine_report() == {
-            "configured": "docker", "used": "regex", "fell_back": True, "error": msg,
+            "configured": "docker",
+            "used": "regex",
+            "fell_back": True,
+            "error": msg,
         }
 
     def test_docker_container_failure_is_an_error(self):
@@ -676,7 +736,9 @@ class TestEngineUsed:
 
     def test_native_wrong_version_reason_kept(self):
         scanner = make_scanner({("pre_flight_scan", "trufflehog_mode"): "native"})
-        v2 = subprocess.CompletedProcess(args=[], returncode=0, stdout="trufflehog 2.0.0\n", stderr="")
+        v2 = subprocess.CompletedProcess(
+            args=[], returncode=0, stdout="trufflehog 2.0.0\n", stderr=""
+        )
         with tempfile.TemporaryDirectory() as tmpdir:
             with patch("subprocess.run", return_value=v2):
                 scanner.scan(tmpdir)
@@ -819,9 +881,11 @@ class TestAiContextFileScanning:
 
     def test_warn_ai_context_files_false_skips_check(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "warn_ai_context_files"): "false",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "warn_ai_context_files"): "false",
+                }
+            )
             write_file(tmpdir, "CLAUDE.md", "# Claude instructions\n")
             findings = scanner.scan(tmpdir)
         ai = [f for f in findings if f.category == FindingCategory.AI_CONTEXT_FILE]
@@ -886,9 +950,9 @@ class TestAiContextFileHistory:
             git_add_commit(tmpdir, "add")
             os.remove(os.path.join(tmpdir, "CLAUDE.md"))
             git_add_commit(tmpdir, "remove")
-            findings = make_scanner(
-                {("pre_flight_scan", "warn_ai_context_files"): "false"}
-            ).scan(tmpdir)
+            findings = make_scanner({("pre_flight_scan", "warn_ai_context_files"): "false"}).scan(
+                tmpdir
+            )
         assert not any(f.category == FindingCategory.AI_CONTEXT_FILE for f in findings)
 
     def test_deleted_cursor_dir_produces_finding(self):
@@ -929,18 +993,22 @@ class TestAiContextFileHistory:
 class TestExcludePaths:
     def test_excluded_file_suppresses_email(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "scan_exclude_paths"): r"docs/",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "scan_exclude_paths"): r"docs/",
+                }
+            )
             write_file(tmpdir, "docs/api.json", "contact: example@example.com\n")
             findings = scanner.scan(tmpdir)
         assert findings == []
 
     def test_excluded_file_suppresses_secrets(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "scan_exclude_paths"): r"fixtures/",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "scan_exclude_paths"): r"fixtures/",
+                }
+            )
             write_file(tmpdir, "fixtures/creds.txt", "key = AKIAIOSFODNN7EXAMPLE\n")
             findings = scanner.scan(tmpdir)
         secrets = [f for f in findings if f.category == FindingCategory.SECRET]
@@ -948,9 +1016,11 @@ class TestExcludePaths:
 
     def test_excluded_file_suppresses_ai_context(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "scan_exclude_paths"): r"CLAUDE\.md",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "scan_exclude_paths"): r"CLAUDE\.md",
+                }
+            )
             write_file(tmpdir, "CLAUDE.md", "# internal notes\n")
             findings = scanner.scan(tmpdir)
         ai = [f for f in findings if f.category == FindingCategory.AI_CONTEXT_FILE]
@@ -958,9 +1028,11 @@ class TestExcludePaths:
 
     def test_excluded_cursor_dir_suppressed(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "scan_exclude_paths"): r"\.cursor",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "scan_exclude_paths"): r"\.cursor",
+                }
+            )
             os.makedirs(os.path.join(tmpdir, ".cursor"))
             findings = scanner.scan(tmpdir)
         ai = [f for f in findings if f.category == FindingCategory.AI_CONTEXT_FILE]
@@ -968,11 +1040,13 @@ class TestExcludePaths:
 
     def test_excluded_path_does_not_suppress_other_files(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "scan_exclude_paths"): r"docs/",
-                ("pre_flight_scan", "scan_for_todos"): "false",
-                ("pre_flight_scan", "scan_for_secrets"): "false",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "scan_exclude_paths"): r"docs/",
+                    ("pre_flight_scan", "scan_for_todos"): "false",
+                    ("pre_flight_scan", "scan_for_secrets"): "false",
+                }
+            )
             write_file(tmpdir, "docs/api.json", "contact: example@example.com\n")
             write_file(tmpdir, "src/main.py", "contact: example@example.com\n")
             findings = scanner.scan(tmpdir)
@@ -982,9 +1056,11 @@ class TestExcludePaths:
 
     def test_multiple_exclude_patterns(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "scan_exclude_paths"): r"docs/, tests/",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "scan_exclude_paths"): r"docs/, tests/",
+                }
+            )
             write_file(tmpdir, "docs/api.json", "example@example.com\n")
             write_file(tmpdir, "tests/test_foo.py", "example@example.com\n")
             findings = scanner.scan(tmpdir)
@@ -998,19 +1074,23 @@ class TestExcludePaths:
             git_add_commit(tmpdir, "add")
             os.remove(os.path.join(tmpdir, "CLAUDE.md"))
             git_add_commit(tmpdir, "remove")
-            scanner = make_scanner({
-                ("pre_flight_scan", "scan_exclude_paths"): r"CLAUDE\.md",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "scan_exclude_paths"): r"CLAUDE\.md",
+                }
+            )
             findings = scanner.scan(tmpdir)
         ai = [f for f in findings if f.category == FindingCategory.AI_CONTEXT_FILE]
         assert ai == []
 
     def test_exclude_paths_written_to_trufflehog_temp_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "trufflehog_mode"): "native",
-                ("pre_flight_scan", "scan_exclude_paths"): r"docs/api\.json",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "trufflehog_mode"): "native",
+                    ("pre_flight_scan", "scan_exclude_paths"): r"docs/api\.json",
+                }
+            )
             scanner._discovery = {"method": "native", "version": "3.99.0"}
             with mock_popen() as mock_cls:
                 scanner._try_trufflehog(tmpdir)
@@ -1023,10 +1103,12 @@ class TestExcludePaths:
 
     def test_container_mode_mounts_exclude_paths_file(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "trufflehog_mode"): "docker",
-                ("pre_flight_scan", "scan_exclude_paths"): r"docs/",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "trufflehog_mode"): "docker",
+                    ("pre_flight_scan", "scan_exclude_paths"): r"docs/",
+                }
+            )
             scanner._discovery = {
                 "method": "container",
                 "runtime": "podman",
@@ -1042,9 +1124,11 @@ class TestExcludePaths:
 class TestExcludeEmails:
     def test_domain_exclusion_suppressed(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "exclude_emails"): "@example.com",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "exclude_emails"): "@example.com",
+                }
+            )
             write_file(tmpdir, "readme.md", "Contact: example@example.com\n")
             findings = scanner.scan(tmpdir)
         emails = [f for f in findings if f.category == FindingCategory.EMAIL]
@@ -1052,9 +1136,11 @@ class TestExcludeEmails:
 
     def test_exact_address_exclusion(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "exclude_emails"): "action@github.com",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "exclude_emails"): "action@github.com",
+                }
+            )
             write_file(tmpdir, "readme.md", "action@github.com\nother@github.com\n")
             findings = scanner.scan(tmpdir)
         emails = [f for f in findings if f.category == FindingCategory.EMAIL]
@@ -1063,9 +1149,11 @@ class TestExcludeEmails:
 
     def test_non_excluded_domain_still_reported(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "exclude_emails"): "@example.com",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "exclude_emails"): "@example.com",
+                }
+            )
             write_file(tmpdir, "readme.md", "Contact: alice@real-corp.com\n")
             findings = scanner.scan(tmpdir)
         emails = [f for f in findings if f.category == FindingCategory.EMAIL]
@@ -1074,11 +1162,19 @@ class TestExcludeEmails:
 
     def test_mixed_domain_and_address_exclusion(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "exclude_emails"): "action@github.com, @example.com, @domain.tld",
-            })
-            write_file(tmpdir, "readme.md",
-                       "action@github.com\nexample@example.com\nuser@domain.tld\nbob@real.io\n")
+            scanner = make_scanner(
+                {
+                    (
+                        "pre_flight_scan",
+                        "exclude_emails",
+                    ): "action@github.com, @example.com, @domain.tld",
+                }
+            )
+            write_file(
+                tmpdir,
+                "readme.md",
+                "action@github.com\nexample@example.com\nuser@domain.tld\nbob@real.io\n",
+            )
             findings = scanner.scan(tmpdir)
         emails = [f for f in findings if f.category == FindingCategory.EMAIL]
         assert len(emails) == 1
@@ -1086,9 +1182,11 @@ class TestExcludeEmails:
 
     def test_case_insensitive(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "exclude_emails"): "@Example.COM, Action@GitHub.com",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "exclude_emails"): "@Example.COM, Action@GitHub.com",
+                }
+            )
             write_file(tmpdir, "readme.md", "example@example.com\naction@github.com\n")
             findings = scanner.scan(tmpdir)
         emails = [f for f in findings if f.category == FindingCategory.EMAIL]
@@ -1096,9 +1194,11 @@ class TestExcludeEmails:
 
     def test_exclusion_does_not_suppress_other_categories(self):
         with tempfile.TemporaryDirectory() as tmpdir:
-            scanner = make_scanner({
-                ("pre_flight_scan", "exclude_emails"): "@example.com",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "exclude_emails"): "@example.com",
+                }
+            )
             write_file(tmpdir, "creds.txt", "key = AKIAIOSFODNN7EXAMPLE\n")
             findings = scanner.scan(tmpdir)
         secrets = [f for f in findings if f.category == FindingCategory.SECRET]
@@ -1138,9 +1238,11 @@ class TestEmailHistoryScanning:
             make_git_repo(tmpdir)
             write_file(tmpdir, "readme.md", "example@example.com\n")
             git_add_commit(tmpdir, "add readme")
-            scanner = make_scanner({
-                ("pre_flight_scan", "exclude_emails"): "@example.com",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "exclude_emails"): "@example.com",
+                }
+            )
             findings = scanner.scan(tmpdir)
         history = [f for f in findings if f.rule == "Email address in git history"]
         assert history == []
@@ -1150,9 +1252,11 @@ class TestEmailHistoryScanning:
             make_git_repo(tmpdir)
             write_file(tmpdir, "readme.md", "action@github.com\nreal@github.com\n")
             git_add_commit(tmpdir, "add readme")
-            scanner = make_scanner({
-                ("pre_flight_scan", "exclude_emails"): "action@github.com",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "exclude_emails"): "action@github.com",
+                }
+            )
             findings = scanner.scan(tmpdir)
         history = [f for f in findings if f.rule == "Email address in git history"]
         emails = [f.match for f in history]
@@ -1164,9 +1268,11 @@ class TestEmailHistoryScanning:
             make_git_repo(tmpdir)
             write_file(tmpdir, "vendor/lib.txt", "example@example.com\n")
             git_add_commit(tmpdir, "add vendor")
-            scanner = make_scanner({
-                ("pre_flight_scan", "scan_exclude_paths"): "vendor/",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "scan_exclude_paths"): "vendor/",
+                }
+            )
             findings = scanner.scan(tmpdir)
         history = [f for f in findings if f.rule == "Email address in git history"]
         assert history == []
@@ -1181,7 +1287,9 @@ class TestEmailHistoryScanning:
             scanner = make_scanner()
             findings = scanner.scan(tmpdir)
         history = [f for f in findings if f.rule == "Email address in git history"]
-        matches = [f for f in history if f.match == "example@example.com" and f.file_path == "readme.md"]
+        matches = [
+            f for f in history if f.match == "example@example.com" and f.file_path == "readme.md"
+        ]
         assert len(matches) == 1
 
     def test_same_email_different_files_separate_findings(self):
@@ -1192,8 +1300,11 @@ class TestEmailHistoryScanning:
             git_add_commit(tmpdir, "add both")
             scanner = make_scanner()
             findings = scanner.scan(tmpdir)
-        history = [f for f in findings
-                   if f.rule == "Email address in git history" and f.match == "example@example.com"]
+        history = [
+            f
+            for f in findings
+            if f.rule == "Email address in git history" and f.match == "example@example.com"
+        ]
         files = {f.file_path for f in history}
         assert "a.txt" in files
         assert "b.txt" in files
@@ -1211,9 +1322,11 @@ class TestEmailHistoryScanning:
             make_git_repo(tmpdir)
             write_file(tmpdir, "readme.md", "example@example.com\n")
             git_add_commit(tmpdir, "add")
-            scanner = make_scanner({
-                ("pre_flight_scan", "scan_for_emails"): "false",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "scan_for_emails"): "false",
+                }
+            )
             findings = scanner.scan(tmpdir)
         history = [f for f in findings if f.rule == "Email address in git history"]
         assert history == []
@@ -1223,9 +1336,11 @@ class TestEmailHistoryScanning:
             make_git_repo(tmpdir)
             write_file(tmpdir, "readme.md", "example@example.com\n")
             git_add_commit(tmpdir, "add")
-            scanner = make_scanner({
-                ("pre_flight_scan", "scan_email_history"): "false",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "scan_email_history"): "false",
+                }
+            )
             findings = scanner.scan(tmpdir)
         history = [f for f in findings if f.rule == "Email address in git history"]
         assert history == []
@@ -1246,38 +1361,44 @@ class TestFormatFindings:
         assert format_findings([]) == ""
 
     def test_critical_label_included(self):
-        findings = [Finding(
-            severity=Severity.CRITICAL,
-            category=FindingCategory.SECRET,
-            file_path="config.py",
-            line_number=5,
-            rule="AWS Access Key ID",
-            match="[redacted]",
-        )]
+        findings = [
+            Finding(
+                severity=Severity.CRITICAL,
+                category=FindingCategory.SECRET,
+                file_path="config.py",
+                line_number=5,
+                rule="AWS Access Key ID",
+                match="[redacted]",
+            )
+        ]
         output = format_findings(findings)
         assert "[CRITICAL]" in output
 
     def test_file_and_line_in_output(self):
-        findings = [Finding(
-            severity=Severity.WARNING,
-            category=FindingCategory.EMAIL,
-            file_path="readme.md",
-            line_number=10,
-            rule="Email address",
-            match="example@example.com",
-        )]
+        findings = [
+            Finding(
+                severity=Severity.WARNING,
+                category=FindingCategory.EMAIL,
+                file_path="readme.md",
+                line_number=10,
+                rule="Email address",
+                match="example@example.com",
+            )
+        ]
         output = format_findings(findings)
         assert "readme.md:10" in output
 
     def test_redacted_secret_not_shown_inline(self):
-        findings = [Finding(
-            severity=Severity.CRITICAL,
-            category=FindingCategory.SECRET,
-            file_path="creds.env",
-            line_number=1,
-            rule="GitHub token",
-            match="[redacted]",
-        )]
+        findings = [
+            Finding(
+                severity=Severity.CRITICAL,
+                category=FindingCategory.SECRET,
+                file_path="creds.env",
+                line_number=1,
+                rule="GitHub token",
+                match="[redacted]",
+            )
+        ]
         output = format_findings(findings)
         # Two lines: header + view hint, no match line for redacted
         lines = output.splitlines()
@@ -1285,76 +1406,88 @@ class TestFormatFindings:
         assert "[redacted]" not in output
 
     def test_literal_email_shown_in_output(self):
-        findings = [Finding(
-            severity=Severity.WARNING,
-            category=FindingCategory.EMAIL,
-            file_path="docs.md",
-            line_number=3,
-            rule="Email address",
-            match="example@example.com",
-        )]
+        findings = [
+            Finding(
+                severity=Severity.WARNING,
+                category=FindingCategory.EMAIL,
+                file_path="docs.md",
+                line_number=3,
+                rule="Email address",
+                match="example@example.com",
+            )
+        ]
         output = format_findings(findings)
         assert "example@example.com" in output
 
     def test_view_hint_for_trufflehog_finding(self):
-        findings = [Finding(
-            severity=Severity.CRITICAL,
-            category=FindingCategory.SECRET,
-            file_path="github_stars.json",
-            line_number=13819,
-            rule="Secret detected by truffleHog (Box)",
-            match="[redacted]",
-            commit="7a4e0375",
-            timestamp="2026-03-27 23:21:01 +0000",
-        )]
+        findings = [
+            Finding(
+                severity=Severity.CRITICAL,
+                category=FindingCategory.SECRET,
+                file_path="github_stars.json",
+                line_number=13819,
+                rule="Secret detected by truffleHog (Box)",
+                match="[redacted]",
+                commit="7a4e0375",
+                timestamp="2026-03-27 23:21:01 +0000",
+            )
+        ]
         output = format_findings(findings)
         assert "View with: git show 7a4e0375:github_stars.json | sed -n '13815,13823p'" in output
 
     def test_view_hint_for_regex_finding(self):
-        findings = [Finding(
-            severity=Severity.CRITICAL,
-            category=FindingCategory.SECRET,
-            file_path="config.py",
-            line_number=5,
-            rule="AWS Access Key ID",
-            match="[redacted]",
-        )]
+        findings = [
+            Finding(
+                severity=Severity.CRITICAL,
+                category=FindingCategory.SECRET,
+                file_path="config.py",
+                line_number=5,
+                rule="AWS Access Key ID",
+                match="[redacted]",
+            )
+        ]
         output = format_findings(findings)
         assert "View with: sed -n '1,9p' config.py" in output
 
     def test_no_view_hint_when_no_line_number(self):
-        findings = [Finding(
-            severity=Severity.WARNING,
-            category=FindingCategory.LARGE_FILE,
-            file_path="big.bin",
-            line_number=0,
-            rule="Large file",
-            match="15 MB",
-        )]
+        findings = [
+            Finding(
+                severity=Severity.WARNING,
+                category=FindingCategory.LARGE_FILE,
+                file_path="big.bin",
+                line_number=0,
+                rule="Large file",
+                match="15 MB",
+            )
+        ]
         output = format_findings(findings)
         assert "View with:" not in output
 
     def test_view_hint_quotes_spaces_in_filename(self):
-        findings = [Finding(
-            severity=Severity.CRITICAL,
-            category=FindingCategory.SECRET,
-            file_path="my secrets/creds file.env",
-            line_number=10,
-            rule="AWS Access Key ID",
-            match="[redacted]",
-        )]
+        findings = [
+            Finding(
+                severity=Severity.CRITICAL,
+                category=FindingCategory.SECRET,
+                file_path="my secrets/creds file.env",
+                line_number=10,
+                rule="AWS Access Key ID",
+                match="[redacted]",
+            )
+        ]
         output = format_findings(findings)
         assert "sed -n '6,14p' 'my secrets/creds file.env'" in output
 
     def test_view_hint_quotes_single_quotes_in_filename(self):
-        findings = [Finding(
-            severity=Severity.CRITICAL,
-            category=FindingCategory.SECRET,
-            file_path="it's a file.txt",
-            line_number=1,
-            rule="AWS Access Key ID",
-            match="[redacted]",
-        )]
+        findings = [
+            Finding(
+                severity=Severity.CRITICAL,
+                category=FindingCategory.SECRET,
+                file_path="it's a file.txt",
+                line_number=1,
+                rule="AWS Access Key ID",
+                match="[redacted]",
+            )
+        ]
         output = format_findings(findings)
         hint_line = [l for l in output.splitlines() if "View with:" in l][0]
         # The hint must not contain an unquoted single quote that would break shell parsing
@@ -1363,45 +1496,51 @@ class TestFormatFindings:
         assert "View with: sed" in hint_line
 
     def test_view_hint_quotes_shell_metacharacters(self):
-        findings = [Finding(
-            severity=Severity.CRITICAL,
-            category=FindingCategory.SECRET,
-            file_path="$(rm -rf /).txt",
-            line_number=5,
-            rule="AWS Access Key ID",
-            match="[redacted]",
-        )]
+        findings = [
+            Finding(
+                severity=Severity.CRITICAL,
+                category=FindingCategory.SECRET,
+                file_path="$(rm -rf /).txt",
+                line_number=5,
+                rule="AWS Access Key ID",
+                match="[redacted]",
+            )
+        ]
         output = format_findings(findings)
         hint_line = [l for l in output.splitlines() if "View with:" in l][0]
         # The $() must be quoted so it won't execute
         assert "$(rm -rf /)" not in hint_line or "'$(rm -rf /).txt'" in hint_line
 
     def test_view_hint_for_git_history_email_no_line_number(self):
-        findings = [Finding(
-            severity=Severity.WARNING,
-            category=FindingCategory.EMAIL,
-            file_path="public/github_stars.json",
-            line_number=0,
-            rule="Email address in git history",
-            match="example@example.com",
-            commit="c216887",
-            timestamp="2026-03-27T19:21:01-04:00",
-        )]
+        findings = [
+            Finding(
+                severity=Severity.WARNING,
+                category=FindingCategory.EMAIL,
+                file_path="public/github_stars.json",
+                line_number=0,
+                rule="Email address in git history",
+                match="example@example.com",
+                commit="c216887",
+                timestamp="2026-03-27T19:21:01-04:00",
+            )
+        ]
         output = format_findings(findings)
         assert "View with: git show c216887:public/github_stars.json" in output
         # No sed since there's no line number
         assert "sed" not in output
 
     def test_view_hint_quotes_trufflehog_path_with_spaces(self):
-        findings = [Finding(
-            severity=Severity.CRITICAL,
-            category=FindingCategory.SECRET,
-            file_path="src/my config.json",
-            line_number=20,
-            rule="Secret detected by truffleHog (AWS)",
-            match="[redacted]",
-            commit="abcd1234",
-        )]
+        findings = [
+            Finding(
+                severity=Severity.CRITICAL,
+                category=FindingCategory.SECRET,
+                file_path="src/my config.json",
+                line_number=20,
+                rule="Secret detected by truffleHog (AWS)",
+                match="[redacted]",
+                commit="abcd1234",
+            )
+        ]
         output = format_findings(findings)
         assert "git show 'abcd1234:src/my config.json'" in output
 
@@ -1413,12 +1552,14 @@ class TestSkipDirsGitAware:
         """node_modules/ committed to git → scanner finds banned string inside it."""
         with tempfile.TemporaryDirectory() as tmpdir:
             make_git_repo(tmpdir)
-            scanner = make_scanner({
-                ("pre_flight_scan", "banned_strings"): "SUPERSECRET_IN_MODULES",
-                ("pre_flight_scan", "scan_for_emails"): "false",
-                ("pre_flight_scan", "scan_for_todos"): "false",
-                ("pre_flight_scan", "scan_for_secrets"): "false",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "banned_strings"): "SUPERSECRET_IN_MODULES",
+                    ("pre_flight_scan", "scan_for_emails"): "false",
+                    ("pre_flight_scan", "scan_for_todos"): "false",
+                    ("pre_flight_scan", "scan_for_secrets"): "false",
+                }
+            )
             write_file(tmpdir, "node_modules/lib.js", "var x = 'SUPERSECRET_IN_MODULES';\n")
             git_add_commit(tmpdir, "add node_modules")
             findings = scanner.scan(tmpdir)
@@ -1434,12 +1575,14 @@ class TestSkipDirsGitAware:
             # Initial commit so it's a valid repo
             write_file(tmpdir, "README.md", "hello\n")
             git_add_commit(tmpdir, "initial")
-            scanner = make_scanner({
-                ("pre_flight_scan", "banned_strings"): "SUPERSECRET_IN_MODULES",
-                ("pre_flight_scan", "scan_for_emails"): "false",
-                ("pre_flight_scan", "scan_for_todos"): "false",
-                ("pre_flight_scan", "scan_for_secrets"): "false",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "banned_strings"): "SUPERSECRET_IN_MODULES",
+                    ("pre_flight_scan", "scan_for_emails"): "false",
+                    ("pre_flight_scan", "scan_for_todos"): "false",
+                    ("pre_flight_scan", "scan_for_secrets"): "false",
+                }
+            )
             # Create node_modules in working tree WITHOUT committing
             write_file(tmpdir, "node_modules/lib.js", "var x = 'SUPERSECRET_IN_MODULES';\n")
             findings = scanner.scan(tmpdir)
@@ -1451,12 +1594,14 @@ class TestSkipDirsGitAware:
         """src/dist/ committed to git → scanner finds content inside it."""
         with tempfile.TemporaryDirectory() as tmpdir:
             make_git_repo(tmpdir)
-            scanner = make_scanner({
-                ("pre_flight_scan", "banned_strings"): "BUILT_ARTIFACT_SECRET",
-                ("pre_flight_scan", "scan_for_emails"): "false",
-                ("pre_flight_scan", "scan_for_todos"): "false",
-                ("pre_flight_scan", "scan_for_secrets"): "false",
-            })
+            scanner = make_scanner(
+                {
+                    ("pre_flight_scan", "banned_strings"): "BUILT_ARTIFACT_SECRET",
+                    ("pre_flight_scan", "scan_for_emails"): "false",
+                    ("pre_flight_scan", "scan_for_todos"): "false",
+                    ("pre_flight_scan", "scan_for_secrets"): "false",
+                }
+            )
             write_file(tmpdir, "src/dist/bundle.js", "// BUILT_ARTIFACT_SECRET\n")
             git_add_commit(tmpdir, "add dist")
             findings = scanner.scan(tmpdir)
@@ -1527,12 +1672,18 @@ class TestProgress:
 
 
 # The line truffleHog logged for a repository with no commits (#134).
-INDEX_ERROR_LINE = json.dumps({
-    "level": "error", "ts": "2026-11-01T00:00:00Z", "logger": "trufflehog",
-    "msg": "error running scan",
-    "error": ("failed to scan Git: error preparing repo: failed to read index "
-              "file: open /src/.git/index: no such file or directory"),
-})
+INDEX_ERROR_LINE = json.dumps(
+    {
+        "level": "error",
+        "ts": "2026-11-01T00:00:00Z",
+        "logger": "trufflehog",
+        "msg": "error running scan",
+        "error": (
+            "failed to scan Git: error preparing repo: failed to read index "
+            "file: open /src/.git/index: no such file or directory"
+        ),
+    }
+)
 
 
 def mock_popen_with_stderr(stderr_text, stdout="", returncode=0, only=None):
@@ -1551,6 +1702,7 @@ def mock_popen_with_stderr(stderr_text, stdout="", returncode=0, only=None):
         proc.communicate.return_value = (stdout, None)
         proc.returncode = returncode
         return proc
+
     return patch("subprocess.Popen", side_effect=fake_popen)
 
 
@@ -1580,20 +1732,27 @@ class TestTrufflehogScanError:
         assert _trufflehog_scan_error(line, 1, True) is None
 
     def test_info_lines_and_non_json_are_ignored(self):
-        stderr = "\n".join([
-            "Trying to pull ghcr.io/trufflesecurity/trufflehog:latest...",
-            json.dumps({"level": "info-0", "msg": "running source"}),
-            '{"level": "error", truncated',
-            "[1, 2]",
-            "",
-        ])
+        stderr = "\n".join(
+            [
+                "Trying to pull ghcr.io/trufflesecurity/trufflehog:latest...",
+                json.dumps({"level": "info-0", "msg": "running source"}),
+                '{"level": "error", truncated',
+                "[1, 2]",
+                "",
+            ]
+        )
         assert _trufflehog_scan_error(stderr, 0, False) is None
         assert _trufflehog_scan_error(stderr, 1, False) is None
         assert _trufflehog_scan_error("", 1, False) is None
 
     def test_reason_is_printable_and_capped(self):
-        line = json.dumps({"level": "error", "msg": "error running scan",
-                           "error": "bad\x1b[31m path " + "x" * 500})
+        line = json.dumps(
+            {
+                "level": "error",
+                "msg": "error running scan",
+                "error": "bad\x1b[31m path " + "x" * 500,
+            }
+        )
         reason = _trufflehog_scan_error(line, 0, False)
         assert "\x1b" not in reason
         assert len(reason) <= 300
@@ -1603,8 +1762,10 @@ class TestTrufflehogScanError:
         """None = failed (fall back to regex); [] would mean "scanned, clean"."""
         scanner = make_scanner()
         scanner._discovery = {"method": "native", "version": "3.93.4"}
-        with tempfile.TemporaryDirectory() as tmpdir, \
-             mock_popen_with_stderr(INDEX_ERROR_LINE + "\n", returncode=returncode):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            mock_popen_with_stderr(INDEX_ERROR_LINE + "\n", returncode=returncode),
+        ):
             assert scanner._try_trufflehog(tmpdir) is None
         assert "failed to read index file" in scanner._trufflehog_failure
         # Still shown to the user as it arrives.
@@ -1614,8 +1775,7 @@ class TestTrufflehogScanError:
         scanner = make_scanner()
         scanner._discovery = {"method": "native", "version": "3.93.4"}
         info_line = json.dumps({"level": "info-0", "msg": "finished scanning"})
-        with tempfile.TemporaryDirectory() as tmpdir, \
-             mock_popen_with_stderr(info_line + "\n"):
+        with tempfile.TemporaryDirectory() as tmpdir, mock_popen_with_stderr(info_line + "\n"):
             assert scanner._try_trufflehog(tmpdir) == []
 
     def test_scan_of_repo_without_commits_falls_back_to_regex(self):
@@ -1624,8 +1784,7 @@ class TestTrufflehogScanError:
         with tempfile.TemporaryDirectory() as tmpdir:
             make_git_repo(tmpdir)
             write_file(tmpdir, "config.py", "key = 'AKIAIOSFODNN7EXAMPLE'\n")
-            subprocess.run(["git", "-C", tmpdir, "add", "-A"], check=True,
-                           capture_output=True)
+            subprocess.run(["git", "-C", tmpdir, "add", "-A"], check=True, capture_output=True)
             scanner = make_scanner({("pre_flight_scan", "trufflehog_mode"): "auto"})
             scanner._discovery = {"method": "native", "version": "3.93.4"}
             with mock_popen_with_stderr(INDEX_ERROR_LINE + "\n", only="trufflehog"):
@@ -1640,8 +1799,10 @@ class TestTrufflehogScanError:
     def test_explicit_mode_reports_engine_error(self):
         with tempfile.TemporaryDirectory() as tmpdir:
             scanner = make_scanner({("pre_flight_scan", "trufflehog_mode"): "native"})
-            with patch.object(scanner, "_detect_native", return_value="3.93.4"), \
-                 mock_popen_with_stderr(INDEX_ERROR_LINE + "\n"):
+            with (
+                patch.object(scanner, "_detect_native", return_value="3.93.4"),
+                mock_popen_with_stderr(INDEX_ERROR_LINE + "\n"),
+            ):
                 scanner.scan(tmpdir)
         assert scanner.fell_back is True
         assert "failed to read index file" in scanner.engine_error()
@@ -1651,8 +1812,10 @@ class TestRunTeeingStderr:
     """The real pipe plumbing, with a real child process."""
 
     def test_returns_both_streams_and_echoes_stderr(self, capsys):
-        code = ("import sys; sys.stdout.write('out-line\\n'); "
-                "sys.stderr.write('err-line\\n'); sys.exit(1)")
+        code = (
+            "import sys; sys.stdout.write('out-line\\n'); "
+            "sys.stderr.write('err-line\\n'); sys.exit(1)"
+        )
         stdout, stderr, returncode = SecurityScanner._run_teeing_stderr(
             [sys.executable, "-c", code]
         )
@@ -1660,8 +1823,7 @@ class TestRunTeeingStderr:
         assert "err-line" in capsys.readouterr().err
 
     def test_large_output_on_both_streams_does_not_deadlock(self, capsys):
-        code = ("import sys; sys.stderr.write('e' * 300000); "
-                "sys.stdout.write('o' * 300000)")
+        code = "import sys; sys.stderr.write('e' * 300000); " "sys.stdout.write('o' * 300000)"
         stdout, stderr, returncode = SecurityScanner._run_teeing_stderr(
             [sys.executable, "-c", code]
         )
@@ -1670,11 +1832,8 @@ class TestRunTeeingStderr:
     def test_echo_escapes_control_sequences_but_capture_stays_raw(self, capsys):
         # #125: the terminal copy is escaped; the copy used for error
         # detection is the child's exact output.
-        code = ("import sys; sys.stderr.write("
-                "'{\"msg\":\"a\\x1b]0;pwned\\x07\\u009b\\u202e\"}\\n')")
-        _, stderr, _ = SecurityScanner._run_teeing_stderr(
-            [sys.executable, "-c", code]
-        )
+        code = "import sys; sys.stderr.write(" '\'{"msg":"a\\x1b]0;pwned\\x07\\u009b\\u202e"}\\n\')'
+        _, stderr, _ = SecurityScanner._run_teeing_stderr([sys.executable, "-c", code])
         assert "\x1b" in stderr and "\u202e" in stderr
         echoed = capsys.readouterr().err
         for raw in ("\x1b", "\x07", "\u009b", "\u202e"):
@@ -1684,8 +1843,7 @@ class TestRunTeeingStderr:
 
     def test_echo_keeps_multibyte_character_split_across_reads(self, capsys):
         # 4095 ASCII bytes put the two-byte 'é' across the 4096-byte read.
-        code = ("import sys; sys.stderr.buffer.write("
-                "b'x' * 4095 + 'é'.encode() + b'\\n')")
+        code = "import sys; sys.stderr.buffer.write(" "b'x' * 4095 + 'é'.encode() + b'\\n')"
         SecurityScanner._run_teeing_stderr([sys.executable, "-c", code])
         echoed = capsys.readouterr().err
         assert echoed == "x" * 4095 + "é\n"
@@ -1715,10 +1873,13 @@ class TestTruffleHogStatus:
 
     def _run(self, scanner, discovery, stderr_text=""):
         scanner._discovery = discovery
-        with tempfile.TemporaryDirectory() as tmpdir, \
-             patch.object(SecurityScanner, "_run_teeing_stderr",
-                          wraps=SecurityScanner._run_teeing_stderr) as tee, \
-             mock_popen_with_stderr(stderr_text):
+        with (
+            tempfile.TemporaryDirectory() as tmpdir,
+            patch.object(
+                SecurityScanner, "_run_teeing_stderr", wraps=SecurityScanner._run_teeing_stderr
+            ) as tee,
+            mock_popen_with_stderr(stderr_text),
+        ):
             scanner._try_trufflehog(tmpdir)
         return tee.call_args.args[1]
 
@@ -1756,9 +1917,12 @@ class TestTruffleHogStatus:
         status.stop()
         err = capsys.readouterr().err
         assert err == (
-            CLEAR + "truffleHog: starting... 0:00"
-            + CLEAR + "hello\n"
-            + CLEAR + "truffleHog: starting... 0:00"
+            CLEAR
+            + "truffleHog: starting... 0:00"
+            + CLEAR
+            + "hello\n"
+            + CLEAR
+            + "truffleHog: starting... 0:00"
             + CLEAR
         )
 
@@ -1772,14 +1936,12 @@ class TestTruffleHogStatus:
         assert err.endswith(CLEAR + "partial")
 
     def test_phase_follows_stderr_lines(self, capsys):
-        status = _TruffleHogStatus("truffleHog via podman", "starting container",
-                                   interval=3600)
+        status = _TruffleHogStatus("truffleHog via podman", "starting container", interval=3600)
         status.start()
         line = "Trying to pull ghcr.io/trufflesecurity/trufflehog:latest...\n"
         status.echo(line, line)
         assert status._phase == _TruffleHogStatus.PULLING
-        running = json.dumps({"level": "info-0", "msg": "running source"},
-                             separators=(",", ":"))
+        running = json.dumps({"level": "info-0", "msg": "running source"}, separators=(",", ":"))
         # Split across two chunks: the phase changes on the complete line.
         status.echo(running[:10], running[:10])
         assert status._phase == _TruffleHogStatus.PULLING
@@ -1797,8 +1959,8 @@ class TestTruffleHogStatus:
         status = _TruffleHogStatus("truffleHog", "scanning", interval=3600)
         with patch.object(scanner_module, "time") as fake_time:
             fake_time.monotonic.side_effect = [100.0, 100.4, 165.9]
-            status.start()                 # start + first draw
-            status.echo("x\n", "x\n")      # redraw at 65.9s
+            status.start()  # start + first draw
+            status.echo("x\n", "x\n")  # redraw at 65.9s
             status.stop()
         err = capsys.readouterr().err
         assert "truffleHog: scanning... 0:00" in err
@@ -1806,8 +1968,9 @@ class TestTruffleHogStatus:
 
     def test_line_is_truncated_to_terminal_width(self, capsys):
         status = _TruffleHogStatus("truffleHog", "x" * 200, interval=3600)
-        with patch.object(scanner_module.shutil, "get_terminal_size",
-                          return_value=os.terminal_size((40, 20))):
+        with patch.object(
+            scanner_module.shutil, "get_terminal_size", return_value=os.terminal_size((40, 20))
+        ):
             status.start()
             status.stop()
         drawn = capsys.readouterr().err.split(CLEAR)[1]
@@ -1827,15 +1990,17 @@ class TestTruffleHogStatus:
         threads_before = threading.active_count()
         fds_before = _fd_count()
         status = _TruffleHogStatus("truffleHog", "starting", interval=0.01)
-        code = ("import sys, time; sys.stderr.write('one\\x1b[31m\\n'); "
-                "sys.stderr.flush(); time.sleep(0.1); "
-                "sys.stderr.write('two\\n'); sys.stdout.write('out')")
+        code = (
+            "import sys, time; sys.stderr.write('one\\x1b[31m\\n'); "
+            "sys.stderr.flush(); time.sleep(0.1); "
+            "sys.stderr.write('two\\n'); sys.stdout.write('out')"
+        )
         stdout, stderr, rc = SecurityScanner._run_teeing_stderr(
             [sys.executable, "-c", code], status
         )
         assert (stdout, stderr, rc) == ("out", "one\x1b[31m\ntwo\n", 0)
         err = capsys.readouterr().err
-        assert "\x1b[31m" not in err          # relay still escaped (#125)
+        assert "\x1b[31m" not in err  # relay still escaped (#125)
         assert CLEAR + "one\\x1b[31m\n" in err
         assert CLEAR + "two\n" in err
         assert err.endswith(CLEAR)
@@ -1851,6 +2016,8 @@ class TestTruffleHogStatus:
         assert status._thread is None
         assert threading.active_count() == threads_before
         assert capsys.readouterr().err == ""
+
+
 # --- Hidden-character normalization and UTF-16 (#157) ---
 #
 # AWS's documented example key pair (not a real credential). The live
@@ -1875,6 +2042,7 @@ def _mid(s, ins, at=8):
 def _evasion_variants():
     import base64
     import urllib.parse
+
     kid, sec = EXAMPLE_KID, EXAMPLE_SEC
     return {
         "00_baseline": _pair(kid),
@@ -1886,8 +2054,10 @@ def _evasion_variants():
         "06_tag_chars": _pair(_mid(kid, "\U000e0041")),
         "07_esc_sgr_reset": _pair(_mid(kid, "\x1b[0m")),
         "08_backspace": _pair(_mid(kid, "X\b")),
-        "09_cr_overwrite": (f"aws_access_key_id = AKIAXXXXXXXXXXXXXXXX\r"
-                            f"aws_access_key_id = {kid}\naws_secret_access_key = {sec}\n"),
+        "09_cr_overwrite": (
+            f"aws_access_key_id = AKIAXXXXXXXXXXXXXXXX\r"
+            f"aws_access_key_id = {kid}\naws_secret_access_key = {sec}\n"
+        ),
         "10_nul": _pair(_mid(kid, "\x00")),
         "11_rlo_reversed": _pair("\u202e" + kid[::-1] + "\u202c"),
         "12_secret_zwsp": _pair(kid, _mid(sec, "\u200b", 20)),
@@ -1896,14 +2066,18 @@ def _evasion_variants():
         "15_concat": f'KID = "AKIAIOSF" + "ODNN7EXAMPLE"\nSEC = "{sec[:20]}" + "{sec[20:]}"\n',
         "16_line_continuation": f'KID = "AKIAIOSF\\\nODNN7EXAMPLE"\nSEC = "{sec}"\n',
         "17_reversed_literal": f'KID = "{kid[::-1]}"[::-1]\nSEC = "{sec}"\n',
-        "18_py_hex_escapes": ('KID = "' + "".join(f"\\x{ord(c):02x}" for c in kid)
-                              + f'"\nSEC = "{sec}"\n'),
+        "18_py_hex_escapes": (
+            'KID = "' + "".join(f"\\x{ord(c):02x}" for c in kid) + f'"\nSEC = "{sec}"\n'
+        ),
         "19_base64_whole": base64.b64encode(_pair(kid).encode()).decode() + "\n",
-        "20_base64_kid_only": (f"aws_access_key_id_b64 = {base64.b64encode(kid.encode()).decode()}\n"
-                               f"aws_secret_access_key = {sec}\n"),
+        "20_base64_kid_only": (
+            f"aws_access_key_id_b64 = {base64.b64encode(kid.encode()).decode()}\n"
+            f"aws_secret_access_key = {sec}\n"
+        ),
         "21_url_encoded": _pair(urllib.parse.quote(kid, safe="").replace("A", "%41")),
-        "22_split_lines": (f"aws_access_key_id = AKIAIOSF\n  ODNN7EXAMPLE\n"
-                           f"aws_secret_access_key = {sec}\n"),
+        "22_split_lines": (
+            f"aws_access_key_id = AKIAIOSF\n  ODNN7EXAMPLE\n" f"aws_secret_access_key = {sec}\n"
+        ),
         "23_kid_only": f"aws_access_key_id = {kid}\n",
         "24_utf16le": _pair(kid).encode("utf-16-le"),
     }
@@ -1925,8 +2099,11 @@ _EVASION_EXPECTED = {
     "08_backspace": (False, True, "U+0008 BACKSPACE"),
     "09_cr_overwrite": (True, True, ""),
     "10_nul": (False, True, "U+0000 NUL"),
-    "11_rlo_reversed": (False, True,
-                        "U+202E RIGHT-TO-LEFT OVERRIDE, U+202C POP DIRECTIONAL FORMATTING"),
+    "11_rlo_reversed": (
+        False,
+        True,
+        "U+202E RIGHT-TO-LEFT OVERRIDE, U+202C POP DIRECTIONAL FORMATTING",
+    ),
     "12_secret_zwsp": (True, True, ""),
     "13_cyrillic_A": (False, False, None),
     "14_fullwidth_digit": (False, False, None),
@@ -1996,26 +2173,31 @@ class TestEvasionVariants:
             _write_variant(str(tmp_path), name, body)
         git_add_commit(str(tmp_path), "variants")
         secrets = _secrets(make_scanner().scan(str(tmp_path)))
-        caught = {f.file_path[:-len(".txt")] for f in secrets}
+        caught = {f.file_path[: -len(".txt")] for f in secrets}
         assert caught == {n for n, (_, now, _) in _EVASION_EXPECTED.items() if now}
 
 
 class TestNormalizeLine:
-    @pytest.mark.parametrize("line", [
-        "plain ascii\n",
-        "windows line\r\n",
-        "tab\tseparated\n",
-        "no newline at end",
-        "caf\u00e9 na\u00efve \u65e5\u672c\u8a9e\n",
-        "non\u00a0breaking space\n",   # not printable, but nothing hidden
-        "line\u2028separator\n",
-    ])
+    @pytest.mark.parametrize(
+        "line",
+        [
+            "plain ascii\n",
+            "windows line\r\n",
+            "tab\tseparated\n",
+            "no newline at end",
+            "caf\u00e9 na\u00efve \u65e5\u672c\u8a9e\n",
+            "non\u00a0breaking space\n",  # not printable, but nothing hidden
+            "line\u2028separator\n",
+        ],
+    )
     def test_nothing_hidden(self, line):
         from gh_safe_repo.security_scanner import _normalize_line
+
         assert _normalize_line(line) is None
 
     def test_backspace_is_applied_not_just_removed(self):
         from gh_safe_repo.security_scanner import _normalize_line
+
         (stripped, rendered), hidden = _normalize_line("abX\bcd\n")
         assert stripped == "abXcd"
         assert rendered == "abcd"
@@ -2023,12 +2205,14 @@ class TestNormalizeLine:
 
     def test_carriage_return_overwrites_from_column_zero(self):
         from gh_safe_repo.security_scanner import _normalize_line
+
         (stripped, rendered), _ = _normalize_line("xxxxxxyz\rabc\r\n")
         assert stripped == "xxxxxxyzabc"
         assert rendered == "abcxxxyz"
 
     def test_escape_sequences_removed(self):
         from gh_safe_repo.security_scanner import _normalize_line
+
         line = "a\x1b[31mb\x1b]0;title\x07c\x1b(Bd\x9b1me\n"
         (stripped, rendered), hidden = _normalize_line(line)
         assert stripped == rendered == "abcde"
@@ -2036,12 +2220,14 @@ class TestNormalizeLine:
 
     def test_rlo_span_rendered_reversed(self):
         from gh_safe_repo.security_scanner import _normalize_line
+
         (stripped, rendered), _ = _normalize_line("x \u202ecba\u202c y\n")
         assert stripped == "x cba y"
         assert rendered == "x abc y"
 
     def test_hidden_list_is_capped(self):
         from gh_safe_repo.security_scanner import _normalize_line
+
         _, hidden = _normalize_line("a\u200bb\u200cc\u200dd\u2060e\ufefff\n")
         assert hidden.count("U+") == 3 and hidden.endswith(", ...")
 
@@ -2072,8 +2258,11 @@ class TestNormalizationFindings:
         ]
 
     def test_banned_string_split_by_hidden_character(self, tmp_path):
-        findings = _scan_text(tmp_path, "by Ac\u00adme Corp\n",
-                              overrides={("pre_flight_scan", "banned_strings"): "acme"})
+        findings = _scan_text(
+            tmp_path,
+            "by Ac\u00adme Corp\n",
+            overrides={("pre_flight_scan", "banned_strings"): "acme"},
+        )
         banned = [f for f in findings if f.category == FindingCategory.BANNED_STRING]
         assert [(f.rule, f.match) for f in banned] == [
             ("Banned string: acme (obfuscated with U+00AD SOFT HYPHEN)", "[redacted]"),
@@ -2106,14 +2295,21 @@ class TestNormalizationFindings:
 
     def test_json_keeps_match_redacted(self, tmp_path):
         from gh_safe_repo.commands._common import format_findings_json
+
         secrets = _secrets(_scan_text(tmp_path, _pair(_mid(EXAMPLE_KID, "\x1b[0m"))))
         doc = json.loads(format_findings_json(secrets))
         (entry,) = doc["findings"]
         assert entry["match"] == "[redacted]"
         assert entry["rule"] == "AWS Access Key ID (obfuscated with ANSI escape sequence)"
         assert set(entry) == {
-            "severity", "category", "file_path", "line_number", "rule", "match",
-            "commit", "timestamp",
+            "severity",
+            "category",
+            "file_path",
+            "line_number",
+            "rule",
+            "match",
+            "commit",
+            "timestamp",
         }
 
     def test_emails_and_todos_use_the_raw_line(self, tmp_path):
@@ -2130,14 +2326,16 @@ class TestNormalizationFalsePositives:
     TEXTS = {
         # family emoji (ZWJ sequence), subdivision flag (tag sequence),
         # skin tone modifier, keycap with variation selector
-        "emoji.md": ("Team: \U0001F468\u200d\U0001F469\u200d\U0001F467\u200d\U0001F466 "
-                     "\U0001F3F4\U000E0067\U000E0062\U000E0065\U000E006E\U000E0067\U000E007F "
-                     "\U0001F44D\U0001F3FD 1\ufe0f\u20e3\n"),
+        "emoji.md": (
+            "Team: \U0001f468\u200d\U0001f469\u200d\U0001f467\u200d\U0001f466 "
+            "\U0001f3f4\U000e0067\U000e0062\U000e0065\U000e006e\U000e0067\U000e007f "
+            "\U0001f44d\U0001f3fd 1\ufe0f\u20e3\n"
+        ),
         # Persian with ZERO WIDTH NON-JOINER; Arabic with bidi marks and isolates
         "fa.md": "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 "
-                 "\u06a9\u062a\u0627\u0628\u200c\u0647\u0627\n",
+        "\u06a9\u062a\u0627\u0628\u200c\u0647\u0627\n",
         "ar.md": "\u200f\u0645\u0631\u062d\u0628\u0627\u200e ABC "
-                 "\u2067\u0639\u0631\u0628\u064a\u2069\n",
+        "\u2067\u0639\u0631\u0628\u064a\u2069\n",
         "crlf.txt": "first\r\nsecond line with token words\r\nthird\r\n",
         "bom.txt": "\ufeffBOM at the start\nsecond\n",
         "soft.txt": "hyphen\u00adation and AKIA\u00ad words\n",
@@ -2149,14 +2347,20 @@ class TestNormalizationFalsePositives:
         for name, text in self.TEXTS.items():
             with open(tmp_path / name, "w", encoding="utf-8", newline="") as f:
                 f.write(text)
-        findings = make_scanner({
-            ("pre_flight_scan", "banned_strings"): "secretproject",
-        }).scan(str(tmp_path))
-        assert [f for f in findings if f.category in
-                (FindingCategory.SECRET, FindingCategory.BANNED_STRING)] == []
+        findings = make_scanner(
+            {
+                ("pre_flight_scan", "banned_strings"): "secretproject",
+            }
+        ).scan(str(tmp_path))
+        assert [
+            f
+            for f in findings
+            if f.category in (FindingCategory.SECRET, FindingCategory.BANNED_STRING)
+        ] == []
 
     def test_crlf_and_i18n_lines_take_the_fast_path(self):
         from gh_safe_repo.security_scanner import _normalize_line
+
         assert _normalize_line(self.TEXTS["crlf.txt"].split("\n")[0] + "\n") is None
         assert _normalize_line("\u0633\u0644\u0627\u0645 \u062f\u0646\u06cc\u0627\n") is None
 
@@ -2178,6 +2382,7 @@ class TestTextDecoding:
 
     def test_utf8_bom_is_not_part_of_line_one(self, tmp_path):
         from gh_safe_repo.security_scanner import _read_text
+
         path = tmp_path / "b.txt"
         path.write_bytes(codecs_bom_utf8() + self.LINE.encode())
         assert _read_text(str(path)) == self.LINE
@@ -2191,24 +2396,32 @@ class TestTextDecoding:
         content = ("a\x00b\n" + self.LINE).encode()
         assert len(_secrets(_scan_text(tmp_path, content))) == 1
 
-    @pytest.mark.parametrize("content", [
-        b"\x7fELF\x02\x01\x01\x00" + b"\x00" * 8 + b"key = " + EXAMPLE_KID.encode() + b"\n",
-        b"\x00\x01" + ("key = " + EXAMPLE_KID + "\n").encode(),       # other C0 control
-        b"key = " + EXAMPLE_KID.encode() + b"\n" + b"\x00" * 64,       # too many NULs
-        b"\x00key = " + EXAMPLE_KID.encode() + b"\xc3\x28\n",          # invalid UTF-8
-        b"\xff\xfe" + b"\x00\x00\x01\x00" * 40,                         # UTF-16 BOM, then controls
-        bytes(b for c in range(1, 32) for b in (c, 0)) * 4,           # UTF-16 LE shape, controls
-    ], ids=["elf", "c0", "many-nuls", "bad-utf8", "bom-controls", "utf16-controls"])
+    @pytest.mark.parametrize(
+        "content",
+        [
+            b"\x7fELF\x02\x01\x01\x00" + b"\x00" * 8 + b"key = " + EXAMPLE_KID.encode() + b"\n",
+            b"\x00\x01" + ("key = " + EXAMPLE_KID + "\n").encode(),  # other C0 control
+            b"key = " + EXAMPLE_KID.encode() + b"\n" + b"\x00" * 64,  # too many NULs
+            b"\x00key = " + EXAMPLE_KID.encode() + b"\xc3\x28\n",  # invalid UTF-8
+            b"\xff\xfe" + b"\x00\x00\x01\x00" * 40,  # UTF-16 BOM, then controls
+            bytes(b for c in range(1, 32) for b in (c, 0)) * 4,  # UTF-16 LE shape, controls
+        ],
+        ids=["elf", "c0", "many-nuls", "bad-utf8", "bom-controls", "utf16-controls"],
+    )
     def test_binaries_stay_binary(self, tmp_path, content):
         from gh_safe_repo.security_scanner import _read_text
+
         path = tmp_path / "blob"
         path.write_bytes(content)
         assert _read_text(str(path)) is None
         assert _secrets(make_scanner().scan(str(tmp_path))) == []
 
     def test_large_utf16_file_is_reported_not_scanned(self, tmp_path):
-        findings = _scan_text(tmp_path, (self.LINE * 200).encode("utf-16"),
-                              overrides={("pre_flight_scan", "max_file_size_mb"): "0.001"})
+        findings = _scan_text(
+            tmp_path,
+            (self.LINE * 200).encode("utf-16"),
+            overrides={("pre_flight_scan", "max_file_size_mb"): "0.001"},
+        )
         assert [f.category for f in findings] == [FindingCategory.LARGE_FILE]
 
     def test_binary_extension_skips_utf16(self, tmp_path):
@@ -2216,11 +2429,16 @@ class TestTextDecoding:
         assert _secrets(findings) == []
 
     def test_excluded_utf16_file_skipped(self, tmp_path):
-        findings = _scan_text(tmp_path, self.LINE.encode("utf-16"), name="w.txt",
-                              overrides={("pre_flight_scan", "scan_exclude_paths"): r"^w\.txt$"})
+        findings = _scan_text(
+            tmp_path,
+            self.LINE.encode("utf-16"),
+            name="w.txt",
+            overrides={("pre_flight_scan", "scan_exclude_paths"): r"^w\.txt$"},
+        )
         assert _secrets(findings) == []
 
 
 def codecs_bom_utf8():
     import codecs
+
     return codecs.BOM_UTF8

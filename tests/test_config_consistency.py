@@ -17,6 +17,7 @@ SOURCE_DIR = ROOT / "gh_safe_repo"
 # Helpers
 # ---------------------------------------------------------------------------
 
+
 def _parse_example_ini():
     """Parse gh-safe-repo.ini.example and return {section: {key: value}}."""
     assert EXAMPLE_INI.exists(), f"Example config not found: {EXAMPLE_INI}"
@@ -64,7 +65,7 @@ def _all_config_reads() -> list[tuple[str, str, bool]]:
                 elif ch == ")":
                     depth -= 1
                     if depth == 0:
-                        call_text = text[call_start:i + 1]
+                        call_text = text[call_start : i + 1]
                         break
             has_fallback = "fallback=" in call_text
             results.append((section, key, has_fallback))
@@ -74,6 +75,7 @@ def _all_config_reads() -> list[tuple[str, str, bool]]:
 # ---------------------------------------------------------------------------
 # Group 1: SAFE_DEFAULTS ↔ gh-safe-repo.ini.example parity
 # ---------------------------------------------------------------------------
+
 
 class TestExampleMatchesDefaults:
     """Ensure gh-safe-repo.ini.example stays in sync with SAFE_DEFAULTS."""
@@ -101,24 +103,20 @@ class TestExampleMatchesDefaults:
 
     @pytest.mark.parametrize(
         "section,key",
-        [
-            (section, key)
-            for section, values in SAFE_DEFAULTS.items()
-            for key in values
-        ],
+        [(section, key) for section, values in SAFE_DEFAULTS.items() for key in values],
     )
     def test_example_values_match_defaults(self, section, key):
         example_val = self.example.get(section, {}).get(key)
         default_val = SAFE_DEFAULTS[section][key]
         assert example_val == default_val, (
-            f"[{section}] {key}: example has {example_val!r}, "
-            f"SAFE_DEFAULTS has {default_val!r}"
+            f"[{section}] {key}: example has {example_val!r}, " f"SAFE_DEFAULTS has {default_val!r}"
         )
 
 
 # ---------------------------------------------------------------------------
 # Group 1b: Semantic constraints on SAFE_DEFAULTS
 # ---------------------------------------------------------------------------
+
 
 class TestDefaultsSemantic:
     """Catch defaults that are individually valid but collectively broken."""
@@ -136,11 +134,7 @@ class TestDefaultsSemantic:
 # Group 2: Config file values are picked up
 # ---------------------------------------------------------------------------
 
-_ALL_KEYS = [
-    (section, key)
-    for section, values in SAFE_DEFAULTS.items()
-    for key in values
-]
+_ALL_KEYS = [(section, key) for section, values in SAFE_DEFAULTS.items() for key in values]
 
 
 class TestConfigFilePickup:
@@ -157,8 +151,7 @@ class TestConfigFilePickup:
         config = ConfigManager(config_path=str(ini))
         actual = config.get(section, key)
         assert actual == new_val, (
-            f"[{section}] {key}: expected {new_val!r} from config file, "
-            f"got {actual!r}"
+            f"[{section}] {key}: expected {new_val!r} from config file, " f"got {actual!r}"
         )
 
     def test_unset_keys_retain_defaults(self, tmp_path):
@@ -173,14 +166,14 @@ class TestConfigFilePickup:
         assert config.get("repo", "private") == SAFE_DEFAULTS["repo"]["private"]
         # A key in a different section
         assert (
-            config.get("actions", "allowed_actions")
-            == SAFE_DEFAULTS["actions"]["allowed_actions"]
+            config.get("actions", "allowed_actions") == SAFE_DEFAULTS["actions"]["allowed_actions"]
         )
 
 
 # ---------------------------------------------------------------------------
 # Group 3: CLI overrides take precedence
 # ---------------------------------------------------------------------------
+
 
 class TestCLIOverrides:
     """apply_overrides() wins over both defaults and config file values."""
@@ -219,6 +212,7 @@ class TestCLIOverrides:
 # Group 4: All consumed config keys have a default
 # ---------------------------------------------------------------------------
 
+
 class TestAllConsumedKeysHaveDefaults:
     """Every config.get()/getbool() call in the source either reads a key
     present in SAFE_DEFAULTS or specifies an explicit fallback=."""
@@ -229,13 +223,10 @@ class TestAllConsumedKeysHaveDefaults:
 
         missing = []
         for section, key, has_fallback in reads:
-            in_defaults = (
-                section in SAFE_DEFAULTS and key in SAFE_DEFAULTS[section]
-            )
+            in_defaults = section in SAFE_DEFAULTS and key in SAFE_DEFAULTS[section]
             if not in_defaults and not has_fallback:
                 missing.append(f"  [{section}] {key}")
 
-        assert not missing, (
-            "Config keys read without SAFE_DEFAULTS entry or fallback=:\n"
-            + "\n".join(missing)
-        )
+        assert (
+            not missing
+        ), "Config keys read without SAFE_DEFAULTS entry or fallback=:\n" + "\n".join(missing)

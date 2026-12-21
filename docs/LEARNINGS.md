@@ -1497,9 +1497,7 @@ repo's Actions policy, the artifact round trip, `gh release view`'s
   on), except the API reads `enabled: true` here, so the existing disabled
   check never fires.
 - Hold signature for detection: `fork: true` + workflow files on the default
-  branch + zero workflow records. Not yet isolated: whether the
-  selected-actions, workflow-permissions or fork-PR-approval PUTs release
-  the hold on their own, and how private forks look.
+  branch + zero workflow records. Private forks are not yet probed.
 - No other API shows the hold either. GraphQL (`fpt` schema) has
   `Workflow.state` with `DISABLED_FORK`, but `Repository` has no `workflows`
   connection (the only one is on `ProjectV2`) and no Actions settings, so a
@@ -1533,4 +1531,52 @@ repo's Actions policy, the artifact round trip, `gh release view`'s
 - `[actions] enabled` exists in `SAFE_DEFAULTS` and the example INI, but no
   plugin reads it: there is no `enabled` plan row, and `apply()` always
   sends `"enabled": true`. Declaring `enabled = false` does nothing today.
-  Tracked as its own issue.
+  Tracked as #189.
+
+### What releases the workflows, and what survives (probe, 2026-12-20)
+
+Two fresh public forks in an org (one upstream with 1 workflow, one with 4;
+push/PR/release triggers only, so nothing fired). "Released" means workflow
+records appeared (`active`) and the Actions-tab banner went away; each step
+was watched for 30 s.
+
+| Action on a fork whose workflows are not enabled yet | Result | Released? |
+|---|---|---|
+| `PUT actions/permissions` `{"enabled": true, ...}` (fresh, or after an API disable) | ok | **yes**, within 2 s |
+| `PUT actions/permissions` `{"enabled": false}` | ok | no |
+| `PUT actions/permissions` `{"enabled": false, "allowed_actions": ...}` | 409 "You can't specify 'allowed_actions' unless enabled is true." | no |
+| `PUT actions/permissions/selected-actions` while disabled | 409 "GitHub Actions is disabled on this repository" (GET too) | no |
+| `PUT actions/permissions/workflow` (Actions on or off) | ok | no |
+| `PUT actions/permissions/fork-pr-contributor-approval` (Actions on or off) | ok | no |
+| Web UI save of the full policy (Settings → Actions → General), Actions on | ok | no |
+| Web UI re-enable after an API disable | ok | no (banner back) |
+| The Actions-tab "enable them" button | — | **yes** |
+
+- **Only two things release the workflows:** the API's `enabled: true` write
+  and the button. The web UI's Save does not, even when it switches Actions
+  back on. There is no API way to store `allowed_actions`, SHA pinning or
+  the selected-actions sub-settings on such a fork without releasing it.
+- **The button changes no settings.** It enables the workflows under
+  whatever policy is stored at that moment (on an untouched fork: "allow
+  all", no SHA pinning).
+- **An API disable discards the stored policy.** A policy saved in the web
+  UI (selected + GitHub-owned + verified + SHA pinning), then
+  `{"enabled": false}` through the API: on re-enable the Settings page offers
+  every box unticked. Workflow permissions and fork-PR approval survive a
+  disable. While disabled, `GET actions/permissions` returns only
+  `{"enabled": false}`, the repo has no Actions tab (`/actions` is a 404) and
+  the only way back is the Settings page.
+- Saving "Allow \<org\>, and select non-\<org\>, …" with nothing ticked is
+  stored as `allowed_actions: local_only`.
+- In an org, the Settings page labels the options "Allow \<org\> actions …"
+  (= `local_only`) and "Allow \<org\>, and select non-\<org\>, …"
+  (= `selected`).
+- Threat model: the allowed-actions policy limits third-party `uses:`, not a
+  workflow's own `run:` steps, so it does not contain a hostile workflow
+  once released. What does: keeping the workflows off until a person has
+  read them, a read-only `GITHUB_TOKEN`, and not sharing org secrets with
+  fork repos. So the tool's choices on such a fork are: leave Actions on
+  (GitHub's gate stays; the policy after the button is whatever the user
+  saved in the web UI, else "allow all") or disable it (nothing can run;
+  re-enabling forces the user through the policy page, then GitHub's gate,
+  but no policy is preset beyond workflow permissions and fork-PR approval).

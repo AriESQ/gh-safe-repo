@@ -68,8 +68,14 @@ def make_client():
 
 def update(category, key, old, new, *, tier, default, **kw):
     return Change(
-        type=ChangeType.UPDATE, category=category, key=key, old=old, new=new,
-        tier=tier, github_default=default, **kw,
+        type=ChangeType.UPDATE,
+        category=category,
+        key=key,
+        old=old,
+        new=new,
+        tier=tier,
+        github_default=default,
+        **kw,
     )
 
 
@@ -80,6 +86,7 @@ def by_key(plan):
 # ---------------------------------------------------------------------------
 # Metadata
 # ---------------------------------------------------------------------------
+
 
 class TestTierCoverage:
     """Every managed setting has a tier; tool-run sections have none."""
@@ -108,9 +115,11 @@ class TestTierCoverage:
     @pytest.mark.parametrize("section,module", list(PLUGIN_MODULES.items()))
     def test_plugin_section_matches_module(self, section, module):
         cls = {
-            "repo": RepositoryPlugin, "actions": ActionsPlugin,
+            "repo": RepositoryPlugin,
+            "actions": ActionsPlugin,
             "branch_protection": BranchProtectionPlugin,
-            "security": SecurityPlugin, "tag_protection": TagProtectionPlugin,
+            "security": SecurityPlugin,
+            "tag_protection": TagProtectionPlugin,
         }[section]
         assert cls.section == section
         assert cls.github_defaults is module.GITHUB_DEFAULTS
@@ -148,28 +157,54 @@ class TestDirectionCoverage:
 
 
 class TestIsStricter:
-    @pytest.mark.parametrize("value,than,expected", [
-        (3, 1, True), (1, 3, False), (1, 1, False), ("2", 1, True), ("x", 1, False),
-    ])
+    @pytest.mark.parametrize(
+        "value,than,expected",
+        [
+            (3, 1, True),
+            (1, 3, False),
+            (1, 1, False),
+            ("2", 1, True),
+            ("x", 1, False),
+        ],
+    )
     def test_numeric_higher_is_stricter(self, value, than, expected):
-        assert is_stricter("branch_protection", "required_approving_reviews", value, than) is expected
+        assert (
+            is_stricter("branch_protection", "required_approving_reviews", value, than) is expected
+        )
 
-    @pytest.mark.parametrize("value,than,expected", [
-        (True, False, True), (False, True, False), (True, True, False), ("true", False, True),
-    ])
+    @pytest.mark.parametrize(
+        "value,than,expected",
+        [
+            (True, False, True),
+            (False, True, False),
+            (True, True, False),
+            ("true", False, True),
+        ],
+    )
     def test_boolean_true_is_strict(self, value, than, expected):
         assert is_stricter("branch_protection", "require_pull_request", value, than) is expected
 
-    @pytest.mark.parametrize("value,than,expected", [
-        (False, True, True), (True, False, False), (False, False, False),
-    ])
+    @pytest.mark.parametrize(
+        "value,than,expected",
+        [
+            (False, True, True),
+            (True, False, False),
+            (False, False, False),
+        ],
+    )
     def test_boolean_false_is_strict(self, value, than, expected):
         assert is_stricter("branch_protection", "allow_force_pushes", value, than) is expected
 
-    @pytest.mark.parametrize("value,than,expected", [
-        ("selected", "all", True), ("local_only", "selected", True),
-        ("all", "selected", False), ("selected", "selected", False), ("bogus", "all", False),
-    ])
+    @pytest.mark.parametrize(
+        "value,than,expected",
+        [
+            ("selected", "all", True),
+            ("local_only", "selected", True),
+            ("all", "selected", False),
+            ("selected", "selected", False),
+            ("bogus", "all", False),
+        ],
+    )
     def test_allowed_actions_ordering(self, value, than, expected):
         assert is_stricter("actions", "allowed_actions", value, than) is expected
 
@@ -179,8 +214,10 @@ class TestIsStricter:
 
     def test_fork_policy_ordering(self):
         assert is_stricter(
-            "actions", "fork_pr_approval_policy",
-            "all_external_contributors", "first_time_contributors",
+            "actions",
+            "fork_pr_approval_policy",
+            "all_external_contributors",
+            "first_time_contributors",
         )
 
     def test_patterns_subset_is_stricter(self):
@@ -220,6 +257,7 @@ class TestDeclaredSections:
 # apply_merge_policy: the merge table
 # ---------------------------------------------------------------------------
 
+
 class TestDependentSettings:
     """A sub-setting whose parent is preserved at a value where it has no
     effect is SKIP, not drift (live case: allowed_actions kept at local_only
@@ -227,14 +265,31 @@ class TestDependentSettings:
 
     def _actions_plan(self, parent_old, sub_old=False, sub_new=True):
         plan = Plan()
-        plan.add(update(ChangeCategory.ACTIONS, "allowed_actions", parent_old, "selected",
-                        tier=SECURITY, default="all"))
-        plan.add(update(ChangeCategory.ACTIONS, "verified_allowed", sub_old, sub_new,
-                        tier=SECURITY, default=False))
+        plan.add(
+            update(
+                ChangeCategory.ACTIONS,
+                "allowed_actions",
+                parent_old,
+                "selected",
+                tier=SECURITY,
+                default="all",
+            )
+        )
+        plan.add(
+            update(
+                ChangeCategory.ACTIONS,
+                "verified_allowed",
+                sub_old,
+                sub_new,
+                tier=SECURITY,
+                default=False,
+            )
+        )
         return plan
 
     def test_every_dependent_has_a_tier_and_names_a_sibling_parent(self):
         from gh_safe_repo.config_manager import SETTING_TIERS
+
         for (section, key), (parent, _needs) in DEPENDENT_SETTINGS.items():
             assert (section, key) in SETTING_TIERS
             assert (section, parent) in SETTING_TIERS
@@ -260,8 +315,16 @@ class TestDependentSettings:
 
     def test_dependent_stays_update_when_parent_already_selected(self):
         plan = Plan()
-        plan.add(update(ChangeCategory.ACTIONS, "verified_allowed", False, True,
-                        tier=SECURITY, default=False))
+        plan.add(
+            update(
+                ChangeCategory.ACTIONS,
+                "verified_allowed",
+                False,
+                True,
+                tier=SECURITY,
+                default=False,
+            )
+        )
         out = by_key(apply_merge_policy(plan, make_config()))
         assert out["verified_allowed"].type == ChangeType.UPDATE
 
@@ -288,113 +351,216 @@ class TestMergeTable:
         return out.changes[0]
 
     def test_at_github_default_is_applied(self):
-        c = self._one(update(ChangeCategory.REPO, "has_wiki", True, False,
-                             tier=PREFERENCE, default=True))
+        c = self._one(
+            update(ChangeCategory.REPO, "has_wiki", True, False, tier=PREFERENCE, default=True)
+        )
         assert c.type == ChangeType.UPDATE
         assert c.weakened is False
 
     def test_preference_conflict_is_preserved(self):
-        c = self._one(update(ChangeCategory.REPO, "has_wiki", False, True,
-                             tier=PREFERENCE, default=True))
+        c = self._one(
+            update(ChangeCategory.REPO, "has_wiki", False, True, tier=PREFERENCE, default=True)
+        )
         assert c.type == ChangeType.PRESERVE
         assert c.reason == "changed from default"
         assert c.old is False and c.new is True  # values kept for the table
 
     def test_security_stricter_is_preserved(self):
-        c = self._one(update(ChangeCategory.BRANCH_PROTECTION, "required_approving_reviews",
-                             3, 1, tier=SECURITY, default=0))
+        c = self._one(
+            update(
+                ChangeCategory.BRANCH_PROTECTION,
+                "required_approving_reviews",
+                3,
+                1,
+                tier=SECURITY,
+                default=0,
+            )
+        )
         assert c.type == ChangeType.PRESERVE
         assert c.reason == "stricter than 1"
 
     def test_security_weaker_is_applied_and_flagged(self):
         # GitHub default for verified_allowed is False (strict); a human
         # allowed verified creators, the config says not to.
-        c = self._one(update(ChangeCategory.ACTIONS, "verified_allowed", True, False,
-                             tier=SECURITY, default=False))
+        c = self._one(
+            update(
+                ChangeCategory.ACTIONS,
+                "verified_allowed",
+                True,
+                False,
+                tier=SECURITY,
+                default=False,
+            )
+        )
         assert c.type == ChangeType.UPDATE
         assert c.weakened is True
 
     def test_security_weaker_than_default_list_is_flagged(self):
         # Default: no patterns. A human whitelisted one; ours says none.
-        c = self._one(update(ChangeCategory.ACTIONS, "patterns_allowed", ["acme/*"], [],
-                             tier=SECURITY, default=""))
+        c = self._one(
+            update(
+                ChangeCategory.ACTIONS,
+                "patterns_allowed",
+                ["acme/*"],
+                [],
+                tier=SECURITY,
+                default="",
+            )
+        )
         assert c.type == ChangeType.UPDATE and c.weakened is True
 
     # #185: theirs sits between base and ours. It is stricter than GitHub's
     # default (someone tightened it) but weaker than ours: update it, and do
     # not claim a control was relaxed.
-    @pytest.mark.parametrize("key, theirs, ours, default", [
-        ("fork_pr_approval_policy", "first_time_contributors", "all_external_contributors",
-         "first_time_contributors_new_to_github"),
-        ("allowed_actions", "selected", "local_only", "all"),
-    ])
+    @pytest.mark.parametrize(
+        "key, theirs, ours, default",
+        [
+            (
+                "fork_pr_approval_policy",
+                "first_time_contributors",
+                "all_external_contributors",
+                "first_time_contributors_new_to_github",
+            ),
+            ("allowed_actions", "selected", "local_only", "all"),
+        ],
+    )
     def test_security_between_default_and_ours_is_unflagged(self, key, theirs, ours, default):
-        c = self._one(update(ChangeCategory.ACTIONS, key, theirs, ours,
-                             tier=SECURITY, default=default))
+        c = self._one(
+            update(ChangeCategory.ACTIONS, key, theirs, ours, tier=SECURITY, default=default)
+        )
         assert c.type == ChangeType.UPDATE and c.weakened is False
 
     def test_declared_section_between_default_and_ours_is_unflagged(self, tmp_path):
-        config = make_config("[actions]\nfork_pr_approval_policy = all_external_contributors\n",
-                             tmp_path)
-        c = self._one(update(ChangeCategory.ACTIONS, "fork_pr_approval_policy",
-                             "first_time_contributors", "all_external_contributors",
-                             tier=SECURITY, default="first_time_contributors_new_to_github"),
-                      config)
+        config = make_config(
+            "[actions]\nfork_pr_approval_policy = all_external_contributors\n", tmp_path
+        )
+        c = self._one(
+            update(
+                ChangeCategory.ACTIONS,
+                "fork_pr_approval_policy",
+                "first_time_contributors",
+                "all_external_contributors",
+                tier=SECURITY,
+                default="first_time_contributors_new_to_github",
+            ),
+            config,
+        )
         assert c.type == ChangeType.UPDATE and c.weakened is False
 
     def test_security_without_direction_is_applied_unflagged(self):
-        c = self._one(update(ChangeCategory.TAG_PROTECTION, "protected_tags", "v*", "*",
-                             tier=SECURITY, default="*"))
+        c = self._one(
+            update(
+                ChangeCategory.TAG_PROTECTION,
+                "protected_tags",
+                "v*",
+                "*",
+                tier=SECURITY,
+                default="*",
+            )
+        )
         assert c.type == ChangeType.UPDATE and c.weakened is False
 
     def test_declared_section_overrides_preference_preserve(self, tmp_path):
         config = make_config("[repo]\nhas_wiki = true\n", tmp_path)
-        c = self._one(update(ChangeCategory.REPO, "has_wiki", False, True,
-                             tier=PREFERENCE, default=True), config)
+        c = self._one(
+            update(ChangeCategory.REPO, "has_wiki", False, True, tier=PREFERENCE, default=True),
+            config,
+        )
         assert c.type == ChangeType.UPDATE and c.weakened is False
 
     def test_declared_section_overrides_stricter_security_preserve(self, tmp_path):
         config = make_config("[branch_protection]\nrequired_approving_reviews = 1\n", tmp_path)
-        c = self._one(update(ChangeCategory.BRANCH_PROTECTION, "required_approving_reviews",
-                             3, 1, tier=SECURITY, default=0), config)
+        c = self._one(
+            update(
+                ChangeCategory.BRANCH_PROTECTION,
+                "required_approving_reviews",
+                3,
+                1,
+                tier=SECURITY,
+                default=0,
+            ),
+            config,
+        )
         assert c.type == ChangeType.UPDATE and c.weakened is False
 
     def test_declared_section_keeps_weakened_flag(self, tmp_path):
         config = make_config("[actions]\nverified_allowed = false\n", tmp_path)
-        c = self._one(update(ChangeCategory.ACTIONS, "verified_allowed", True, False,
-                             tier=SECURITY, default=False), config)
+        c = self._one(
+            update(
+                ChangeCategory.ACTIONS,
+                "verified_allowed",
+                True,
+                False,
+                tier=SECURITY,
+                default=False,
+            ),
+            config,
+        )
         assert c.type == ChangeType.UPDATE and c.weakened is True
 
     def test_declaring_another_section_does_not_override(self, tmp_path):
         config = make_config("[actions]\n", tmp_path)
-        c = self._one(update(ChangeCategory.REPO, "has_wiki", False, True,
-                             tier=PREFERENCE, default=True), config)
+        c = self._one(
+            update(ChangeCategory.REPO, "has_wiki", False, True, tier=PREFERENCE, default=True),
+            config,
+        )
         assert c.type == ChangeType.PRESERVE
 
     def test_all_flag_skips_the_policy(self):
         plan = Plan()
-        plan.add(update(ChangeCategory.REPO, "has_wiki", False, True, tier=PREFERENCE, default=True))
-        plan.add(update(ChangeCategory.BRANCH_PROTECTION, "required_approving_reviews", 3, 1,
-                        tier=SECURITY, default=0))
-        plan.add(update(ChangeCategory.ACTIONS, "verified_allowed", True, False,
-                        tier=SECURITY, default=False))
+        plan.add(
+            update(ChangeCategory.REPO, "has_wiki", False, True, tier=PREFERENCE, default=True)
+        )
+        plan.add(
+            update(
+                ChangeCategory.BRANCH_PROTECTION,
+                "required_approving_reviews",
+                3,
+                1,
+                tier=SECURITY,
+                default=0,
+            )
+        )
+        plan.add(
+            update(
+                ChangeCategory.ACTIONS,
+                "verified_allowed",
+                True,
+                False,
+                tier=SECURITY,
+                default=False,
+            )
+        )
         out = apply_merge_policy(plan, make_config(), all_=True)
         assert [c.type for c in out.changes] == [ChangeType.UPDATE] * 3
         assert not any(c.weakened for c in out.changes)
 
-    @pytest.mark.parametrize("change", [
-        Change(type=ChangeType.SKIP, category=ChangeCategory.SECURITY, key="x", reason="r"),
-        Change(type=ChangeType.ADD, category=ChangeCategory.REPO, key="repository", new="a/r"),
-        Change(type=ChangeType.DELETE, category=ChangeCategory.FILE, key="readme", old="README.md"),
-        # UPDATE with no merge context (a mock plan, or a key without a default)
-        Change(type=ChangeType.UPDATE, category=ChangeCategory.REPO, key="has_wiki", old=False, new=True),
-    ])
+    @pytest.mark.parametrize(
+        "change",
+        [
+            Change(type=ChangeType.SKIP, category=ChangeCategory.SECURITY, key="x", reason="r"),
+            Change(type=ChangeType.ADD, category=ChangeCategory.REPO, key="repository", new="a/r"),
+            Change(
+                type=ChangeType.DELETE, category=ChangeCategory.FILE, key="readme", old="README.md"
+            ),
+            # UPDATE with no merge context (a mock plan, or a key without a default)
+            Change(
+                type=ChangeType.UPDATE,
+                category=ChangeCategory.REPO,
+                key="has_wiki",
+                old=False,
+                new=True,
+            ),
+        ],
+    )
     def test_rows_without_context_pass_through(self, change):
         c = self._one(change)
         assert c is change
 
     def test_input_plan_is_not_mutated(self):
-        original = update(ChangeCategory.REPO, "has_wiki", False, True, tier=PREFERENCE, default=True)
+        original = update(
+            ChangeCategory.REPO, "has_wiki", False, True, tier=PREFERENCE, default=True
+        )
         plan = Plan()
         plan.add(original)
         apply_merge_policy(plan, make_config())
@@ -403,8 +569,12 @@ class TestMergeTable:
 
     def test_preserve_is_not_actionable(self):
         plan = Plan()
-        plan.add(update(ChangeCategory.REPO, "has_wiki", False, True, tier=PREFERENCE, default=True))
-        plan.add(update(ChangeCategory.REPO, "has_issues", True, False, tier=PREFERENCE, default=True))
+        plan.add(
+            update(ChangeCategory.REPO, "has_wiki", False, True, tier=PREFERENCE, default=True)
+        )
+        plan.add(
+            update(ChangeCategory.REPO, "has_issues", True, False, tier=PREFERENCE, default=True)
+        )
         out = apply_merge_policy(plan, make_config())
         assert [c.key for c in out.actionable_changes] == ["has_issues"]
         assert [c.key for c in out.preserved_changes] == ["has_wiki"]
@@ -416,21 +586,29 @@ class TestMergeTable:
 # Plugins: annotated rows and composite writes
 # ---------------------------------------------------------------------------
 
+
 class TestPluginAnnotations:
     def test_repository_rows_carry_tier_and_default(self):
-        plugin = RepositoryPlugin(make_client(), "a", "r", make_config(
-            overrides={("repo", "has_wiki"): "false"}))
-        plan = plugin.plan(current_state={
-            "has_wiki": True, "delete_branch_on_merge": True,
-            "allow_squash_merge": True, "allow_merge_commit": True, "allow_rebase_merge": True,
-        })
+        plugin = RepositoryPlugin(
+            make_client(), "a", "r", make_config(overrides={("repo", "has_wiki"): "false"})
+        )
+        plan = plugin.plan(
+            current_state={
+                "has_wiki": True,
+                "delete_branch_on_merge": True,
+                "allow_squash_merge": True,
+                "allow_merge_commit": True,
+                "allow_rebase_merge": True,
+            }
+        )
         rows = by_key(plan)
         assert rows["has_wiki"].tier == PREFERENCE and rows["has_wiki"].github_default is True
         assert rows["delete_branch_on_merge"].github_default is False
 
     def test_create_mode_rows_are_annotated_but_never_preserved(self):
-        plugin = RepositoryPlugin(make_client(), "a", "r", make_config(
-            overrides={("repo", "has_wiki"): "false"}))
+        plugin = RepositoryPlugin(
+            make_client(), "a", "r", make_config(overrides={("repo", "has_wiki"): "false"})
+        )
         plan = plugin.plan()  # create mode: baseline is GITHUB_DEFAULTS
         out = apply_merge_policy(plan, make_config())
         assert not out.preserved_changes
@@ -438,11 +616,15 @@ class TestPluginAnnotations:
 
     def test_actions_rows_carry_tier_and_default(self):
         plugin = ActionsPlugin(make_client(), "a", "r", make_config(), is_public=False)
-        plan = plugin.plan(current_state={
-            "allowed_actions": "all", "sha_pinning_required": False,
-            "default_workflow_permissions": "write",
-            "can_approve_pull_request_reviews": True, "fork_pr_approval_policy": None,
-        })
+        plan = plugin.plan(
+            current_state={
+                "allowed_actions": "all",
+                "sha_pinning_required": False,
+                "default_workflow_permissions": "write",
+                "can_approve_pull_request_reviews": True,
+                "fork_pr_approval_policy": None,
+            }
+        )
         rows = by_key(plan)
         assert rows["allowed_actions"].tier == SECURITY
         assert rows["allowed_actions"].github_default == "all"
@@ -466,11 +648,14 @@ class TestPluginAnnotations:
 
     def test_security_rows_carry_tier_and_default(self):
         plugin = SecurityPlugin(make_client(), "a", "r", make_config(), is_public=True)
-        plan = plugin.plan(current_state={
-            "dependabot_alerts": False, "dependabot_security_updates": True,
-            "private_vulnerability_reporting": False,
-            "enable_secret_scanning_push_protection": False,
-        })
+        plan = plugin.plan(
+            current_state={
+                "dependabot_alerts": False,
+                "dependabot_security_updates": True,
+                "private_vulnerability_reporting": False,
+                "enable_secret_scanning_push_protection": False,
+            }
+        )
         rows = by_key(plan)
         assert rows["dependabot_alerts"].type == ChangeType.UPDATE
         assert rows["dependabot_alerts"].tier == SECURITY
@@ -489,16 +674,21 @@ class TestCompositeWrites:
     """A ruleset is one body: PRESERVEd keys must carry the human's value."""
 
     BP_STATE = {
-        "require_pull_request": True, "required_approving_reviews": 3,
-        "dismiss_stale_reviews": True, "require_conversation_resolution": True,
-        "enforce_admins": True, "allow_force_pushes": True, "allow_deletions": False,
+        "require_pull_request": True,
+        "required_approving_reviews": 3,
+        "dismiss_stale_reviews": True,
+        "require_conversation_resolution": True,
+        "enforce_admins": True,
+        "allow_force_pushes": True,
+        "allow_deletions": False,
     }
 
     def _merged_bp(self, config=None, all_=False):
         client = make_client()
         plugin = BranchProtectionPlugin(client, "a", "r", config or make_config(), is_public=True)
-        plan = apply_merge_policy(plugin.plan(current_state=dict(self.BP_STATE)),
-                                  config or make_config(), all_=all_)
+        plan = apply_merge_policy(
+            plugin.plan(current_state=dict(self.BP_STATE)), config or make_config(), all_=all_
+        )
         return client, plugin, plan
 
     def test_policy_outcome(self):
@@ -566,10 +756,18 @@ class TestCompositeWrites:
         client = make_client()
         config = make_config(overrides={("repo", "has_wiki"): "false"})
         plugin = RepositoryPlugin(client, "a", "r", config)
-        plan = apply_merge_policy(plugin.plan(current_state={
-            "has_wiki": True, "delete_branch_on_merge": True,
-            "allow_squash_merge": True, "allow_merge_commit": True, "allow_rebase_merge": True,
-        }), config)
+        plan = apply_merge_policy(
+            plugin.plan(
+                current_state={
+                    "has_wiki": True,
+                    "delete_branch_on_merge": True,
+                    "allow_squash_merge": True,
+                    "allow_merge_commit": True,
+                    "allow_rebase_merge": True,
+                }
+            ),
+            config,
+        )
         plugin.apply(plan)
         body = client.call_json.call_args.args[2]
         assert body == {"has_wiki": False}

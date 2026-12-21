@@ -58,9 +58,7 @@ MAX_NAME_LEN = 100
 MAX_NOTES_LEN = 500
 MAX_URL_LEN = 2048
 
-_PATH_CHARS = frozenset(
-    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-/*?"
-)
+_PATH_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-/*?")
 _GLOB_CHARS = frozenset("*?")
 
 _TOP_KEYS = {"schema_version": True, "entries": True}  # key -> required
@@ -87,6 +85,7 @@ _DATA_FILE = "ai_assistant_files.json"
 
 
 # --- Model ---
+
 
 @dataclass(frozen=True)
 class Tool:
@@ -134,6 +133,7 @@ class Catalog:
 
 
 # --- Field validators (each raises CatalogError naming the location) ---
+
 
 def _fail(where: str, msg: str):
     raise CatalogError(f"AI assistant file catalog: {where}: {msg}")
@@ -256,7 +256,7 @@ def validate_path(value: Any, match: str, where: str) -> str:
     if match == "glob" and not has_glob:
         _fail(where, "a glob path must contain * or ?")
     if match != "glob" and has_glob:
-        _fail(where, f"* and ? are only allowed when match is \"glob\", not {_show(match)}")
+        _fail(where, f'* and ? are only allowed when match is "glob", not {_show(match)}')
     return value
 
 
@@ -264,7 +264,7 @@ def _kind(value: Any, where: str) -> Tuple[str, ...]:
     if isinstance(value, str):
         return (_enum(value, KINDS, where),)
     if not isinstance(value, list) or not value:
-        _fail(where, "expected \"file\", \"dir\" or a non-empty list of them")
+        _fail(where, 'expected "file", "dir" or a non-empty list of them')
     kinds = tuple(_enum(k, KINDS, f"{where}[{i}]") for i, k in enumerate(value))
     if len(set(kinds)) != len(kinds):
         _fail(where, "duplicate kind")
@@ -310,7 +310,7 @@ def validate_entry(obj: Any, where: str = "entry", today: Optional[date] = None)
     path = validate_path(obj["path"], match, f"{where}.path")
     kind = _kind(obj["kind"], f"{where}.kind")
     if match == "prefix" and "dir" not in kind:
-        _fail(f"{where}.kind", "a prefix entry names a directory, so kind must include \"dir\"")
+        _fail(f"{where}.kind", 'a prefix entry names a directory, so kind must include "dir"')
     tools = tuple(
         _tool(t, f"{where}.tools[{i}]")
         for i, t in enumerate(_nonempty_list(obj["tools"], f"{where}.tools"))
@@ -366,6 +366,7 @@ def validate_catalog(doc: Any, today: Optional[date] = None) -> Catalog:
 
 # --- Loading ---
 
+
 def _reject_duplicate_keys(pairs):
     obj = {}
     for key, value in pairs:
@@ -396,16 +397,24 @@ def load_catalog(path: Optional[str] = None, today: Optional[date] = None) -> Ca
     """Load the shipped catalog (or ``path``) and validate all of it."""
     try:
         if path is None:
-            text = resources.files(_DATA_PACKAGE).joinpath(_DATA_DIR).joinpath(_DATA_FILE).read_text(encoding="utf-8")
+            text = (
+                resources.files(_DATA_PACKAGE)
+                .joinpath(_DATA_DIR)
+                .joinpath(_DATA_FILE)
+                .read_text(encoding="utf-8")
+            )
         else:
             with open(path, encoding="utf-8") as f:
                 text = f.read()
     except (OSError, UnicodeDecodeError) as exc:
-        raise CatalogError(f"AI assistant file catalog: cannot read {path or _DATA_FILE}: {exc}") from None
+        raise CatalogError(
+            f"AI assistant file catalog: cannot read {path or _DATA_FILE}: {exc}"
+        ) from None
     return parse_catalog(text, today)
 
 
 # --- Matching ---
+
 
 def _glob_segment(name: str, pattern: str) -> bool:
     """Match one path segment against ``*``/``?`` by hand (no regex)."""

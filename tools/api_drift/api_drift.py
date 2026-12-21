@@ -68,6 +68,7 @@ def load_json(path):
 # OpenAPI access
 # --------------------------------------------------------------------------
 
+
 class Spec:
     """Just enough OpenAPI 3 reading for the checks below."""
 
@@ -220,6 +221,7 @@ def spec_block(spec, method, path):
 # Quirk conditions
 # --------------------------------------------------------------------------
 
+
 def _field_state(spec, op, check):
     where = check.get("where", "response")
     schema = spec.response_schema(op) if where == "response" else spec.request_schema(op)
@@ -266,7 +268,9 @@ def condition_holds(spec, quirk):
         return state == want, f"{f} is {state}"
     if kind == "text_lacks":
         text = spec.description(
-            op, check.get("field"), check.get("where", "response"),
+            op,
+            check.get("field"),
+            check.get("where", "response"),
             tuple(check.get("descend") or ()),
         )
         hit = re.search(check["pattern"], text, re.IGNORECASE)
@@ -374,6 +378,7 @@ def scan_source(source_dir, spec):
 # check
 # --------------------------------------------------------------------------
 
+
 def _validate_catalog(catalog):
     if not isinstance(catalog, dict):
         raise DriftError("catalog must be a JSON object")
@@ -425,39 +430,66 @@ def check(catalog, spec, source_dir=None):
         if now is None:
             if spec.template(path) is None:
                 hint = _similar_paths(spec, path)
-                report["spec_changes"].append({
-                    "endpoint": label, "change": "path_missing",
-                    "detail": "path not in spec" + (f"; similar: {', '.join(hint)}" if hint else ""),
-                })
+                report["spec_changes"].append(
+                    {
+                        "endpoint": label,
+                        "change": "path_missing",
+                        "detail": "path not in spec"
+                        + (f"; similar: {', '.join(hint)}" if hint else ""),
+                    }
+                )
             else:
-                report["spec_changes"].append({
-                    "endpoint": label, "change": "method_missing",
-                    "detail": f"{method} no longer documented on this path",
-                })
+                report["spec_changes"].append(
+                    {
+                        "endpoint": label,
+                        "change": "method_missing",
+                        "detail": f"{method} no longer documented on this path",
+                    }
+                )
             continue
         snap = ep.get("spec") or {}
         if now["deprecated"] and not snap.get("deprecated"):
-            report["spec_changes"].append({
-                "endpoint": label, "change": "deprecated", "detail": "operation marked deprecated",
-            })
-        for key in ("status_codes", "response_fields", "response_required",
-                    "request_fields", "request_required"):
+            report["spec_changes"].append(
+                {
+                    "endpoint": label,
+                    "change": "deprecated",
+                    "detail": "operation marked deprecated",
+                }
+            )
+        for key in (
+            "status_codes",
+            "response_fields",
+            "response_required",
+            "request_fields",
+            "request_required",
+        ):
             if key not in snap:
                 continue
             added, removed = _diff_list(snap[key], now[key])
             if key == "response_fields" and added and not removed:
                 # New response fields break nothing; report, don't fail.
-                report["notices"].append({
-                    "endpoint": label, "change": key, "added": added, "removed": [],
-                })
+                report["notices"].append(
+                    {
+                        "endpoint": label,
+                        "change": key,
+                        "added": added,
+                        "removed": [],
+                    }
+                )
             elif added or removed:
-                report["spec_changes"].append({
-                    "endpoint": label, "change": key,
-                    "added": added, "removed": removed,
-                })
+                report["spec_changes"].append(
+                    {
+                        "endpoint": label,
+                        "change": key,
+                        "added": added,
+                        "removed": removed,
+                    }
+                )
 
         obs = ep.get("observed") or {}
-        undoc_status = sorted(set(map(str, obs.get("status_codes") or [])) - set(now["status_codes"]))
+        undoc_status = sorted(
+            set(map(str, obs.get("status_codes") or [])) - set(now["status_codes"])
+        )
         undoc_fields = sorted(set(obs.get("response_fields") or []) - set(now["response_fields"]))
         if undoc_status or undoc_fields:
             item = {"endpoint": label}
@@ -469,10 +501,12 @@ def check(catalog, spec, source_dir=None):
             report["undocumented"].append(item)
             for s in undoc_status:
                 if not _has_quirk(catalog, method, path, "status_undocumented", status=s):
-                    report["uncataloged_gaps"].append({
-                        "endpoint": label,
-                        "detail": f"observed {s} is not documented and has no quirk entry",
-                    })
+                    report["uncataloged_gaps"].append(
+                        {
+                            "endpoint": label,
+                            "detail": f"observed {s} is not documented and has no quirk entry",
+                        }
+                    )
 
     for q in catalog["quirks"]:
         holds, detail = condition_holds(spec, q)
@@ -482,10 +516,15 @@ def check(catalog, spec, source_dir=None):
             state = "still_open"
         else:
             state = "spec_changed"
-        report["quirks"].append({
-            "id": q["id"], "endpoint": f"{q['method'].upper()} {q['path']}",
-            "state": state, "detail": detail, "summary": q.get("summary"),
-        })
+        report["quirks"].append(
+            {
+                "id": q["id"],
+                "endpoint": f"{q['method'].upper()} {q['path']}",
+                "state": state,
+                "detail": detail,
+                "summary": q.get("summary"),
+            }
+        )
 
     if source_dir:
         tracked = {norm(spec.template(ep["path"]) or ep["path"]) for ep in catalog["endpoints"]}
@@ -493,9 +532,12 @@ def check(catalog, spec, source_dir=None):
             if not info["in_spec"]:
                 report["code_paths_not_in_spec"].append({"path": key, "files": info["files"]})
             elif key not in tracked:
-                report["untracked_code_paths"].append({
-                    "path": spec.template(key), "files": info["files"],
-                })
+                report["untracked_code_paths"].append(
+                    {
+                        "path": spec.template(key),
+                        "files": info["files"],
+                    }
+                )
 
     report["drift"] = bool(
         report["spec_changes"]
@@ -510,9 +552,12 @@ def check(catalog, spec, source_dir=None):
 def _has_quirk(catalog, method, path, kind, **match):
     for q in catalog["quirks"]:
         c = q.get("check") or {}
-        if (q["method"].upper() == method and norm(q["path"]) == norm(path)
-                and c.get("type") == kind
-                and all(str(c.get(k)) == str(v) for k, v in match.items())):
+        if (
+            q["method"].upper() == method
+            and norm(q["path"]) == norm(path)
+            and c.get("type") == kind
+            and all(str(c.get(k)) == str(v) for k, v in match.items())
+        ):
             return True
     return False
 
@@ -525,8 +570,11 @@ def _similar_paths(spec, path, limit=3):
 
 
 def format_check(report):
-    lines = [f"REST description version: {report['spec_version']} "
-             f"(catalog snapshot: {report['snapshot_version']})", ""]
+    lines = [
+        f"REST description version: {report['spec_version']} "
+        f"(catalog snapshot: {report['snapshot_version']})",
+        "",
+    ]
 
     def section(title, rows):
         lines.append(f"{title}: {len(rows) if rows else 'none'}")
@@ -546,18 +594,26 @@ def format_check(report):
 
     section("Spec changes since snapshot", [change_line(c) for c in report["spec_changes"]])
     if report["notices"]:
-        section("Notices (new response fields; not drift)",
-                [change_line(c) for c in report["notices"]])
+        section(
+            "Notices (new response fields; not drift)", [change_line(c) for c in report["notices"]]
+        )
 
     changed = [q for q in report["quirks"] if q["state"] != "still_open"]
-    section("Quirks whose spec condition changed (workaround may be removable)",
-            [f"[{q['id']}] {q['endpoint']}: {q['state']}: {q['detail']}" for q in changed])
-    section("Uncataloged gaps",
-            [f"{g['endpoint']}: {g['detail']}" for g in report["uncataloged_gaps"]])
-    section("Endpoints called by gh_safe_repo but not in the catalog",
-            [f"{u['path']} ({', '.join(u['files'])})" for u in report["untracked_code_paths"]])
-    section("Paths called by gh_safe_repo that the spec does not have",
-            [f"{u['path']} ({', '.join(u['files'])})" for u in report["code_paths_not_in_spec"]])
+    section(
+        "Quirks whose spec condition changed (workaround may be removable)",
+        [f"[{q['id']}] {q['endpoint']}: {q['state']}: {q['detail']}" for q in changed],
+    )
+    section(
+        "Uncataloged gaps", [f"{g['endpoint']}: {g['detail']}" for g in report["uncataloged_gaps"]]
+    )
+    section(
+        "Endpoints called by gh_safe_repo but not in the catalog",
+        [f"{u['path']} ({', '.join(u['files'])})" for u in report["untracked_code_paths"]],
+    )
+    section(
+        "Paths called by gh_safe_repo that the spec does not have",
+        [f"{u['path']} ({', '.join(u['files'])})" for u in report["code_paths_not_in_spec"]],
+    )
 
     open_q = [q for q in report["quirks"] if q["state"] == "still_open"]
     lines.append(f"Known spec-vs-behaviour gaps still open: {len(open_q)}")
@@ -571,6 +627,7 @@ def format_check(report):
 # --------------------------------------------------------------------------
 # snapshot
 # --------------------------------------------------------------------------
+
 
 def snapshot(catalog, spec, today=None, source_ref=None):
     """Return a copy of the catalog with every `spec` block refreshed."""
@@ -594,8 +651,10 @@ def snapshot(catalog, spec, today=None, source_ref=None):
     return out
 
 
-_SCALAR_LIST = re.compile(r"\[\s*((?:\"(?:[^\"\\]|\\.)*\"|-?\d+|true|false|null)"
-                          r"(?:,\s*(?:\"(?:[^\"\\]|\\.)*\"|-?\d+|true|false|null))*)\s*\]")
+_SCALAR_LIST = re.compile(
+    r"\[\s*((?:\"(?:[^\"\\]|\\.)*\"|-?\d+|true|false|null)"
+    r"(?:,\s*(?:\"(?:[^\"\\]|\\.)*\"|-?\d+|true|false|null))*)\s*\]"
+)
 
 
 def dump_catalog(catalog):
@@ -631,6 +690,7 @@ def gh_get(path, runner=subprocess.run):
 def _fill(path, params):
     def sub(m):
         return params.get(m.group(0)[1:-1], m.group(0))
+
     return _PARAM.sub(sub, path)
 
 
@@ -670,8 +730,11 @@ def probe(catalog, spec, owner_repo, runner=subprocess.run):
         op = spec.operation("GET", tmpl)
         codes = spec.status_codes(op) if op else []
         fields, required = spec.fields(spec.response_schema(op)) if op else ([], [])
-        item = {"endpoint": f"GET {tmpl}", "status": status,
-                "status_documented": str(status) in codes}
+        item = {
+            "endpoint": f"GET {tmpl}",
+            "status": status,
+            "status_documented": str(status) in codes,
+        }
         sample = body[0] if isinstance(body, list) and body else body
         if isinstance(sample, dict) and status and 200 <= status < 300:
             keys = set(sample)
@@ -679,10 +742,10 @@ def probe(catalog, spec, owner_repo, runner=subprocess.run):
             item["missing_required_fields"] = sorted(set(required) - keys)
         known = set(map(str, (ep.get("observed") or {}).get("status_codes") or []))
         item["new"] = (not item["status_documented"] and str(status) not in known) or bool(
-            item.get("undocumented_fields") or item.get("missing_required_fields"))
+            item.get("undocumented_fields") or item.get("missing_required_fields")
+        )
         results.append(item)
-    return {"repo": owner_repo, "results": results,
-            "drift": any(r.get("new") for r in results)}
+    return {"repo": owner_repo, "results": results, "drift": any(r.get("new") for r in results)}
 
 
 def format_probe(report):
@@ -708,20 +771,33 @@ def format_probe(report):
 # CLI
 # --------------------------------------------------------------------------
 
+
 def build_parser():
     p = argparse.ArgumentParser(prog="api_drift.py", description=__doc__.split("\n\n")[0])
-    p.add_argument("--catalog", default=DEFAULT_CATALOG, help="catalog JSON (default: next to this script)")
+    p.add_argument(
+        "--catalog", default=DEFAULT_CATALOG, help="catalog JSON (default: next to this script)"
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
 
     c = sub.add_parser("check", help="diff the catalog against a REST description")
-    c.add_argument("--spec", required=True, help="api.github.com(.2022-11-28).json from github/rest-api-description")
-    c.add_argument("--source", default=DEFAULT_SOURCE, help="package to scan for API paths (default: gh_safe_repo)")
+    c.add_argument(
+        "--spec",
+        required=True,
+        help="api.github.com(.2022-11-28).json from github/rest-api-description",
+    )
+    c.add_argument(
+        "--source",
+        default=DEFAULT_SOURCE,
+        help="package to scan for API paths (default: gh_safe_repo)",
+    )
     c.add_argument("--no-source", action="store_true", help="skip the source scan")
     c.add_argument("--json", action="store_true")
 
     s = sub.add_parser("snapshot", help="accept the spec's current state as the baseline")
     s.add_argument("--spec", required=True)
-    s.add_argument("--source-ref", help="where the spec came from, e.g. the rest-api-description commit SHA")
+    s.add_argument(
+        "--source-ref", help="where the spec came from, e.g. the rest-api-description commit SHA"
+    )
 
     r = sub.add_parser("probe", help="live, read-only GET probe of a repo you admin")
     r.add_argument("repo", metavar="OWNER/REPO")

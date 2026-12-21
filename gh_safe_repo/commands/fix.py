@@ -134,8 +134,7 @@ def apply_merge_policy(plan, config, all_=False):
     # Dependents of a preserved parent: the parent keeps its current value
     # (c.old), so a dependent that only applies at another value is inert.
     preserved = {
-        (c.category.value, c.key): c.old
-        for c in resolved if c.type == ChangeType.PRESERVE
+        (c.category.value, c.key): c.old for c in resolved if c.type == ChangeType.PRESERVE
     }
     out = Plan()
     for c in resolved:
@@ -145,7 +144,11 @@ def apply_merge_policy(plan, config, all_=False):
             parent_value = preserved.get((c.category.value, parent_key), needs)
             if parent_value != needs:
                 c = replace(
-                    c, type=ChangeType.SKIP, old=None, new=None, weakened=False,
+                    c,
+                    type=ChangeType.SKIP,
+                    old=None,
+                    new=None,
+                    weakened=False,
                     reason=f"Not applicable while {parent_key} is {parent_value!r} (preserved)",
                 )
         out.add(c)
@@ -177,9 +180,14 @@ def run(args, audit=False):
         repo_data = client.get_repo_data(owner, repo_name)
     except APIError as e:
         if e.status_code == 404:
-            error(credential_message(
-                ctx.token_label, ctx.owner, "cannot access", f"{owner}/{repo_name}",
-            ))
+            error(
+                credential_message(
+                    ctx.token_label,
+                    ctx.owner,
+                    "cannot access",
+                    f"{owner}/{repo_name}",
+                )
+            )
         else:
             error(f"Failed to fetch repository info: {e}")
         sys.exit(1)
@@ -207,37 +215,50 @@ def run(args, audit=False):
 
     # Verify the authenticated user has admin access (required to change settings)
     if not repo_data.get("permissions", {}).get("admin", False):
-        error(credential_message(
-            ctx.token_label, ctx.owner, "does not have admin access to",
-            f"{owner}/{repo_name}",
-        ))
+        error(
+            credential_message(
+                ctx.token_label,
+                ctx.owner,
+                "does not have admin access to",
+                f"{owner}/{repo_name}",
+            )
+        )
         sys.exit(1)
 
     is_public = not repo_data.get("private", True)
     audit_default_branch = repo_data.get("default_branch")
 
-    audit_branches = (
-        [audit_default_branch] if audit_default_branch
-        else _resolve_branches(config)
-    )
+    audit_branches = [audit_default_branch] if audit_default_branch else _resolve_branches(config)
 
     # Build plugins and fetch current state per plugin
     plugins = [
         RepositoryPlugin(client, owner, repo_name, config),
         ActionsPlugin(client, owner, repo_name, config, is_public=is_public),
         BranchProtectionPlugin(
-            client, owner, repo_name, config,
-            is_public=is_public, is_paid_plan=is_paid_plan,
+            client,
+            owner,
+            repo_name,
+            config,
+            is_public=is_public,
+            is_paid_plan=is_paid_plan,
             branches=audit_branches,
             migrate=args.migrate_branch_protection,
         ),
         SecurityPlugin(
-            client, owner, repo_name, config,
-            is_public=is_public, is_paid_plan=is_paid_plan,
+            client,
+            owner,
+            repo_name,
+            config,
+            is_public=is_public,
+            is_paid_plan=is_paid_plan,
         ),
         TagProtectionPlugin(
-            client, owner, repo_name, config,
-            is_public=is_public, is_paid_plan=is_paid_plan,
+            client,
+            owner,
+            repo_name,
+            config,
+            is_public=is_public,
+            is_paid_plan=is_paid_plan,
         ),
         ReleasesPlugin(client, owner, repo_name, config),
     ]
@@ -260,9 +281,14 @@ def run(args, audit=False):
             # are applied as planned. Read-only, like the rest of the audit,
             # so it also runs under --dry-run and `audit`.
             full_plan.warnings += actions_usage.plan_warnings(
-                plugin_plan, current_state or {}, owner,
+                plugin_plan,
+                current_state or {},
+                owner,
                 source=actions_usage.ApiSource(
-                    client, owner, repo_name, audit_default_branch,
+                    client,
+                    owner,
+                    repo_name,
+                    audit_default_branch,
                 ),
                 client=client,
             )
@@ -295,17 +321,21 @@ def run(args, audit=False):
         with prose_to_stderr(json_mode):
             print_plan_warnings(full_plan)
 
-    _info(_c(
-        _BOLD + _DIM,
-        f"{actionable_count} change(s) to apply, {preserved} preserved, {skipped} skipped",
-    ))
+    _info(
+        _c(
+            _BOLD + _DIM,
+            f"{actionable_count} change(s) to apply, {preserved} preserved, {skipped} skipped",
+        )
+    )
     if preserved and not args.all:
-        _info(_c(
-            _DIM,
-            "PRESERVE rows were changed from GitHub's default by a person and are "
-            "left alone; declare the section in your config, or pass --all, to "
-            "enforce them.",
-        ))
+        _info(
+            _c(
+                _DIM,
+                "PRESERVE rows were changed from GitHub's default by a person and are "
+                "left alone; declare the section in your config, or pass --all, to "
+                "enforce them.",
+            )
+        )
 
     if audit:
         if actionable_count:

@@ -47,9 +47,22 @@ def git_first_commit(path):
     it against a real repo needs a branch that exists.
     """
     subprocess.run(
-        ["git", "-C", str(path), "-c", "user.name=Test",
-         "-c", "user.email=example@example.com", "-c", "commit.gpgsign=false",
-         "commit", "-q", "--allow-empty", "-m", "Initial commit"],
+        [
+            "git",
+            "-C",
+            str(path),
+            "-c",
+            "user.name=Test",
+            "-c",
+            "user.email=example@example.com",
+            "-c",
+            "commit.gpgsign=false",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "Initial commit",
+        ],
         check=True,
     )
 
@@ -165,8 +178,7 @@ class TestBuildContext:
         MockClient.return_value = mock_client
         MockConfig.return_value = MagicMock()
 
-        ctx = build_context(self._make_args(), expected_owner="acme",
-                            require_owner_match=False)
+        ctx = build_context(self._make_args(), expected_owner="acme", require_owner_match=False)
         assert ctx.user == "alice"
 
     @patch("gh_safe_repo.commands._common.GitHubClient")
@@ -180,7 +192,8 @@ class TestBuildContext:
         MockConfig.return_value = MagicMock()
 
         ctx = build_context(
-            self._make_args(), expected_owner="some-org",
+            self._make_args(),
+            expected_owner="some-org",
             require_owner_match=False,
         )
         assert ctx.owner == "alice"
@@ -236,13 +249,23 @@ class TestCreateFlagValidation:
         assert "unrecognized arguments" in capsys.readouterr().err
 
     def test_local_nonexistent_path_exits_with_error(self):
-        with patch("sys.argv", [
-            "gh-safe-repo", "push", "/nonexistent/path/xyz", "alice/my-repo", "--dry-run",
-        ]):
+        with patch(
+            "sys.argv",
+            [
+                "gh-safe-repo",
+                "push",
+                "/nonexistent/path/xyz",
+                "alice/my-repo",
+                "--dry-run",
+            ],
+        ):
             with patch("gh_safe_repo.commands.create.build_context") as mock_ctx:
                 mock_ctx.return_value = MagicMock(
-                    client=MagicMock(), owner="alice", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=MagicMock(),
+                    owner="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 with pytest.raises(SystemExit) as exc_info:
                     main()
@@ -250,13 +273,23 @@ class TestCreateFlagValidation:
 
     def test_local_not_a_git_repo_exits_with_error(self, tmp_path, capsys):
         """`push PATH` requires a git repository; plain directories are rejected."""
-        with patch("sys.argv", [
-            "gh-safe-repo", "push", str(tmp_path), "alice/my-repo", "--dry-run",
-        ]):
+        with patch(
+            "sys.argv",
+            [
+                "gh-safe-repo",
+                "push",
+                str(tmp_path),
+                "alice/my-repo",
+                "--dry-run",
+            ],
+        ):
             with patch("gh_safe_repo.commands.create.build_context") as mock_ctx:
                 mock_ctx.return_value = MagicMock(
-                    client=MagicMock(), owner="alice", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=MagicMock(),
+                    owner="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 with pytest.raises(SystemExit) as exc_info:
                     main()
@@ -275,24 +308,40 @@ class TestCreateFlagValidation:
         (tmp_path / ".git").mkdir()
         mock_client = MagicMock()
         mock_client.transport = mock_transport
-        with patch("sys.argv", [
-            "gh-safe-repo", "push", str(tmp_path), "alice/my-repo", *extra_args,
-        ]):
-            with patch("gh_safe_repo.commands.create.build_context") as mock_ctx, \
-                 patch("gh_safe_repo.commands.create.discover_transport",
-                       return_value=mock_transport), \
-                 patch("gh_safe_repo.commands.create.check_repo_exists", return_value=False), \
-                 patch("gh_safe_repo.commands.create.run_preflight_scan_local",
-                       return_value=ScanDecision(proceed=True)), \
-                 patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo, \
-                 patch("gh_safe_repo.commands.create.ActionsPlugin"), \
-                 patch("gh_safe_repo.commands.create.BranchProtectionPlugin"), \
-                 patch("gh_safe_repo.commands.create.SecurityPlugin"), \
-                 patch("gh_safe_repo.commands.create.TagProtectionPlugin"), \
-                 patch("builtins.input", return_value=answer or ""):
+        with patch(
+            "sys.argv",
+            [
+                "gh-safe-repo",
+                "push",
+                str(tmp_path),
+                "alice/my-repo",
+                *extra_args,
+            ],
+        ):
+            with (
+                patch("gh_safe_repo.commands.create.build_context") as mock_ctx,
+                patch(
+                    "gh_safe_repo.commands.create.discover_transport", return_value=mock_transport
+                ),
+                patch("gh_safe_repo.commands.create.check_repo_exists", return_value=False),
+                patch(
+                    "gh_safe_repo.commands.create.run_preflight_scan_local",
+                    return_value=ScanDecision(proceed=True),
+                ),
+                patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo,
+                patch("gh_safe_repo.commands.create.ActionsPlugin"),
+                patch("gh_safe_repo.commands.create.BranchProtectionPlugin"),
+                patch("gh_safe_repo.commands.create.SecurityPlugin"),
+                patch("gh_safe_repo.commands.create.TagProtectionPlugin"),
+                patch("builtins.input", return_value=answer or ""),
+            ):
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="alice", user="alice",
-                    plan_name="free", is_paid_plan=False, config=make_config(),
+                    client=mock_client,
+                    owner="alice",
+                    user="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 with pytest.raises(SystemExit) as exc_info:
                     main()
@@ -303,19 +352,26 @@ class TestCreateFlagValidation:
         mock_transport = MagicMock()
         self._run_local_create(tmp_path, mock_transport, extra_args=["--yes"])
         mock_transport.preflight.assert_called_once_with(
-            expected_user="alice", target="alice/my-repo",
+            expected_user="alice",
+            target="alice/my-repo",
         )
 
     def test_ssh_identity_mismatch_aborts_before_repo_creation(self, tmp_path, capsys):
         """A key for another account fails at preflight: exit 1, no repo."""
         transport = GitTransport(protocol="ssh", source_dir=str(tmp_path))
-        with patch("gh_safe_repo.git_transport.GitTransport.run", return_value=MagicMock(
-            returncode=1, stdout="",
-            stderr="Hi bob! You've successfully authenticated, but GitHub does "
-                   "not provide shell access.",
-        )):
+        with patch(
+            "gh_safe_repo.git_transport.GitTransport.run",
+            return_value=MagicMock(
+                returncode=1,
+                stdout="",
+                stderr="Hi bob! You've successfully authenticated, but GitHub does "
+                "not provide shell access.",
+            ),
+        ):
             code, mock_client, MockRepo = self._run_local_create(
-                tmp_path, transport, extra_args=["--yes"],
+                tmp_path,
+                transport,
+                extra_args=["--yes"],
             )
         assert code == 1
         MockRepo.return_value.apply.assert_not_called()
@@ -331,7 +387,9 @@ class TestCreateFlagValidation:
             "SSH authentication to git@github.com failed."
         )
         code, mock_client, MockRepo = self._run_local_create(
-            tmp_path, mock_transport, extra_args=["--yes"],
+            tmp_path,
+            mock_transport,
+            extra_args=["--yes"],
         )
 
         assert code == 1
@@ -353,14 +411,25 @@ class TestCreateFlagValidation:
     def test_credential_check_skipped_when_no_push_needed(self):
         """`new` (not push/copy) doesn't push, so don't probe creds."""
         mock_client = MagicMock()
-        with patch("sys.argv", [
-            "gh-safe-repo", "new", "alice/my-repo", "--dry-run",
-        ]):
-            with patch("gh_safe_repo.commands.create.build_context") as mock_ctx, \
-                 patch("gh_safe_repo.commands.create.discover_transport") as mock_discover:
+        with patch(
+            "sys.argv",
+            [
+                "gh-safe-repo",
+                "new",
+                "alice/my-repo",
+                "--dry-run",
+            ],
+        ):
+            with (
+                patch("gh_safe_repo.commands.create.build_context") as mock_ctx,
+                patch("gh_safe_repo.commands.create.discover_transport") as mock_discover,
+            ):
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="alice", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=mock_client,
+                    owner="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 try:
                     main()
@@ -372,14 +441,26 @@ class TestCreateFlagValidation:
         """--dry-run makes zero external calls; credential probe is also skipped."""
         (tmp_path / ".git").mkdir()
         mock_client = MagicMock()
-        with patch("sys.argv", [
-            "gh-safe-repo", "push", str(tmp_path), "alice/my-repo", "--dry-run",
-        ]):
-            with patch("gh_safe_repo.commands.create.build_context") as mock_ctx, \
-                 patch("gh_safe_repo.commands.create.discover_transport") as mock_discover:
+        with patch(
+            "sys.argv",
+            [
+                "gh-safe-repo",
+                "push",
+                str(tmp_path),
+                "alice/my-repo",
+                "--dry-run",
+            ],
+        ):
+            with (
+                patch("gh_safe_repo.commands.create.build_context") as mock_ctx,
+                patch("gh_safe_repo.commands.create.discover_transport") as mock_discover,
+            ):
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="alice", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=mock_client,
+                    owner="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 try:
                     main()
@@ -399,23 +480,37 @@ class TestCreateFlagValidation:
         # Successful repo create response
         mock_client.call_json.return_value = {"default_branch": "main"}
 
-        with patch("sys.argv", [
-            "gh-safe-repo", "push", str(tmp_path), "ariesq/my-repo", "--yes",
-        ]):
-            with patch("gh_safe_repo.commands.create.build_context") as mock_ctx, \
-                 patch("gh_safe_repo.commands.create.discover_transport"), \
-                 patch("gh_safe_repo.commands.create.check_repo_exists", return_value=False), \
-                 patch("gh_safe_repo.commands.create.run_preflight_scan_local",
-                       return_value=ScanDecision(proceed=True)), \
-                 patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo, \
-                 patch("gh_safe_repo.commands.create.ActionsPlugin"), \
-                 patch("gh_safe_repo.commands.create.BranchProtectionPlugin"), \
-                 patch("gh_safe_repo.commands.create.SecurityPlugin"), \
-                 patch("gh_safe_repo.commands.create.TagProtectionPlugin"):
+        with patch(
+            "sys.argv",
+            [
+                "gh-safe-repo",
+                "push",
+                str(tmp_path),
+                "ariesq/my-repo",
+                "--yes",
+            ],
+        ):
+            with (
+                patch("gh_safe_repo.commands.create.build_context") as mock_ctx,
+                patch("gh_safe_repo.commands.create.discover_transport"),
+                patch("gh_safe_repo.commands.create.check_repo_exists", return_value=False),
+                patch(
+                    "gh_safe_repo.commands.create.run_preflight_scan_local",
+                    return_value=ScanDecision(proceed=True),
+                ),
+                patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo,
+                patch("gh_safe_repo.commands.create.ActionsPlugin"),
+                patch("gh_safe_repo.commands.create.BranchProtectionPlugin"),
+                patch("gh_safe_repo.commands.create.SecurityPlugin"),
+                patch("gh_safe_repo.commands.create.TagProtectionPlugin"),
+            ):
                 MockRepo.return_value = MagicMock(created_default_branch="main")
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="AriESQ", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=mock_client,
+                    owner="AriESQ",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 try:
                     main()
@@ -431,31 +526,42 @@ class TestCreateFlagValidation:
         mock_client = MagicMock()
         getattr(mock_client, fail_attr).side_effect = APIError(
             "git push failed to git@github.com:AriESQ/my-repo.git: "
-            "sign_and_send_pubkey: signing failed for ED25519-SK \"/k\": invalid format\n"
+            'sign_and_send_pubkey: signing failed for ED25519-SK "/k": invalid format\n'
             "git@github.com: Permission denied (publickey)."
         )
-        with patch("sys.argv", ["gh-safe-repo", *argv, "--yes"]), \
-             patch("gh_safe_repo.commands.create.build_context") as mock_ctx, \
-             patch("gh_safe_repo.commands.create.discover_transport") as mock_discover, \
-             patch("gh_safe_repo.commands.create.check_repo_exists",
-                   side_effect=lambda c, o, r: r == "src"), \
-             patch("gh_safe_repo.commands.create.run_preflight_scan_local",
-                   return_value=ScanDecision(proceed=True)), \
-             patch("gh_safe_repo.commands.create.run_preflight_scan",
-                   return_value=ScanDecision(proceed=True)), \
-             patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo, \
-             patch("gh_safe_repo.commands.create.ActionsPlugin"), \
-             patch("gh_safe_repo.commands.create.BranchProtectionPlugin") as MockBP, \
-             patch("gh_safe_repo.commands.create.SecurityPlugin"), \
-             patch("gh_safe_repo.commands.create.TagProtectionPlugin"), \
-             patch("gh_safe_repo.commands.create.print_success") as mock_success:
+        with (
+            patch("sys.argv", ["gh-safe-repo", *argv, "--yes"]),
+            patch("gh_safe_repo.commands.create.build_context") as mock_ctx,
+            patch("gh_safe_repo.commands.create.discover_transport") as mock_discover,
+            patch(
+                "gh_safe_repo.commands.create.check_repo_exists",
+                side_effect=lambda c, o, r: r == "src",
+            ),
+            patch(
+                "gh_safe_repo.commands.create.run_preflight_scan_local",
+                return_value=ScanDecision(proceed=True),
+            ),
+            patch(
+                "gh_safe_repo.commands.create.run_preflight_scan",
+                return_value=ScanDecision(proceed=True),
+            ),
+            patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo,
+            patch("gh_safe_repo.commands.create.ActionsPlugin"),
+            patch("gh_safe_repo.commands.create.BranchProtectionPlugin") as MockBP,
+            patch("gh_safe_repo.commands.create.SecurityPlugin"),
+            patch("gh_safe_repo.commands.create.TagProtectionPlugin"),
+            patch("gh_safe_repo.commands.create.print_success") as mock_success,
+        ):
             mock_discover.return_value.persistent_url.side_effect = (
                 lambda o, r: f"git@github.com:{o}/{r}.git"
             )
             MockRepo.return_value = MagicMock(created_default_branch="main")
             mock_ctx.return_value = MagicMock(
-                client=mock_client, owner="AriESQ", plan_name="free",
-                is_paid_plan=False, config=make_config(),
+                client=mock_client,
+                owner="AriESQ",
+                plan_name="free",
+                is_paid_plan=False,
+                config=make_config(),
             )
             with pytest.raises(SystemExit) as exc:
                 main()
@@ -467,7 +573,9 @@ class TestCreateFlagValidation:
         subprocess.run(["git", "init", "-q", "-b", "dev", str(tmp_path)], check=True)
         git_first_commit(tmp_path)
         code, err, bp = self._run_create_with_failed_push(
-            ["push", str(tmp_path), "ariesq/my-repo"], "push_local", capsys,
+            ["push", str(tmp_path), "ariesq/my-repo"],
+            "push_local",
+            capsys,
         )
         assert code == 1
         assert "git remote add origin git@github.com:AriESQ/my-repo.git" in err
@@ -478,27 +586,42 @@ class TestCreateFlagValidation:
 
     def test_failed_local_push_detached_head_recovery(self, tmp_path, capsys):
         repo = str(tmp_path)
-        git = ["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@t",
-               "-c", "commit.gpgsign=false"]
+        git = [
+            "git",
+            "-C",
+            repo,
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "-c",
+            "commit.gpgsign=false",
+        ]
         subprocess.run(["git", "init", "-q", repo], check=True)
         subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "x"], check=True)
         subprocess.run(git + ["checkout", "-q", "--detach"], check=True)
         code, err, _ = self._run_create_with_failed_push(
-            ["push", repo, "ariesq/my-repo"], "push_local", capsys,
+            ["push", repo, "ariesq/my-repo"],
+            "push_local",
+            capsys,
         )
         assert code == 1
         assert "git push origin --all" in err
 
     def test_failed_from_copy_exits_1_with_recovery(self, capsys):
         code, err, _ = self._run_create_with_failed_push(
-            ["copy", "ariesq/src", "ariesq/my-repo"], "copy_repo", capsys,
+            ["copy", "ariesq/src", "ariesq/my-repo"],
+            "copy_repo",
+            capsys,
         )
         assert code == 1
         # #171: the printed recovery is the bare clone + one explicit-refspec
         # push that copy itself runs; `--mirror` hits GitHub's hidden refs.
         assert "  git clone --bare git@github.com:ariesq/src.git my-repo.git\n" in err
-        assert ("  git -C my-repo.git push git@github.com:AriESQ/my-repo.git "
-                "'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'\n") in err
+        assert (
+            "  git -C my-repo.git push git@github.com:AriESQ/my-repo.git "
+            "'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'\n"
+        ) in err
         assert "--mirror" not in err
         assert "gh-safe-repo fix AriESQ/my-repo --yes" in err
         # Some refs may have landed before the failure: never claim "empty".
@@ -510,23 +633,34 @@ class TestCreateFlagValidation:
         where the SSH settings were read from, before anything is created."""
         mock_client = MagicMock()
         transport = GitTransport(
-            protocol="ssh", source_dir="/tmp/elsewhere", ssh_command=None,
+            protocol="ssh",
+            source_dir="/tmp/elsewhere",
+            ssh_command=None,
             has_credential_helper=False,
         )
-        with patch("sys.argv", ["gh-safe-repo", "copy", "ariesq/src", "ariesq/my-repo", "--yes"]), \
-             patch("gh_safe_repo.commands.create.build_context") as mock_ctx, \
-             patch("gh_safe_repo.commands.create.discover_transport",
-                   return_value=transport), \
-             patch("gh_safe_repo.commands.create.check_repo_exists",
-                   side_effect=lambda c, o, r: r == "src"), \
-             patch("gh_safe_repo.commands.create.run_preflight_scan",
-                   side_effect=APIError(
-                       "git clone (scan) failed for git@github.com:AriESQ/src.git: "
-                       "git@github.com: Permission denied (publickey).")), \
-             patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo:
+        with (
+            patch("sys.argv", ["gh-safe-repo", "copy", "ariesq/src", "ariesq/my-repo", "--yes"]),
+            patch("gh_safe_repo.commands.create.build_context") as mock_ctx,
+            patch("gh_safe_repo.commands.create.discover_transport", return_value=transport),
+            patch(
+                "gh_safe_repo.commands.create.check_repo_exists",
+                side_effect=lambda c, o, r: r == "src",
+            ),
+            patch(
+                "gh_safe_repo.commands.create.run_preflight_scan",
+                side_effect=APIError(
+                    "git clone (scan) failed for git@github.com:AriESQ/src.git: "
+                    "git@github.com: Permission denied (publickey)."
+                ),
+            ),
+            patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo,
+        ):
             mock_ctx.return_value = MagicMock(
-                client=mock_client, owner="AriESQ", plan_name="free",
-                is_paid_plan=False, config=make_config(),
+                client=mock_client,
+                owner="AriESQ",
+                plan_name="free",
+                is_paid_plan=False,
+                config=make_config(),
             )
             with pytest.raises(SystemExit) as exc:
                 main()
@@ -540,21 +674,32 @@ class TestCreateFlagValidation:
         """Plugin constructors must receive the canonical owner for API paths."""
         mock_client = MagicMock()
 
-        with patch("sys.argv", [
-            "gh-safe-repo", "new", "ariesq/my-repo", "--dry-run",
-        ]):
-            with patch("gh_safe_repo.commands.create.build_context") as mock_ctx, \
-                 patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo, \
-                 patch("gh_safe_repo.commands.create.ActionsPlugin") as MockActions, \
-                 patch("gh_safe_repo.commands.create.BranchProtectionPlugin") as MockBP, \
-                 patch("gh_safe_repo.commands.create.SecurityPlugin") as MockSec, \
-                 patch("gh_safe_repo.commands.create.TagProtectionPlugin") as MockTag:
+        with patch(
+            "sys.argv",
+            [
+                "gh-safe-repo",
+                "new",
+                "ariesq/my-repo",
+                "--dry-run",
+            ],
+        ):
+            with (
+                patch("gh_safe_repo.commands.create.build_context") as mock_ctx,
+                patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo,
+                patch("gh_safe_repo.commands.create.ActionsPlugin") as MockActions,
+                patch("gh_safe_repo.commands.create.BranchProtectionPlugin") as MockBP,
+                patch("gh_safe_repo.commands.create.SecurityPlugin") as MockSec,
+                patch("gh_safe_repo.commands.create.TagProtectionPlugin") as MockTag,
+            ):
                 for M in (MockRepo, MockActions, MockBP, MockSec, MockTag):
                     M.return_value = MagicMock()
                     M.return_value.plan.return_value = Plan()
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="AriESQ", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=mock_client,
+                    owner="AriESQ",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 try:
                     main()
@@ -562,21 +707,31 @@ class TestCreateFlagValidation:
                     pass
 
         for M in (MockRepo, MockActions, MockBP, MockSec, MockTag):
-            assert M.call_args[0][1] == "AriESQ", \
-                f"{M} called with non-canonical owner: {M.call_args}"
+            assert (
+                M.call_args[0][1] == "AriESQ"
+            ), f"{M} called with non-canonical owner: {M.call_args}"
 
     def test_uses_canonical_owner_casing_in_plan(self, capsys):
         """User types 'ariesq/repo' but ctx.owner is 'AriESQ' — plan must show canonical casing.
 
         Git push URLs are case-sensitive; redirected pushes are rejected for workflow files.
         """
-        with patch("sys.argv", [
-            "gh-safe-repo", "new", "ariesq/my-repo", "--dry-run",
-        ]):
+        with patch(
+            "sys.argv",
+            [
+                "gh-safe-repo",
+                "new",
+                "ariesq/my-repo",
+                "--dry-run",
+            ],
+        ):
             with patch("gh_safe_repo.commands.create.build_context") as mock_ctx:
                 mock_ctx.return_value = MagicMock(
-                    client=MagicMock(), owner="AriESQ", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=MagicMock(),
+                    owner="AriESQ",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 with pytest.raises(SystemExit) as exc_info:
                     main()
@@ -607,8 +762,11 @@ class TestFixFlagValidation:
                     "permissions": {"admin": False, "push": True, "pull": True},
                 }
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="acct-b", plan_name="free",
-                    is_paid_plan=False, config=MagicMock(),
+                    client=mock_client,
+                    owner="acct-b",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=MagicMock(),
                     token_label="The GH CLI token",
                 )
                 with pytest.raises(SystemExit) as exc_info:
@@ -631,29 +789,39 @@ class TestFixFlagValidation:
                     "GET /repos/acct-a/private-repo returned 404", status_code=404
                 )
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="acct-b", plan_name="free",
-                    is_paid_plan=False, config=MagicMock(), token_label=label,
+                    client=mock_client,
+                    owner="acct-b",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=MagicMock(),
+                    token_label=label,
                 )
                 with pytest.raises(SystemExit) as exc_info:
                     main()
                 assert exc_info.value.code == 1
         err = capsys.readouterr().err
-        assert err.strip() == (
-            f"Error: {label} for acct-b cannot access acct-a/private-repo."
-        )
+        assert err.strip() == (f"Error: {label} for acct-b cannot access acct-a/private-repo.")
 
     def test_plugins_constructed_with_canonical_owner(self):
         """fix plugins must receive the canonical owner derived from repo_data."""
-        with patch("sys.argv", [
-            "gh-safe-repo", "fix", "some-org/some-repo", "--dry-run",
-        ]):
-            with patch("gh_safe_repo.commands.fix.build_context") as mock_ctx, \
-                 patch("gh_safe_repo.commands.fix.RepositoryPlugin") as MockRepo, \
-                 patch("gh_safe_repo.commands.fix.ActionsPlugin") as MockActions, \
-                 patch("gh_safe_repo.commands.fix.BranchProtectionPlugin") as MockBP, \
-                 patch("gh_safe_repo.commands.fix.SecurityPlugin") as MockSec, \
-                 patch("gh_safe_repo.commands.fix.TagProtectionPlugin") as MockTag, \
-                 patch("gh_safe_repo.commands.fix.ReleasesPlugin") as MockRel:
+        with patch(
+            "sys.argv",
+            [
+                "gh-safe-repo",
+                "fix",
+                "some-org/some-repo",
+                "--dry-run",
+            ],
+        ):
+            with (
+                patch("gh_safe_repo.commands.fix.build_context") as mock_ctx,
+                patch("gh_safe_repo.commands.fix.RepositoryPlugin") as MockRepo,
+                patch("gh_safe_repo.commands.fix.ActionsPlugin") as MockActions,
+                patch("gh_safe_repo.commands.fix.BranchProtectionPlugin") as MockBP,
+                patch("gh_safe_repo.commands.fix.SecurityPlugin") as MockSec,
+                patch("gh_safe_repo.commands.fix.TagProtectionPlugin") as MockTag,
+                patch("gh_safe_repo.commands.fix.ReleasesPlugin") as MockRel,
+            ):
                 for M in (MockRepo, MockActions, MockBP, MockSec, MockTag, MockRel):
                     M.return_value = MagicMock()
                     M.return_value.plan.return_value = Plan()
@@ -669,8 +837,11 @@ class TestFixFlagValidation:
                     "permissions": {"admin": True, "push": True, "pull": True},
                 }
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="myuser", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=mock_client,
+                    owner="myuser",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 try:
                     main()
@@ -679,8 +850,9 @@ class TestFixFlagValidation:
 
         for M in (MockRepo, MockActions, MockBP, MockSec, MockTag, MockRel):
             args_, _kw = M.call_args
-            assert args_[1] == "Some-Org" and args_[2] == "Some-Repo", \
-                f"{M} called with non-canonical owner/repo: {args_}"
+            assert (
+                args_[1] == "Some-Org" and args_[2] == "Some-Repo"
+            ), f"{M} called with non-canonical owner/repo: {args_}"
 
     def test_uses_canonical_owner_casing_from_repo_data(self, capsys):
         """fix should canonicalize owner/repo casing from the GET /repos response.
@@ -688,9 +860,15 @@ class TestFixFlagValidation:
         `fix` accepts org/collaborator repos, so it cannot use ctx.owner — it must
         derive canonical casing from repo_data['owner']['login'] and repo_data['name'].
         """
-        with patch("sys.argv", [
-            "gh-safe-repo", "fix", "some-org/some-repo", "--dry-run",
-        ]):
+        with patch(
+            "sys.argv",
+            [
+                "gh-safe-repo",
+                "fix",
+                "some-org/some-repo",
+                "--dry-run",
+            ],
+        ):
             with patch("gh_safe_repo.commands.fix.build_context") as mock_ctx:
                 mock_client = MagicMock()
                 mock_client.get_repo_data.return_value = {
@@ -704,8 +882,11 @@ class TestFixFlagValidation:
                 }
                 mock_client.call_api.return_value = (200, "{}")
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="myuser", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=mock_client,
+                    owner="myuser",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 try:
                     main()
@@ -731,8 +912,11 @@ class TestFixFlagValidation:
                 # call_api returns (status, body) tuples
                 mock_client.call_api.return_value = (200, "{}")
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="myuser", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=mock_client,
+                    owner="myuser",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 # Should proceed past the permission check (may exit 0 from dry-run
                 # or raise elsewhere — the point is it does NOT exit 1 for permissions)
@@ -758,31 +942,40 @@ class TestGlobalOptionPosition:
     a value parsed before the command.
     """
 
-    @pytest.mark.parametrize("argv", [
-        ["--debug", "scan", "./src"],
-        ["scan", "--debug", "./src"],
-        ["scan", "./src", "--debug"],
-    ])
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ["--debug", "scan", "./src"],
+            ["scan", "--debug", "./src"],
+            ["scan", "./src", "--debug"],
+        ],
+    )
     def test_debug_accepted_in_any_position(self, argv):
         args = build_parser().parse_args(argv)
         assert args.debug is True
 
-    @pytest.mark.parametrize("argv", [
-        ["--config", "a.ini", "scan", "./src"],
-        ["scan", "--config", "a.ini", "./src"],
-    ])
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ["--config", "a.ini", "scan", "./src"],
+            ["scan", "--config", "a.ini", "./src"],
+        ],
+    )
     def test_config_accepted_in_any_position(self, argv):
         args = build_parser().parse_args(argv)
         assert args.config == "a.ini"
 
-    @pytest.mark.parametrize("command,rest", [
-        ("new", ["alice/repo"]),
-        ("push", [".", "alice/repo"]),
-        ("copy", ["bob/src", "alice/repo"]),
-        ("audit", ["alice/repo"]),
-        ("fix", ["alice/repo"]),
-        ("scan", []),
-    ])
+    @pytest.mark.parametrize(
+        "command,rest",
+        [
+            ("new", ["alice/repo"]),
+            ("push", [".", "alice/repo"]),
+            ("copy", ["bob/src", "alice/repo"]),
+            ("audit", ["alice/repo"]),
+            ("fix", ["alice/repo"]),
+            ("scan", []),
+        ],
+    )
     def test_defaults_present_for_every_command(self, command, rest):
         """SUPPRESS on the subparsers must not leave the attributes missing."""
         args = build_parser().parse_args([command, *rest])
@@ -796,10 +989,13 @@ class TestGlobalOptionPosition:
         assert exc_info.value.code == 2
         assert "expected one argument" in capsys.readouterr().err
 
-    @pytest.mark.parametrize("argv", [
-        ["--no-config", "scan", "./src"],
-        ["scan", "./src", "--no-config"],
-    ])
+    @pytest.mark.parametrize(
+        "argv",
+        [
+            ["--no-config", "scan", "./src"],
+            ["scan", "./src", "--no-config"],
+        ],
+    )
     def test_no_config_accepted_in_any_position(self, argv):
         args = build_parser().parse_args(argv)
         assert args.no_config is True
@@ -807,6 +1003,7 @@ class TestGlobalOptionPosition:
 
     def test_no_config_resolves_to_defaults_sentinel(self):
         from gh_safe_repo.commands._common import resolve_config_arg
+
         args = build_parser().parse_args(["scan", "./src", "--no-config"])
         assert resolve_config_arg(args) == ""
         assert args.config == ""
@@ -819,17 +1016,38 @@ class TestGlobalOptionPosition:
         assert "mutually exclusive" in capsys.readouterr().err
 
     def test_command_side_value_wins_over_global(self):
-        args = build_parser().parse_args(["--config", "a.ini", "scan", "./src", "--config", "b.ini"])
+        args = build_parser().parse_args(
+            ["--config", "a.ini", "scan", "./src", "--config", "b.ini"]
+        )
         assert args.config == "b.ini"
 
 
 class TestFormatPlanJson:
     def _make_plan(self):
         plan = Plan()
-        plan.add(Change(type=ChangeType.ADD,    category=ChangeCategory.REPO,     key="private",     new=True))
-        plan.add(Change(type=ChangeType.UPDATE,  category=ChangeCategory.ACTIONS,  key="permissions", old="all", new="none"))
-        plan.add(Change(type=ChangeType.DELETE,  category=ChangeCategory.SECURITY, key="auto_fix",    old=True))
-        plan.add(Change(type=ChangeType.SKIP,    category=ChangeCategory.SECURITY, key="dependabot",  reason="Requires paid plan"))
+        plan.add(Change(type=ChangeType.ADD, category=ChangeCategory.REPO, key="private", new=True))
+        plan.add(
+            Change(
+                type=ChangeType.UPDATE,
+                category=ChangeCategory.ACTIONS,
+                key="permissions",
+                old="all",
+                new="none",
+            )
+        )
+        plan.add(
+            Change(
+                type=ChangeType.DELETE, category=ChangeCategory.SECURITY, key="auto_fix", old=True
+            )
+        )
+        plan.add(
+            Change(
+                type=ChangeType.SKIP,
+                category=ChangeCategory.SECURITY,
+                key="dependabot",
+                reason="Requires paid plan",
+            )
+        )
         return plan
 
     def test_output_is_valid_json(self):
@@ -864,7 +1082,14 @@ class TestFormatPlanJson:
 
     def test_skip_change_includes_reason(self):
         plan = Plan()
-        plan.add(Change(type=ChangeType.SKIP, category=ChangeCategory.SECURITY, key="dependabot", reason="Requires paid plan"))
+        plan.add(
+            Change(
+                type=ChangeType.SKIP,
+                category=ChangeCategory.SECURITY,
+                key="dependabot",
+                reason="Requires paid plan",
+            )
+        )
         result = json.loads(format_plan_json(plan))
         assert result["changes"][0]["reason"] == "Requires paid plan"
 
@@ -889,22 +1114,35 @@ class TestScannerDescriptionInPlan:
         return mock_client
 
     def test_scan_plan_entry_includes_scanner_description(self, capsys):
-        with patch("sys.argv", [
-            "gh-safe-repo", "copy", "alice/my-private-repo", "alice/my-public-repo", "--public", "--dry-run",
-        ]):
+        with patch(
+            "sys.argv",
+            [
+                "gh-safe-repo",
+                "copy",
+                "alice/my-private-repo",
+                "alice/my-public-repo",
+                "--public",
+                "--dry-run",
+            ],
+        ):
             with patch("gh_safe_repo.commands.create.build_context") as mock_ctx:
                 mock_client = self._make_mock_client()
                 mock_ctx.return_value = MagicMock(
-                    client=mock_client, owner="alice", plan_name="free",
-                    is_paid_plan=False, config=make_config({("repo", "private"): "false"}),
+                    client=mock_client,
+                    owner="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config({("repo", "private"): "false"}),
                 )
 
                 # Patch plugin plan() calls to return empty plans
-                with patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo, \
-                     patch("gh_safe_repo.commands.create.ActionsPlugin") as MockActions, \
-                     patch("gh_safe_repo.commands.create.BranchProtectionPlugin") as MockBP, \
-                     patch("gh_safe_repo.commands.create.SecurityPlugin") as MockSec, \
-                     patch("gh_safe_repo.commands.create.TagProtectionPlugin") as MockTag:
+                with (
+                    patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo,
+                    patch("gh_safe_repo.commands.create.ActionsPlugin") as MockActions,
+                    patch("gh_safe_repo.commands.create.BranchProtectionPlugin") as MockBP,
+                    patch("gh_safe_repo.commands.create.SecurityPlugin") as MockSec,
+                    patch("gh_safe_repo.commands.create.TagProtectionPlugin") as MockTag,
+                ):
 
                     for MockPlugin in (MockRepo, MockActions, MockBP, MockSec, MockTag):
                         instance = MockPlugin.return_value
@@ -912,9 +1150,11 @@ class TestScannerDescriptionInPlan:
 
                     # Force scanner to report "regex only"
                     original_init = SecurityScanner.__init__
+
                     def patched_init(self_inner, config, debug=False, **kw):
                         original_init(self_inner, config, debug=debug, **kw)
                         self_inner._discovery = {"method": "none"}
+
                     with patch.object(SecurityScanner, "__init__", patched_init):
                         with pytest.raises(SystemExit):
                             main()
@@ -930,7 +1170,9 @@ class TestNoDeadFlags:
     at runtime (e.g. --json was once accepted by 'scan' but never read).
     """
 
-    @pytest.mark.parametrize("cmd_module", [create, push, copy, audit, fix, scan], ids=lambda m: m.NAME)
+    @pytest.mark.parametrize(
+        "cmd_module", [create, push, copy, audit, fix, scan], ids=lambda m: m.NAME
+    )
     def test_all_flags_referenced_in_run(self, cmd_module):
         import argparse
         import inspect
@@ -938,10 +1180,7 @@ class TestNoDeadFlags:
         parser = argparse.ArgumentParser()
         cmd_module.add_arguments(parser)
 
-        optional_dests = {
-            a.dest for a in parser._actions
-            if a.option_strings and a.dest != "help"
-        }
+        optional_dests = {a.dest for a in parser._actions if a.option_strings and a.dest != "help"}
 
         # Source of run() plus any helper that accepts the args namespace
         # (e.g. build_context reads args.config and args.debug on behalf of
@@ -1044,8 +1283,14 @@ class TestScanJson:
         finding = payload["findings"][0]
         assert finding["severity"] == "critical"
         assert set(finding) == {
-            "severity", "category", "file_path", "line_number",
-            "rule", "match", "commit", "timestamp",
+            "severity",
+            "category",
+            "file_path",
+            "line_number",
+            "rule",
+            "match",
+            "commit",
+            "timestamp",
         }
 
     def test_skipped_dirs_reported_in_json(self, tmp_path, capsys):
@@ -1073,11 +1318,19 @@ class TestScanEngine:
     """`scan` reports the engine that ran; explicit modes may not fall back (#77)."""
 
     def _run_scan(self, tmp_path, mode, *extra, native=None, runtime=None):
-        argv = ["gh-safe-repo", "scan", str(tmp_path), *extra,
-                "--config", _write_scan_config(tmp_path, mode)]
-        with patch("sys.argv", argv), \
-             patch.object(SecurityScanner, "_detect_native", return_value=native), \
-             patch.object(SecurityScanner, "_detect_container_runtime", return_value=runtime):
+        argv = [
+            "gh-safe-repo",
+            "scan",
+            str(tmp_path),
+            *extra,
+            "--config",
+            _write_scan_config(tmp_path, mode),
+        ]
+        with (
+            patch("sys.argv", argv),
+            patch.object(SecurityScanner, "_detect_native", return_value=native),
+            patch.object(SecurityScanner, "_detect_container_runtime", return_value=runtime),
+        ):
             with pytest.raises(SystemExit) as exc_info:
                 main()
         return exc_info.value.code
@@ -1087,7 +1340,12 @@ class TestScanEngine:
         code = self._run_scan(tmp_path, "off", "--json")
         assert code == 0
         payload = json.loads(capsys.readouterr().out)
-        assert payload["engine"] == {"configured": "off", "used": "regex", "fell_back": False, "error": None}
+        assert payload["engine"] == {
+            "configured": "off",
+            "used": "regex",
+            "fell_back": False,
+            "error": None,
+        }
         # Existing keys unchanged.
         assert {"findings", "summary", "skipped_committed_dirs"} <= set(payload)
 
@@ -1097,7 +1355,12 @@ class TestScanEngine:
         assert code == 0
         captured = capsys.readouterr()
         payload = json.loads(captured.out)
-        assert payload["engine"] == {"configured": "auto", "used": "regex", "fell_back": True, "error": None}
+        assert payload["engine"] == {
+            "configured": "auto",
+            "used": "regex",
+            "fell_back": True,
+            "error": None,
+        }
         assert "Scan engine: regex (fell back" in captured.err
 
     def test_json_native_success(self, tmp_path, capsys):
@@ -1108,7 +1371,10 @@ class TestScanEngine:
         assert code == 0
         payload = json.loads(capsys.readouterr().out)
         assert payload["engine"] == {
-            "configured": "native", "used": "trufflehog-native", "fell_back": False, "error": None,
+            "configured": "native",
+            "used": "trufflehog-native",
+            "fell_back": False,
+            "error": None,
         }
 
     def test_explicit_native_fallback_exits_one_with_json(self, tmp_path, capsys):
@@ -1116,7 +1382,7 @@ class TestScanEngine:
         code = self._run_scan(tmp_path, "native", "--json")
         assert code == 1
         captured = capsys.readouterr()
-        payload = json.loads(captured.out)   # stdout is still a valid document
+        payload = json.loads(captured.out)  # stdout is still a valid document
         assert payload["engine"]["fell_back"] is True
         assert "does not count as clean" in payload["engine"]["error"]
         assert payload["summary"]["critical"] == 0
@@ -1145,18 +1411,22 @@ class TestCreatePreflightEngine:
         (src / "main.py").write_text("print('hello')")
         mock_client = MagicMock()
         config = make_config({("pre_flight_scan", "trufflehog_mode"): mode})
-        argv = ["gh-safe-repo", "push", str(src), "alice/my-repo",
-                "--yes", *extra_argv]
-        with patch("sys.argv", argv), \
-             patch("gh_safe_repo.commands.create.build_context") as mock_ctx, \
-             patch("gh_safe_repo.commands.create.discover_transport") as mock_discover, \
-             patch("gh_safe_repo.commands.create.check_repo_exists", return_value=False), \
-             patch.object(SecurityScanner, "_detect_native", return_value=None), \
-             patch.object(SecurityScanner, "_detect_container_runtime", return_value=None), \
-             patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo:
+        argv = ["gh-safe-repo", "push", str(src), "alice/my-repo", "--yes", *extra_argv]
+        with (
+            patch("sys.argv", argv),
+            patch("gh_safe_repo.commands.create.build_context") as mock_ctx,
+            patch("gh_safe_repo.commands.create.discover_transport") as mock_discover,
+            patch("gh_safe_repo.commands.create.check_repo_exists", return_value=False),
+            patch.object(SecurityScanner, "_detect_native", return_value=None),
+            patch.object(SecurityScanner, "_detect_container_runtime", return_value=None),
+            patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo,
+        ):
             mock_ctx.return_value = MagicMock(
-                client=mock_client, owner="alice", plan_name="free",
-                is_paid_plan=False, config=config,
+                client=mock_client,
+                owner="alice",
+                plan_name="free",
+                is_paid_plan=False,
+                config=config,
             )
             with pytest.raises(SystemExit) as exc_info:
                 main()
@@ -1185,10 +1455,13 @@ class TestCreatePreflightEngine:
 
     def test_auto_fallback_does_not_block(self, tmp_path, capsys):
         from gh_safe_repo.commands._common import run_preflight_scan_local
+
         (tmp_path / "main.py").write_text("print('hello')")
         config = make_config({("pre_flight_scan", "trufflehog_mode"): "auto"})
-        with patch.object(SecurityScanner, "_detect_native", return_value=None), \
-             patch.object(SecurityScanner, "_detect_container_runtime", return_value=None):
+        with (
+            patch.object(SecurityScanner, "_detect_native", return_value=None),
+            patch.object(SecurityScanner, "_detect_container_runtime", return_value=None),
+        ):
             decision = run_preflight_scan_local(str(tmp_path), config, yes=True)
         assert decision.proceed is True
         assert "Scan engine: regex (fell back" in capsys.readouterr().out
@@ -1197,6 +1470,7 @@ class TestCreatePreflightEngine:
 class TestFormatFindingsJson:
     def _finding(self, severity):
         from gh_safe_repo.security_scanner import Finding, FindingCategory
+
         return Finding(
             severity=severity,
             category=FindingCategory.SECRET,
@@ -1208,11 +1482,13 @@ class TestFormatFindingsJson:
 
     def test_summary_always_has_all_three_keys(self):
         from gh_safe_repo.security_scanner import Severity
+
         payload = json.loads(format_findings_json([self._finding(Severity.WARNING)]))
         assert payload["summary"] == {"critical": 0, "warning": 1, "info": 0}
 
     def test_severity_is_lowercased(self):
         from gh_safe_repo.security_scanner import Severity
+
         payload = json.loads(format_findings_json([self._finding(Severity.CRITICAL)]))
         assert payload["findings"][0]["severity"] == "critical"
         assert payload["findings"][0]["category"] == "secret"
@@ -1223,6 +1499,7 @@ class TestScanFindingsPrompt:
 
     def _findings(self, *severities):
         from gh_safe_repo.security_scanner import Finding, FindingCategory
+
         return [
             Finding(
                 severity=s,
@@ -1247,6 +1524,7 @@ class TestScanFindingsPrompt:
 
     def test_yes_accepts_warnings(self):
         from gh_safe_repo.security_scanner import Severity
+
         decision = _scan_findings_prompt(
             self._scanner(), self._findings(Severity.WARNING), make_config(), yes=True
         )
@@ -1254,6 +1532,7 @@ class TestScanFindingsPrompt:
 
     def test_yes_blocks_on_criticals(self):
         from gh_safe_repo.security_scanner import Severity
+
         decision = _scan_findings_prompt(
             self._scanner(), self._findings(Severity.CRITICAL), make_config(), yes=True
         )
@@ -1263,6 +1542,7 @@ class TestScanFindingsPrompt:
 
     def test_no_tty_without_yes_is_blocked_not_declined(self):
         from gh_safe_repo.security_scanner import Severity
+
         with patch("sys.stdin.isatty", return_value=False):
             decision = _scan_findings_prompt(
                 self._scanner(), self._findings(Severity.WARNING), make_config()
@@ -1272,8 +1552,11 @@ class TestScanFindingsPrompt:
 
     def test_tty_decline_is_not_blocked(self):
         from gh_safe_repo.security_scanner import Severity
-        with patch("sys.stdin.isatty", return_value=True), \
-             patch("builtins.input", return_value="n"):
+
+        with (
+            patch("sys.stdin.isatty", return_value=True),
+            patch("builtins.input", return_value="n"),
+        ):
             decision = _scan_findings_prompt(
                 self._scanner(), self._findings(Severity.CRITICAL), make_config()
             )
@@ -1288,20 +1571,29 @@ class TestCreateAbortsOnScan:
         (tmp_path / ".git").mkdir()
         mock_client = MagicMock()
         argv = [
-            "gh-safe-repo", "push", str(tmp_path), "alice/my-repo",
+            "gh-safe-repo",
+            "push",
+            str(tmp_path),
+            "alice/my-repo",
             *extra_argv,
         ]
-        with patch("sys.argv", argv), \
-             patch("gh_safe_repo.commands.create.build_context") as mock_ctx, \
-             patch("gh_safe_repo.commands.create.discover_transport") as mock_discover, \
-             patch("gh_safe_repo.commands.create.check_repo_exists",
-                   side_effect=lambda c, o, r: r == "src"), \
-             patch("gh_safe_repo.commands.create.run_preflight_scan_local",
-                   return_value=decision), \
-             patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo:
+        with (
+            patch("sys.argv", argv),
+            patch("gh_safe_repo.commands.create.build_context") as mock_ctx,
+            patch("gh_safe_repo.commands.create.discover_transport") as mock_discover,
+            patch(
+                "gh_safe_repo.commands.create.check_repo_exists",
+                side_effect=lambda c, o, r: r == "src",
+            ),
+            patch("gh_safe_repo.commands.create.run_preflight_scan_local", return_value=decision),
+            patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo,
+        ):
             mock_ctx.return_value = MagicMock(
-                client=mock_client, owner="alice", plan_name="free",
-                is_paid_plan=False, config=make_config(),
+                client=mock_client,
+                owner="alice",
+                plan_name="free",
+                is_paid_plan=False,
+                config=make_config(),
             )
             with pytest.raises(SystemExit) as exc_info:
                 main()
@@ -1317,9 +1609,7 @@ class TestCreateAbortsOnScan:
         repo_plugin.apply.assert_not_called()
 
     def test_user_decline_still_exits_zero(self, tmp_path):
-        code, repo_plugin = self._run_create(
-            tmp_path, ScanDecision(proceed=False)
-        )
+        code, repo_plugin = self._run_create(tmp_path, ScanDecision(proceed=False))
         assert code == 0
         repo_plugin.apply.assert_not_called()
 
@@ -1330,14 +1620,14 @@ class TestColourDisabled:
     def test_constants_blank_when_not_a_tty(self):
         # The test suite itself runs with captured (non-tty) stdout.
         from gh_safe_repo.commands import _common
+
         assert _common._COLOR is False
         assert _common._RESET == ""
         assert _common._c(_common._BOLD, "hi") == "hi"
 
     def test_plan_table_has_no_escape_codes(self, capsys):
         plan = Plan()
-        plan.add(Change(type=ChangeType.ADD, category=ChangeCategory.REPO,
-                        key="private", new=True))
+        plan.add(Change(type=ChangeType.ADD, category=ChangeCategory.REPO, key="private", new=True))
         print_plan(plan)
         assert "\033[" not in capsys.readouterr().out
 
@@ -1384,8 +1674,10 @@ class TestPrintSuccessProtocolOrdering:
 
 class TestKeyboardInterrupt:
     def test_ctrl_c_exits_130_without_traceback(self, tmp_path, capsys):
-        with patch("sys.argv", ["gh-safe-repo", "scan", str(tmp_path)]), \
-             patch.object(scan, "run", side_effect=KeyboardInterrupt):
+        with (
+            patch("sys.argv", ["gh-safe-repo", "scan", str(tmp_path)]),
+            patch.object(scan, "run", side_effect=KeyboardInterrupt),
+        ):
             with pytest.raises(SystemExit) as exc_info:
                 main()
         assert exc_info.value.code == 130
@@ -1404,6 +1696,7 @@ class TestLocalBranches:
     def _repo(self, path, branches, current, init_default=None):
         def git(*a):
             subprocess.run(["git", "-C", str(path), *a], check=True, capture_output=True)
+
         subprocess.run(["git", "init", "-q", "-b", branches[0], str(path)], check=True)
         git("config", "user.email", "t@example.com")
         git("config", "user.name", "T")
@@ -1441,9 +1734,12 @@ class TestFixVerification:
     """`fix` re-reads settings after apply (#77): exit 0/3, JSON, banner."""
 
     REPO = {
-        "id": 1, "full_name": "alice/demo", "name": "demo",
+        "id": 1,
+        "full_name": "alice/demo",
+        "name": "demo",
         "owner": {"login": "alice", "type": "User"},
-        "private": False, "default_branch": "main",
+        "private": False,
+        "default_branch": "main",
         "permissions": {"admin": True},
     }
 
@@ -1455,16 +1751,25 @@ class TestFixVerification:
         return p
 
     def _ok(self):
-        return self._plan(Change(
-            type=ChangeType.SKIP, category=ChangeCategory.SECURITY,
-            key="dependabot_alerts", reason="Already at desired value",
-        ))
+        return self._plan(
+            Change(
+                type=ChangeType.SKIP,
+                category=ChangeCategory.SECURITY,
+                key="dependabot_alerts",
+                reason="Already at desired value",
+            )
+        )
 
     def _bad(self):
-        return self._plan(Change(
-            type=ChangeType.UPDATE, category=ChangeCategory.SECURITY,
-            key="dependabot_alerts", old=False, new=True,
-        ))
+        return self._plan(
+            Change(
+                type=ChangeType.UPDATE,
+                category=ChangeCategory.SECURITY,
+                key="dependabot_alerts",
+                old=False,
+                new=True,
+            )
+        )
 
     def _run(self, post_audits, argv_extra=(), initial=None, apply_error=None):
         """Run `fix alice/demo --yes` with one mocked plugin that has work.
@@ -1474,8 +1779,14 @@ class TestFixVerification:
         five plugins plan nothing. Returns (exit_code, security_mock, sleep_mock).
         """
         initial = initial or self._bad()
-        names = ["RepositoryPlugin", "ActionsPlugin", "BranchProtectionPlugin",
-                 "SecurityPlugin", "TagProtectionPlugin", "ReleasesPlugin"]
+        names = [
+            "RepositoryPlugin",
+            "ActionsPlugin",
+            "BranchProtectionPlugin",
+            "SecurityPlugin",
+            "TagProtectionPlugin",
+            "ReleasesPlugin",
+        ]
         patches = [patch(f"gh_safe_repo.commands.fix.{n}") for n in names]
         mocks = dict(zip(names, (p.start() for p in patches)))
         try:
@@ -1502,12 +1813,17 @@ class TestFixVerification:
             client = MagicMock()
             client.get_repo_data.return_value = dict(self.REPO)
             argv = ["gh-safe-repo", "fix", "alice/demo", "--yes", *argv_extra]
-            with patch("sys.argv", argv), \
-                 patch("gh_safe_repo.commands.fix.build_context") as ctx, \
-                 patch_verify_sleep() as sleep:
+            with (
+                patch("sys.argv", argv),
+                patch("gh_safe_repo.commands.fix.build_context") as ctx,
+                patch_verify_sleep() as sleep,
+            ):
                 ctx.return_value = MagicMock(
-                    client=client, owner="alice", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=client,
+                    owner="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 try:
                     main()
@@ -1544,7 +1860,8 @@ class TestFixVerification:
         apply raised; verification now catches it."""
         bad = self._bad()
         code, _, _ = self._run(
-            [bad, bad, bad, bad], apply_error=APIError("nope", status_code=422),
+            [bad, bad, bad, bad],
+            apply_error=APIError("nope", status_code=422),
         )
         assert code == 3
         captured = capsys.readouterr()
@@ -1601,14 +1918,21 @@ class TestFixVerification:
         assert code == 0
         doc = json.loads(capsys.readouterr().out)
         assert doc["verification"] == {
-            "ok": True, "checks": [],
+            "ok": True,
+            "checks": [],
             "summary": {"ok": 0, "mismatch": 0, "unknown": 0},
         }
 
     def test_declined_prompt_json_has_no_verification(self, capsys):
         """Without --yes the prompt goes to stderr and the doc stays parseable."""
-        names = ["RepositoryPlugin", "ActionsPlugin", "BranchProtectionPlugin",
-                 "SecurityPlugin", "TagProtectionPlugin", "ReleasesPlugin"]
+        names = [
+            "RepositoryPlugin",
+            "ActionsPlugin",
+            "BranchProtectionPlugin",
+            "SecurityPlugin",
+            "TagProtectionPlugin",
+            "ReleasesPlugin",
+        ]
         patches = [patch(f"gh_safe_repo.commands.fix.{n}") for n in names]
         mocks = [p.start() for p in patches]
         try:
@@ -1617,12 +1941,17 @@ class TestFixVerification:
             mocks[3].return_value.plan.return_value = self._bad()
             client = MagicMock()
             client.get_repo_data.return_value = dict(self.REPO)
-            with patch("sys.argv", ["gh-safe-repo", "fix", "alice/demo", "--json"]), \
-                 patch("gh_safe_repo.commands.fix.build_context") as ctx, \
-                 patch("builtins.input", side_effect=lambda prompt: print(prompt, end="") or "n"):
+            with (
+                patch("sys.argv", ["gh-safe-repo", "fix", "alice/demo", "--json"]),
+                patch("gh_safe_repo.commands.fix.build_context") as ctx,
+                patch("builtins.input", side_effect=lambda prompt: print(prompt, end="") or "n"),
+            ):
                 ctx.return_value = MagicMock(
-                    client=client, owner="alice", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=client,
+                    owner="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 with pytest.raises(SystemExit) as exc:
                     main()
@@ -1643,10 +1972,15 @@ class TestAudit:
 
     REPO = TestFixVerification.REPO
 
-    def _run(self, plan, argv_extra=(), capsys=None, user="alice", repo=None,
-             target="alice/demo"):
-        names = ["RepositoryPlugin", "ActionsPlugin", "BranchProtectionPlugin",
-                 "SecurityPlugin", "TagProtectionPlugin", "ReleasesPlugin"]
+    def _run(self, plan, argv_extra=(), capsys=None, user="alice", repo=None, target="alice/demo"):
+        names = [
+            "RepositoryPlugin",
+            "ActionsPlugin",
+            "BranchProtectionPlugin",
+            "SecurityPlugin",
+            "TagProtectionPlugin",
+            "ReleasesPlugin",
+        ]
         patches = [patch(f"gh_safe_repo.commands.fix.{n}") for n in names]
         mocks = dict(zip(names, (p.start() for p in patches)))
         try:
@@ -1659,12 +1993,18 @@ class TestAudit:
             client = MagicMock()
             client.get_repo_data.return_value = dict(repo or self.REPO)
             argv = ["gh-safe-repo", "audit", target, *argv_extra]
-            with patch("sys.argv", argv), \
-                 patch("gh_safe_repo.commands.fix.build_context") as ctx, \
-                 patch("builtins.input") as prompt:
+            with (
+                patch("sys.argv", argv),
+                patch("gh_safe_repo.commands.fix.build_context") as ctx,
+                patch("builtins.input") as prompt,
+            ):
                 ctx.return_value = MagicMock(
-                    client=client, owner=user, user=user, plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=client,
+                    owner=user,
+                    user=user,
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 with pytest.raises(SystemExit) as exc_info:
                     main()
@@ -1707,15 +2047,22 @@ class TestAudit:
     # -- acting user in the header (#121) ----------------------------------
 
     ORG_REPO = {
-        "id": 2, "full_name": "acme/widgets", "name": "widgets",
+        "id": 2,
+        "full_name": "acme/widgets",
+        "name": "widgets",
         "owner": {"login": "acme", "type": "Organization"},
-        "private": True, "default_branch": "main",
+        "private": True,
+        "default_branch": "main",
         "permissions": {"admin": True},
     }
 
     def test_header_names_acting_user_when_not_owner(self, capsys):
-        self._run(TestFixVerification._ok(TestFixVerification()),
-                  user="alice", repo=self.ORG_REPO, target="acme/widgets")
+        self._run(
+            TestFixVerification._ok(TestFixVerification()),
+            user="alice",
+            repo=self.ORG_REPO,
+            target="acme/widgets",
+        )
         assert "Auditing acme/widgets as alice..." in capsys.readouterr().out
 
     def test_header_omits_acting_user_for_own_repo_any_case(self, capsys):
@@ -1725,8 +2072,13 @@ class TestAudit:
         assert " as " not in out.split("Auditing", 1)[1].splitlines()[0]
 
     def test_header_acting_user_stays_off_json_stdout(self, capsys):
-        self._run(TestFixVerification._ok(TestFixVerification()), ["--json"],
-                  user="alice", repo=self.ORG_REPO, target="acme/widgets")
+        self._run(
+            TestFixVerification._ok(TestFixVerification()),
+            ["--json"],
+            user="alice",
+            repo=self.ORG_REPO,
+            target="acme/widgets",
+        )
         captured = capsys.readouterr()
         payload = json.loads(captured.out)
         assert payload["summary"] == {"skip": 1}
@@ -1734,22 +2086,35 @@ class TestAudit:
 
     def test_fix_dry_run_still_exits_0_on_drift(self, capsys):
         """`fix --dry-run` keeps the uniform dry-run contract (exit 0)."""
-        names = ["RepositoryPlugin", "ActionsPlugin", "BranchProtectionPlugin",
-                 "SecurityPlugin", "TagProtectionPlugin", "ReleasesPlugin"]
-        with patch("sys.argv", ["gh-safe-repo", "fix", "alice/demo", "--dry-run"]), \
-             patch("gh_safe_repo.commands.fix.build_context") as ctx:
+        names = [
+            "RepositoryPlugin",
+            "ActionsPlugin",
+            "BranchProtectionPlugin",
+            "SecurityPlugin",
+            "TagProtectionPlugin",
+            "ReleasesPlugin",
+        ]
+        with (
+            patch("sys.argv", ["gh-safe-repo", "fix", "alice/demo", "--dry-run"]),
+            patch("gh_safe_repo.commands.fix.build_context") as ctx,
+        ):
             patches = [patch(f"gh_safe_repo.commands.fix.{n}") for n in names]
             mocks = [p.start() for p in patches]
             try:
                 for M in mocks:
                     M.return_value.plan.return_value = Plan()
                     M.return_value.fetch_current_state.return_value = {}
-                mocks[3].return_value.plan.return_value = TestFixVerification._bad(TestFixVerification())
+                mocks[3].return_value.plan.return_value = TestFixVerification._bad(
+                    TestFixVerification()
+                )
                 client = MagicMock()
                 client.get_repo_data.return_value = dict(self.REPO)
                 ctx.return_value = MagicMock(
-                    client=client, owner="alice", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=client,
+                    owner="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 with pytest.raises(SystemExit) as exc_info:
                     main()
@@ -1770,32 +2135,49 @@ class TestMergePolicyCli:
     def _preserved_pref():
         # has_wiki: GitHub default True, someone turned it off, config wants it on.
         return Change(
-            type=ChangeType.UPDATE, category=ChangeCategory.REPO, key="has_wiki",
-            old=False, new=True, tier="preference", github_default=True,
+            type=ChangeType.UPDATE,
+            category=ChangeCategory.REPO,
+            key="has_wiki",
+            old=False,
+            new=True,
+            tier="preference",
+            github_default=True,
         )
 
     @staticmethod
     def _preserved_stricter():
         return Change(
-            type=ChangeType.UPDATE, category=ChangeCategory.BRANCH_PROTECTION,
-            key="required_approving_reviews", old=3, new=1,
-            tier="security", github_default=0,
+            type=ChangeType.UPDATE,
+            category=ChangeCategory.BRANCH_PROTECTION,
+            key="required_approving_reviews",
+            old=3,
+            new=1,
+            tier="security",
+            github_default=0,
         )
 
     @staticmethod
     def _weakened():
         return Change(
-            type=ChangeType.UPDATE, category=ChangeCategory.ACTIONS,
-            key="verified_allowed", old=True, new=False,
-            tier="security", github_default=False,
+            type=ChangeType.UPDATE,
+            category=ChangeCategory.ACTIONS,
+            key="verified_allowed",
+            old=True,
+            new=False,
+            tier="security",
+            github_default=False,
         )
 
     @staticmethod
     def _plain_update():
         return Change(
-            type=ChangeType.UPDATE, category=ChangeCategory.SECURITY,
-            key="dependabot_alerts", old=False, new=True,
-            tier="security", github_default=False,
+            type=ChangeType.UPDATE,
+            category=ChangeCategory.SECURITY,
+            key="dependabot_alerts",
+            old=False,
+            new=True,
+            tier="security",
+            github_default=False,
         )
 
     @staticmethod
@@ -1811,8 +2193,14 @@ class TestMergePolicyCli:
         Returns (exit_code, security_mock). For `fix --yes`, `post_audits`
         are the re-audit plans returned after apply.
         """
-        names = ["RepositoryPlugin", "ActionsPlugin", "BranchProtectionPlugin",
-                 "SecurityPlugin", "TagProtectionPlugin", "ReleasesPlugin"]
+        names = [
+            "RepositoryPlugin",
+            "ActionsPlugin",
+            "BranchProtectionPlugin",
+            "SecurityPlugin",
+            "TagProtectionPlugin",
+            "ReleasesPlugin",
+        ]
         patches = [patch(f"gh_safe_repo.commands.fix.{n}") for n in names]
         mocks = dict(zip(names, (p.start() for p in patches)))
         try:
@@ -1827,13 +2215,18 @@ class TestMergePolicyCli:
             client = MagicMock()
             client.get_repo_data.return_value = dict(self.REPO)
             argv = ["gh-safe-repo", verb, "alice/demo", *argv_extra]
-            with patch("sys.argv", argv), \
-                 patch("gh_safe_repo.commands.fix.build_context") as ctx, \
-                 patch_verify_sleep(), \
-                 patch("builtins.input") as prompt:
+            with (
+                patch("sys.argv", argv),
+                patch("gh_safe_repo.commands.fix.build_context") as ctx,
+                patch_verify_sleep(),
+                patch("builtins.input") as prompt,
+            ):
                 ctx.return_value = MagicMock(
-                    client=client, owner="alice", plan_name="free",
-                    is_paid_plan=False, config=config or make_config(),
+                    client=client,
+                    owner="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=config or make_config(),
                 )
                 try:
                     main()
@@ -1890,16 +2283,24 @@ class TestMergePolicyCli:
 
     def test_audit_json_shape(self, capsys):
         code, _ = self._run(
-            "audit", self._plan(self._preserved_pref(), self._weakened()), ["--json"],
+            "audit",
+            self._plan(self._preserved_pref(), self._weakened()),
+            ["--json"],
         )
         assert code == 3
         payload = json.loads(capsys.readouterr().out)
         assert payload["summary"] == {"preserve": 1, "update": 1}
         rows = {c["key"]: c for c in payload["changes"]}
         assert rows["has_wiki"] == {
-            "type": "preserve", "category": "repo", "key": "has_wiki",
-            "old": False, "new": True, "reason": "changed from default",
-            "tier": "preference", "github_default": True, "weakened": False,
+            "type": "preserve",
+            "category": "repo",
+            "key": "has_wiki",
+            "old": False,
+            "new": True,
+            "reason": "changed from default",
+            "tier": "preference",
+            "github_default": True,
+            "weakened": False,
         }
         assert rows["verified_allowed"]["type"] == "update"
         assert rows["verified_allowed"]["weakened"] is True
@@ -1929,10 +2330,15 @@ class TestMergePolicyCli:
         initial = self._plan(self._preserved_stricter(), self._plain_update())
         # After apply the re-audit still sees reviews=3 vs 1: PRESERVE again,
         # never a mismatch; dependabot is now on.
-        post = self._plan(self._preserved_stricter(), Change(
-            type=ChangeType.SKIP, category=ChangeCategory.SECURITY,
-            key="dependabot_alerts", reason="Already at desired value",
-        ))
+        post = self._plan(
+            self._preserved_stricter(),
+            Change(
+                type=ChangeType.SKIP,
+                category=ChangeCategory.SECURITY,
+                key="dependabot_alerts",
+                reason="Already at desired value",
+            ),
+        )
         code, sec = self._run("fix", initial, ["--yes"], post_audits=[post])
         assert code == 0
         applied = sec.apply.call_args.args[0]
@@ -1944,12 +2350,19 @@ class TestMergePolicyCli:
         assert "Done" in out and "Done with problems" not in out
 
     def test_fix_all_applies_and_verifies_preserved_row(self, capsys):
-        post = self._plan(Change(
-            type=ChangeType.SKIP, category=ChangeCategory.BRANCH_PROTECTION,
-            key="required_approving_reviews", reason="Already at desired value",
-        ))
+        post = self._plan(
+            Change(
+                type=ChangeType.SKIP,
+                category=ChangeCategory.BRANCH_PROTECTION,
+                key="required_approving_reviews",
+                reason="Already at desired value",
+            )
+        )
         code, sec = self._run(
-            "fix", self._plan(self._preserved_stricter()), ["--yes", "--all"], post_audits=[post],
+            "fix",
+            self._plan(self._preserved_stricter()),
+            ["--yes", "--all"],
+            post_audits=[post],
         )
         assert code == 0
         applied = sec.apply.call_args.args[0]
@@ -1957,13 +2370,20 @@ class TestMergePolicyCli:
         assert "✓ branch_protection/required_approving_reviews" in capsys.readouterr().out
 
     def test_fix_json_has_merge_fields_and_preserve_summary(self, capsys):
-        post = self._plan(self._preserved_stricter(), Change(
-            type=ChangeType.SKIP, category=ChangeCategory.SECURITY,
-            key="dependabot_alerts", reason="Already at desired value",
-        ))
+        post = self._plan(
+            self._preserved_stricter(),
+            Change(
+                type=ChangeType.SKIP,
+                category=ChangeCategory.SECURITY,
+                key="dependabot_alerts",
+                reason="Already at desired value",
+            ),
+        )
         code, _ = self._run(
-            "fix", self._plan(self._preserved_stricter(), self._plain_update()),
-            ["--yes", "--json"], post_audits=[post],
+            "fix",
+            self._plan(self._preserved_stricter(), self._plain_update()),
+            ["--yes", "--json"],
+            post_audits=[post],
         )
         assert code == 0
         payload = json.loads(capsys.readouterr().out)
@@ -1975,10 +2395,26 @@ class TestMergePolicyCli:
 class TestPrintPlanMerge:
     def test_preserve_row_rendering(self, capsys):
         plan = Plan()
-        plan.add(Change(type=ChangeType.PRESERVE, category=ChangeCategory.REPO,
-                        key="has_wiki", old=True, new=False, reason="changed from default"))
-        plan.add(Change(type=ChangeType.PRESERVE, category=ChangeCategory.BRANCH_PROTECTION,
-                        key="required_approving_reviews", old=3, new=1, reason="stricter than 1"))
+        plan.add(
+            Change(
+                type=ChangeType.PRESERVE,
+                category=ChangeCategory.REPO,
+                key="has_wiki",
+                old=True,
+                new=False,
+                reason="changed from default",
+            )
+        )
+        plan.add(
+            Change(
+                type=ChangeType.PRESERVE,
+                category=ChangeCategory.BRANCH_PROTECTION,
+                key="required_approving_reviews",
+                old=3,
+                new=1,
+                reason="stricter than 1",
+            )
+        )
         print_plan(plan)
         out = capsys.readouterr().out
         assert "PRESERVE  repo" in out
@@ -1988,10 +2424,25 @@ class TestPrintPlanMerge:
 
     def test_weakened_marker_rendering(self, capsys):
         plan = Plan()
-        plan.add(Change(type=ChangeType.UPDATE, category=ChangeCategory.ACTIONS,
-                        key="verified_allowed", old=True, new=False, weakened=True))
-        plan.add(Change(type=ChangeType.UPDATE, category=ChangeCategory.ACTIONS,
-                        key="sha_pinning_required", old=False, new=True))
+        plan.add(
+            Change(
+                type=ChangeType.UPDATE,
+                category=ChangeCategory.ACTIONS,
+                key="verified_allowed",
+                old=True,
+                new=False,
+                weakened=True,
+            )
+        )
+        plan.add(
+            Change(
+                type=ChangeType.UPDATE,
+                category=ChangeCategory.ACTIONS,
+                key="sha_pinning_required",
+                old=False,
+                new=True,
+            )
+        )
         print_plan(plan)
         lines = capsys.readouterr().out.splitlines()
         weak = next(l for l in lines if "verified_allowed" in l)
@@ -2046,20 +2497,31 @@ class TestCreateJsonStdout:
         assert "Repository created successfully!" in captured.err
 
     def test_plain_create_json_stdout_is_only_json(self, capsys):
-        names = ["RepositoryPlugin", "ActionsPlugin", "BranchProtectionPlugin",
-                 "SecurityPlugin", "TagProtectionPlugin", "ReleasesPlugin"]
+        names = [
+            "RepositoryPlugin",
+            "ActionsPlugin",
+            "BranchProtectionPlugin",
+            "SecurityPlugin",
+            "TagProtectionPlugin",
+            "ReleasesPlugin",
+        ]
         patches = [patch(f"gh_safe_repo.commands.create.{n}") for n in names]
         mocks = [p.start() for p in patches]
         try:
             for M in mocks:
                 M.return_value.plan.return_value = Plan()
                 M.return_value.created_default_branch = "main"
-            with patch("sys.argv", ["gh-safe-repo", "new", "alice/demo", "--yes", "--json"]), \
-                 patch("gh_safe_repo.commands.create.build_context") as ctx, \
-                 patch("gh_safe_repo.commands.create.check_repo_exists", return_value=False):
+            with (
+                patch("sys.argv", ["gh-safe-repo", "new", "alice/demo", "--yes", "--json"]),
+                patch("gh_safe_repo.commands.create.build_context") as ctx,
+                patch("gh_safe_repo.commands.create.check_repo_exists", return_value=False),
+            ):
                 ctx.return_value = MagicMock(
-                    client=MagicMock(), owner="alice", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=MagicMock(),
+                    owner="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 try:
                     main()
@@ -2076,8 +2538,14 @@ class TestCreateJsonStdout:
 class TestCreateVerification:
     """`create` re-reads what it applied (#77): exit 0/3/1, unknown → 0, JSON."""
 
-    NAMES = ["RepositoryPlugin", "ActionsPlugin", "BranchProtectionPlugin",
-             "SecurityPlugin", "TagProtectionPlugin", "ReleasesPlugin"]
+    NAMES = [
+        "RepositoryPlugin",
+        "ActionsPlugin",
+        "BranchProtectionPlugin",
+        "SecurityPlugin",
+        "TagProtectionPlugin",
+        "ReleasesPlugin",
+    ]
 
     @staticmethod
     def _plan(*changes):
@@ -2088,31 +2556,49 @@ class TestCreateVerification:
 
     def _repo_plan(self, *extra):
         return self._plan(
-            Change(type=ChangeType.ADD, category=ChangeCategory.REPO,
-                   key="repository", new="alice/demo"),
+            Change(
+                type=ChangeType.ADD,
+                category=ChangeCategory.REPO,
+                key="repository",
+                new="alice/demo",
+            ),
             *extra,
         )
 
-    README = Change(type=ChangeType.DELETE, category=ChangeCategory.FILE,
-                    key="readme", old="README.md")
+    README = Change(
+        type=ChangeType.DELETE, category=ChangeCategory.FILE, key="readme", old="README.md"
+    )
 
     def _sec_plan(self):
-        return self._plan(Change(
-            type=ChangeType.ADD, category=ChangeCategory.SECURITY,
-            key="dependabot_alerts", new=True,
-        ))
+        return self._plan(
+            Change(
+                type=ChangeType.ADD,
+                category=ChangeCategory.SECURITY,
+                key="dependabot_alerts",
+                new=True,
+            )
+        )
 
     def _sec_ok(self):
-        return self._plan(Change(
-            type=ChangeType.SKIP, category=ChangeCategory.SECURITY,
-            key="dependabot_alerts", reason="Already at desired value",
-        ))
+        return self._plan(
+            Change(
+                type=ChangeType.SKIP,
+                category=ChangeCategory.SECURITY,
+                key="dependabot_alerts",
+                reason="Already at desired value",
+            )
+        )
 
     def _sec_bad(self):
-        return self._plan(Change(
-            type=ChangeType.UPDATE, category=ChangeCategory.SECURITY,
-            key="dependabot_alerts", old=False, new=True,
-        ))
+        return self._plan(
+            Change(
+                type=ChangeType.UPDATE,
+                category=ChangeCategory.SECURITY,
+                key="dependabot_alerts",
+                old=False,
+                new=True,
+            )
+        )
 
     def _client(self, repo=None, readme_status=404, topics=(), refs=None):
         """refs: {(repo, "heads"|"tags"): {name: sha} or Exception}; any
@@ -2122,15 +2608,13 @@ class TestCreateVerification:
         refs = refs or {}
 
         def matching_refs(owner, repo_name, namespace):
-            got = refs.get((repo_name, namespace),
-                           {"main": "a1"} if namespace == "heads" else {})
+            got = refs.get((repo_name, namespace), {"main": "a1"} if namespace == "heads" else {})
             if isinstance(got, Exception):
                 raise got
             return dict(got)
+
         client.matching_refs.side_effect = matching_refs
-        client.transport.persistent_url.side_effect = (
-            lambda o, r: f"git@github.com:{o}/{r}.git"
-        )
+        client.transport.persistent_url.side_effect = lambda o, r: f"git@github.com:{o}/{r}.git"
         if isinstance(repo, Exception):
             client.get_repo_data.side_effect = repo
         else:
@@ -2141,8 +2625,17 @@ class TestCreateVerification:
         client.get_json.return_value = {"names": list(topics)}
         return client
 
-    def _run(self, *, repo_plan=None, sec_audits=(), client=None,
-             source=None, argv_extra=(), answer=None, extra_patches=()):
+    def _run(
+        self,
+        *,
+        repo_plan=None,
+        sec_audits=(),
+        client=None,
+        source=None,
+        argv_extra=(),
+        answer=None,
+        extra_patches=(),
+    ):
         """Run `new alice/demo` with mocked plugins.
 
         `source=("push", PATH)` or `("copy", "owner/repo")` runs that
@@ -2169,8 +2662,8 @@ class TestCreateVerification:
                 inst.fetch_current_state.return_value = {}
                 mocks[name].return_value = inst
             repo = mocks["RepositoryPlugin"].return_value
-            repo.plan.side_effect = (
-                lambda current_state=None: repo_plan if current_state is None else Plan()
+            repo.plan.side_effect = lambda current_state=None: (
+                repo_plan if current_state is None else Plan()
             )
             sec = mocks["SecurityPlugin"].return_value
             if sec_audits:
@@ -2188,16 +2681,26 @@ class TestCreateVerification:
             argv = ["gh-safe-repo", verb, *([src] if src else []), "alice/demo", *argv_extra]
             if answer is None:
                 argv.append("--yes")
-            with patch("sys.argv", argv), \
-                 patch("gh_safe_repo.commands.create.build_context") as ctx, \
-                 patch("gh_safe_repo.commands.create.check_repo_exists",
-                       side_effect=lambda c, o, r: r == "src"), \
-                 patch_verify_sleep() as sleep, \
-                 patch("builtins.input",
-                       side_effect=lambda prompt: print(prompt, end="") or (answer or "")):
+            with (
+                patch("sys.argv", argv),
+                patch("gh_safe_repo.commands.create.build_context") as ctx,
+                patch(
+                    "gh_safe_repo.commands.create.check_repo_exists",
+                    side_effect=lambda c, o, r: r == "src",
+                ),
+                patch_verify_sleep() as sleep,
+                patch(
+                    "builtins.input",
+                    side_effect=lambda prompt: print(prompt, end="") or (answer or ""),
+                ),
+            ):
                 ctx.return_value = MagicMock(
-                    client=client, owner="alice", user="alice", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=client,
+                    owner="alice",
+                    user="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                     token_label="The GH CLI token",
                 )
                 try:
@@ -2214,8 +2717,12 @@ class TestCreateVerification:
         code, mocks, client, sleep = self._run(sec_audits=[self._sec_ok()])
         assert code == 0
         out = capsys.readouterr().out
-        for row in ("✓ repo/repository", "✓ repo/visibility", "✓ file/readme",
-                    "✓ security/dependabot_alerts"):
+        for row in (
+            "✓ repo/repository",
+            "✓ repo/visibility",
+            "✓ file/readme",
+            "✓ security/dependabot_alerts",
+        ):
             assert row in out
         assert "Repository created successfully!" in out
         assert "Done with problems" not in out
@@ -2244,8 +2751,7 @@ class TestCreateVerification:
         assert "Done with problems" in captured.out
 
     def test_missing_repo_is_fatal_and_skips_the_rest(self, capsys):
-        client = self._client(repo=APIError("GET /repos/alice/demo returned 404",
-                                            status_code=404))
+        client = self._client(repo=APIError("GET /repos/alice/demo returned 404", status_code=404))
         code, mocks, _, sleep = self._run(sec_audits=[self._sec_ok()], client=client)
         assert code == 1
         out = capsys.readouterr().out
@@ -2284,7 +2790,10 @@ class TestCreateVerification:
         v = doc["verification"]
         assert v["ok"] is True
         assert {c["key"] for c in v["checks"]} == {
-            "repository", "visibility", "readme", "dependabot_alerts",
+            "repository",
+            "visibility",
+            "readme",
+            "dependabot_alerts",
         }
         assert any(c["key"] == "repository" for c in doc["changes"])
         assert "Verified" in captured.err and "Done" in captured.err
@@ -2316,19 +2825,22 @@ class TestCreateVerification:
 
     def _run_from(self, capsys, *, description="src desc", topics=("a", "b")):
         repo_plan = self._repo_plan(
-            Change(type=ChangeType.ADD, category=ChangeCategory.REPO,
-                   key="description", new="src desc"),
-            Change(type=ChangeType.ADD, category=ChangeCategory.REPO,
-                   key="topics", new="a, b"),
+            Change(
+                type=ChangeType.ADD, category=ChangeCategory.REPO, key="description", new="src desc"
+            ),
+            Change(type=ChangeType.ADD, category=ChangeCategory.REPO, key="topics", new="a, b"),
         )
         client = self._client(repo={"description": description}, topics=topics)
         code, _, _, _ = self._run(
-            repo_plan=repo_plan, client=client,
+            repo_plan=repo_plan,
+            client=client,
             source=("copy", "alice/src"),
             extra_patches=[
                 patch("gh_safe_repo.commands.create.discover_transport"),
-                patch("gh_safe_repo.commands.create.run_preflight_scan",
-                      return_value=ScanDecision(proceed=True)),
+                patch(
+                    "gh_safe_repo.commands.create.run_preflight_scan",
+                    return_value=ScanDecision(proceed=True),
+                ),
             ],
         )
         return code, capsys.readouterr().out
@@ -2364,6 +2876,7 @@ class TestCreateVerification:
 
         def cfg(k, v):
             subprocess.run(["git", "-C", str(path), "config", k, v], check=True)
+
         if origin or wired:
             cfg("remote.origin.url", origin or self.URL)
         if wired:
@@ -2371,27 +2884,33 @@ class TestCreateVerification:
             cfg("branch.main.merge", "refs/heads/main")
         return str(path)
 
-    def _run_local(self, capsys, path, *, wiring=None, refs=None, repo=None,
-                   argv_extra=()):
+    def _run_local(self, capsys, path, *, wiring=None, refs=None, repo=None, argv_extra=()):
         if wiring is None:
-            wiring = LocalWiring(branch="main", origin=True, tracking=True,
-                                 default_branch="main", pushed=dict(self.PUSHED),
-                                 tags=dict(self.TAGS))
+            wiring = LocalWiring(
+                branch="main",
+                origin=True,
+                tracking=True,
+                default_branch="main",
+                pushed=dict(self.PUSHED),
+                tags=dict(self.TAGS),
+            )
         if refs is None:
-            refs = {("demo", "heads"): dict(self.PUSHED),
-                    ("demo", "tags"): dict(self.TAGS)}
+            refs = {("demo", "heads"): dict(self.PUSHED), ("demo", "tags"): dict(self.TAGS)}
         client = self._client(repo=repo, refs=refs)
         client.push_local.return_value = wiring
         transport = MagicMock(protocol="ssh")
         transport.persistent_url.side_effect = lambda o, r: f"git@github.com:{o}/{r}.git"
         code, _, client, sleep = self._run(
-            repo_plan=self._repo_plan(), client=client,
-            source=("push", path), argv_extra=argv_extra,
+            repo_plan=self._repo_plan(),
+            client=client,
+            source=("push", path),
+            argv_extra=argv_extra,
             extra_patches=[
-                patch("gh_safe_repo.commands.create.discover_transport",
-                      return_value=transport),
-                patch("gh_safe_repo.commands.create.run_preflight_scan_local",
-                      return_value=ScanDecision(proceed=True)),
+                patch("gh_safe_repo.commands.create.discover_transport", return_value=transport),
+                patch(
+                    "gh_safe_repo.commands.create.run_preflight_scan_local",
+                    return_value=ScanDecision(proceed=True),
+                ),
             ],
         )
         captured = capsys.readouterr()
@@ -2400,8 +2919,13 @@ class TestCreateVerification:
     def test_local_all_verified_exits_0(self, tmp_path, capsys, hermetic_git):
         code, out, err, client, sleep = self._run_local(capsys, self._local_repo(tmp_path))
         assert code == 0, out + err
-        for row in ("✓ code/branches", "✓ code/tags", "✓ repo/default_branch",
-                    "✓ local/origin", "✓ local/tracking"):
+        for row in (
+            "✓ code/branches",
+            "✓ code/tags",
+            "✓ repo/default_branch",
+            "✓ local/origin",
+            "✓ local/tracking",
+        ):
             assert row in out
         assert "Repository created successfully!" in out
         assert "main tracks origin/main" in out
@@ -2409,26 +2933,29 @@ class TestCreateVerification:
         sleep.assert_not_called()
         # Remote refs come from the API, for the new repo only.
         assert {c.args for c in client.matching_refs.call_args_list} == {
-            ("alice", "demo", "heads"), ("alice", "demo", "tags"),
+            ("alice", "demo", "heads"),
+            ("alice", "demo", "tags"),
         }
 
     def test_local_missing_branch_exits_1_with_recovery(self, tmp_path, capsys, hermetic_git):
         refs = {("demo", "heads"): {"main": "a1"}, ("demo", "tags"): dict(self.TAGS)}
         code, out, _, _, sleep = self._run_local(
-            capsys, self._local_repo(tmp_path), refs=refs,
+            capsys,
+            self._local_repo(tmp_path),
+            refs=refs,
         )
         assert code == 1
         assert "✗ code/branches" in out
         assert "'dev': None" in out
         assert "Failed" in out and "Repository created successfully!" not in out
-        assert (f"git push {self.URL} 'refs/heads/*:refs/heads/*' "
-                "'refs/tags/*:refs/tags/*'") in out
+        assert (
+            f"git push {self.URL} 'refs/heads/*:refs/heads/*' " "'refs/tags/*:refs/tags/*'"
+        ) in out
         assert "gh-safe-repo fix alice/demo --yes" in out
         assert sleep.call_count == 3  # eventual consistency: retried first
 
     def test_local_sha_mismatch_exits_1(self, tmp_path, capsys, hermetic_git):
-        refs = {("demo", "heads"): {"main": "a1", "dev": "XX"},
-                ("demo", "tags"): dict(self.TAGS)}
+        refs = {("demo", "heads"): {"main": "a1", "dev": "XX"}, ("demo", "tags"): dict(self.TAGS)}
         code, out, _, _, _ = self._run_local(capsys, self._local_repo(tmp_path), refs=refs)
         assert code == 1
         assert "✗ code/branches" in out
@@ -2441,7 +2968,9 @@ class TestCreateVerification:
 
     def test_local_wrong_default_branch_exits_3(self, tmp_path, capsys, hermetic_git):
         code, out, _, _, _ = self._run_local(
-            capsys, self._local_repo(tmp_path), repo={"default_branch": "dev"},
+            capsys,
+            self._local_repo(tmp_path),
+            repo={"default_branch": "dev"},
         )
         assert code == 3
         assert "✗ repo/default_branch: expected 'main', GitHub has 'dev'" in out
@@ -2464,13 +2993,17 @@ class TestCreateVerification:
         assert "Done with problems" not in out
 
     def test_local_foreign_origin_left_alone_warns_and_exits_0(
-            self, tmp_path, capsys, hermetic_git):
+        self, tmp_path, capsys, hermetic_git
+    ):
         other = "git@example.com:x/y.git"
         path = self._local_repo(tmp_path, wired=False, origin=other)
         wiring = LocalWiring(
-            branch="main", error=f"'origin' already points at {other}; left unchanged",
-            foreign_origin=other, default_branch="main",
-            pushed=dict(self.PUSHED), tags=dict(self.TAGS),
+            branch="main",
+            error=f"'origin' already points at {other}; left unchanged",
+            foreign_origin=other,
+            default_branch="main",
+            pushed=dict(self.PUSHED),
+            tags=dict(self.TAGS),
         )
         code, out, err, _, _ = self._run_local(capsys, path, wiring=wiring)
         assert code == 0
@@ -2486,7 +3019,9 @@ class TestCreateVerification:
         boom = APIError("GET .../matching-refs/heads/ returned 502", status_code=502)
         refs = {("demo", "heads"): boom, ("demo", "tags"): boom}
         code, out, err, _, sleep = self._run_local(
-            capsys, self._local_repo(tmp_path), refs=refs,
+            capsys,
+            self._local_repo(tmp_path),
+            refs=refs,
         )
         assert code == 0
         assert "? code/branches" in out and "? code/tags" in out
@@ -2510,10 +3045,13 @@ class TestCreateVerification:
         assert "Verified" in err
 
     def test_local_without_tags_reads_no_tags(self, tmp_path, capsys, hermetic_git):
-        wiring = LocalWiring(branch="main", origin=True, tracking=True,
-                             default_branch="main", pushed={"main": "a1"})
+        wiring = LocalWiring(
+            branch="main", origin=True, tracking=True, default_branch="main", pushed={"main": "a1"}
+        )
         code, out, _, client, _ = self._run_local(
-            capsys, self._local_repo(tmp_path), wiring=wiring,
+            capsys,
+            self._local_repo(tmp_path),
+            wiring=wiring,
             refs={("demo", "heads"): {"main": "a1"}},
         )
         assert code == 0
@@ -2527,42 +3065,54 @@ class TestCreateVerification:
         transport = MagicMock()
         transport.persistent_url.side_effect = lambda o, r: f"git@github.com:{o}/{r}.git"
         code, _, client, _ = self._run(
-            repo_plan=self._repo_plan(), client=client,
+            repo_plan=self._repo_plan(),
+            client=client,
             source=("copy", "alice/src"),
             extra_patches=[
-                patch("gh_safe_repo.commands.create.discover_transport",
-                      return_value=transport),
-                patch("gh_safe_repo.commands.create.run_preflight_scan",
-                      return_value=ScanDecision(proceed=True)),
+                patch("gh_safe_repo.commands.create.discover_transport", return_value=transport),
+                patch(
+                    "gh_safe_repo.commands.create.run_preflight_scan",
+                    return_value=ScanDecision(proceed=True),
+                ),
             ],
         )
         return code, capsys.readouterr().out, client
 
     def test_from_compares_destination_with_source(self, capsys):
-        refs = {("src", "heads"): {"main": "a1", "dev": "b2"},
-                ("src", "tags"): {"v1": "t1"},
-                ("demo", "heads"): {"main": "a1", "dev": "b2"},
-                ("demo", "tags"): {"v1": "t1"}}
+        refs = {
+            ("src", "heads"): {"main": "a1", "dev": "b2"},
+            ("src", "tags"): {"v1": "t1"},
+            ("demo", "heads"): {"main": "a1", "dev": "b2"},
+            ("demo", "tags"): {"v1": "t1"},
+        }
         code, out, client = self._run_from_refs(capsys, refs)
         assert code == 0
         assert "✓ code/branches" in out and "✓ code/tags" in out
         assert "✓ repo/default_branch" in out
         # The source's default branch is set explicitly after the mirror.
         client.copy_repo.assert_called_once_with(
-            source_owner="alice", source_repo="src",
-            dest_owner="alice", dest_repo="demo", default_branch="main")
+            source_owner="alice",
+            source_repo="src",
+            dest_owner="alice",
+            dest_repo="demo",
+            default_branch="main",
+        )
 
     def test_from_missing_ref_exits_1(self, capsys):
-        refs = {("src", "heads"): {"main": "a1", "dev": "b2"},
-                ("src", "tags"): {"v1": "t1"},
-                ("demo", "heads"): {"main": "a1", "dev": "b2"},
-                ("demo", "tags"): {}}
+        refs = {
+            ("src", "heads"): {"main": "a1", "dev": "b2"},
+            ("src", "tags"): {"v1": "t1"},
+            ("demo", "heads"): {"main": "a1", "dev": "b2"},
+            ("demo", "tags"): {},
+        }
         code, out, _ = self._run_from_refs(capsys, refs)
         assert code == 1
         assert "✗ code/tags" in out
-        assert ("Copy it again: git clone --bare git@github.com:alice/src.git demo.git && "
-                "git -C demo.git push git@github.com:alice/demo.git "
-                "'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'") in out
+        assert (
+            "Copy it again: git clone --bare git@github.com:alice/src.git demo.git && "
+            "git -C demo.git push git@github.com:alice/demo.git "
+            "'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*'"
+        ) in out
         assert "--mirror" not in out
 
     def test_from_wrong_default_branch_exits_3(self, capsys):
@@ -2575,40 +3125,48 @@ class TestCreateVerification:
         GitHubClient.copy_repo bound to the mock client: only git
         subprocesses and the API are mocked (#168)."""
         client = self._client()
-        transport = GitTransport(protocol="https", source_dir="/tmp/x",
-                                 ssh_command=None, has_credential_helper=True)
-        client.copy_repo.side_effect = (
-            lambda *a, **kw: GitHubClient.copy_repo(client, *a, **kw)
+        transport = GitTransport(
+            protocol="https", source_dir="/tmp/x", ssh_command=None, has_credential_helper=True
         )
+        client.copy_repo.side_effect = lambda *a, **kw: GitHubClient.copy_repo(client, *a, **kw)
         client._require_transport.side_effect = lambda: client.transport
         client.repo_path.side_effect = GitHubClient.repo_path
         client.call_api.return_value = (200, "{}")
-        with patch("gh_safe_repo.git_transport.subprocess.run",
-                   return_value=MagicMock(returncode=0, stdout="", stderr="")) as run:
+        with patch(
+            "gh_safe_repo.git_transport.subprocess.run",
+            return_value=MagicMock(returncode=0, stdout="", stderr=""),
+        ) as run:
             code, _, client, _ = self._run(
-                repo_plan=self._repo_plan(), client=client,
+                repo_plan=self._repo_plan(),
+                client=client,
                 source=("copy", source),
                 extra_patches=[
-                    patch("gh_safe_repo.commands.create.discover_transport",
-                          return_value=transport),
+                    patch(
+                        "gh_safe_repo.commands.create.discover_transport", return_value=transport
+                    ),
                     patch.object(GitTransport, "preflight"),
-                    patch("gh_safe_repo.commands.create.run_preflight_scan",
-                          return_value=ScanDecision(proceed=True)),
+                    patch(
+                        "gh_safe_repo.commands.create.run_preflight_scan",
+                        return_value=ScanDecision(proceed=True),
+                    ),
                 ],
             )
         capsys.readouterr()
         cmds = [c.args[0] for c in run.call_args_list]
         clone = next(c for c in cmds if "clone" in c and "--bare" in c)
         set_url = next(c for c in cmds if "set-url" in c)
-        patches = [c for c in client.call_api.call_args_list
-                   if c.args[:1] == ("PATCH",)
-                   and c.args[2:3] == ({"default_branch": "main"},)]
+        patches = [
+            c
+            for c in client.call_api.call_args_list
+            if c.args[:1] == ("PATCH",) and c.args[2:3] == ({"default_branch": "main"},)
+        ]
         return code, clone, set_url, patches, cmds
 
     def test_copy_distinct_owners_pushes_to_destination(self, capsys):
         """#168: `copy some-org/src alice/demo` must not push to some-org/demo."""
         code, clone, set_url, patches, cmds = self._run_copy_real_client_method(
-            capsys, "some-org/src")
+            capsys, "some-org/src"
+        )
         assert code == 0
         assert "https://github.com/some-org/src.git" in clone
         assert set_url[-1] == "https://github.com/alice/demo.git"
@@ -2618,8 +3176,7 @@ class TestCreateVerification:
     def test_copy_case_differing_source_owner_pushes_canonical(self, capsys):
         """The destination uses the canonical login (ctx.owner), not the
         source owner's spelling."""
-        code, clone, set_url, patches, _ = self._run_copy_real_client_method(
-            capsys, "ALICE/src")
+        code, clone, set_url, patches, _ = self._run_copy_real_client_method(capsys, "ALICE/src")
         assert code == 0
         assert "https://github.com/ALICE/src.git" in clone
         assert set_url[-1] == "https://github.com/alice/demo.git"
@@ -2633,20 +3190,32 @@ class TestConfirmationPromptUnattended:
     --yes. A real "n" stays exit 0. Piped answers are honoured.
     """
 
-    PLUGINS = ["RepositoryPlugin", "ActionsPlugin", "BranchProtectionPlugin",
-               "SecurityPlugin", "TagProtectionPlugin", "ReleasesPlugin"]
+    PLUGINS = [
+        "RepositoryPlugin",
+        "ActionsPlugin",
+        "BranchProtectionPlugin",
+        "SecurityPlugin",
+        "TagProtectionPlugin",
+        "ReleasesPlugin",
+    ]
 
     @staticmethod
     def _work():
         p = Plan()
-        p.add(Change(
-            type=ChangeType.UPDATE, category=ChangeCategory.SECURITY,
-            key="dependabot_alerts", old=False, new=True,
-        ))
+        p.add(
+            Change(
+                type=ChangeType.UPDATE,
+                category=ChangeCategory.SECURITY,
+                key="dependabot_alerts",
+                old=False,
+                new=True,
+            )
+        )
         return p
 
     def _input(self, answer):
         """builtins.input stand-in: echo the prompt (like input does), then answer."""
+
         def fake(prompt):
             print(prompt, end="")
             if isinstance(answer, BaseException) or (
@@ -2654,6 +3223,7 @@ class TestConfirmationPromptUnattended:
             ):
                 raise answer
             return answer
+
         return fake
 
     def _run_fix(self, answer, argv_extra=()):
@@ -2672,13 +3242,18 @@ class TestConfirmationPromptUnattended:
             client = MagicMock()
             client.get_repo_data.return_value = dict(TestFixVerification.REPO)
             argv = ["gh-safe-repo", "fix", "alice/demo", *argv_extra]
-            with patch("sys.argv", argv), \
-                 patch("gh_safe_repo.commands.fix.build_context") as ctx, \
-                 patch_verify_sleep(), \
-                 patch("builtins.input", side_effect=self._input(answer)) as inp:
+            with (
+                patch("sys.argv", argv),
+                patch("gh_safe_repo.commands.fix.build_context") as ctx,
+                patch_verify_sleep(),
+                patch("builtins.input", side_effect=self._input(answer)) as inp,
+            ):
                 ctx.return_value = MagicMock(
-                    client=client, owner="alice", plan_name="free",
-                    is_paid_plan=False, config=make_config(),
+                    client=client,
+                    owner="alice",
+                    plan_name="free",
+                    is_paid_plan=False,
+                    config=make_config(),
                 )
                 try:
                     main()
@@ -2695,23 +3270,29 @@ class TestConfirmationPromptUnattended:
         transport = MagicMock()
         client = MagicMock()
         client.transport = transport
-        argv = ["gh-safe-repo", "push", str(tmp_path), "alice/my-repo",
-                *argv_extra]
-        with patch("sys.argv", argv), \
-             patch("gh_safe_repo.commands.create.build_context") as ctx, \
-             patch("gh_safe_repo.commands.create.discover_transport", return_value=transport), \
-             patch("gh_safe_repo.commands.create.check_repo_exists", return_value=False), \
-             patch("gh_safe_repo.commands.create.run_preflight_scan_local",
-                   return_value=ScanDecision(proceed=True)), \
-             patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo, \
-             patch("gh_safe_repo.commands.create.ActionsPlugin"), \
-             patch("gh_safe_repo.commands.create.BranchProtectionPlugin"), \
-             patch("gh_safe_repo.commands.create.SecurityPlugin"), \
-             patch("gh_safe_repo.commands.create.TagProtectionPlugin"), \
-             patch("builtins.input", side_effect=self._input(answer)) as inp:
+        argv = ["gh-safe-repo", "push", str(tmp_path), "alice/my-repo", *argv_extra]
+        with (
+            patch("sys.argv", argv),
+            patch("gh_safe_repo.commands.create.build_context") as ctx,
+            patch("gh_safe_repo.commands.create.discover_transport", return_value=transport),
+            patch("gh_safe_repo.commands.create.check_repo_exists", return_value=False),
+            patch(
+                "gh_safe_repo.commands.create.run_preflight_scan_local",
+                return_value=ScanDecision(proceed=True),
+            ),
+            patch("gh_safe_repo.commands.create.RepositoryPlugin") as MockRepo,
+            patch("gh_safe_repo.commands.create.ActionsPlugin"),
+            patch("gh_safe_repo.commands.create.BranchProtectionPlugin"),
+            patch("gh_safe_repo.commands.create.SecurityPlugin"),
+            patch("gh_safe_repo.commands.create.TagProtectionPlugin"),
+            patch("builtins.input", side_effect=self._input(answer)) as inp,
+        ):
             ctx.return_value = MagicMock(
-                client=client, owner="alice", plan_name="free",
-                is_paid_plan=False, config=make_config(),
+                client=client,
+                owner="alice",
+                plan_name="free",
+                is_paid_plan=False,
+                config=make_config(),
             )
             try:
                 main()
@@ -2811,6 +3392,7 @@ class TestVersion:
     @pytest.mark.parametrize("flag", ["-v", "--version"])
     def test_prints_version_and_exits_0(self, flag, capsys):
         from gh_safe_repo import __version__
+
         with pytest.raises(SystemExit) as exc_info:
             build_parser().parse_args([flag])
         assert exc_info.value.code == 0
@@ -2821,12 +3403,14 @@ class TestVersion:
         import re
         from pathlib import Path
         from gh_safe_repo import __version__
+
         pyproject = Path(__file__).resolve().parent.parent / "pyproject.toml"
         m = re.search(r'^version\s*=\s*"([^"]+)"', pyproject.read_text(), re.M)
         assert m and __version__ == m.group(1)
 
     def test_shown_in_help(self):
         from gh_safe_repo import __version__
+
         help_text = build_parser().format_help()
         assert f"gh-safe-repo {__version__} — " in help_text
         assert "-v, --version" in help_text
@@ -2854,13 +3438,15 @@ class TestPushSourceWithoutCommits:
 
     def _run_push(self, path, capsys, *extra):
         argv = ["gh-safe-repo", "push", str(path), "alice/my-repo", *extra]
-        with patch("sys.argv", argv), \
-             patch("gh_safe_repo.commands.create.build_context") as ctx, \
-             patch("gh_safe_repo.commands.create.discover_transport") as discover, \
-             patch("gh_safe_repo.commands.create.check_repo_exists") as exists, \
-             patch("gh_safe_repo.commands.create.run_preflight_scan_local") as scan_local, \
-             patch("gh_safe_repo.commands.create.SecurityScanner") as scanner, \
-             patch("gh_safe_repo.commands.create.RepositoryPlugin") as repo_plugin:
+        with (
+            patch("sys.argv", argv),
+            patch("gh_safe_repo.commands.create.build_context") as ctx,
+            patch("gh_safe_repo.commands.create.discover_transport") as discover,
+            patch("gh_safe_repo.commands.create.check_repo_exists") as exists,
+            patch("gh_safe_repo.commands.create.run_preflight_scan_local") as scan_local,
+            patch("gh_safe_repo.commands.create.SecurityScanner") as scanner,
+            patch("gh_safe_repo.commands.create.RepositoryPlugin") as repo_plugin,
+        ):
             with pytest.raises(SystemExit) as exc:
                 main()
         # Nothing ran: no auth or API call, no scan, no repo.
@@ -2942,12 +3528,15 @@ class TestNothingPushedIsNotSuccess:
         transport = MagicMock(protocol="ssh")
         transport.persistent_url.side_effect = lambda o, r: f"git@github.com:{o}/{r}.git"
         code, _, _, _ = helper._run(
-            repo_plan=helper._repo_plan(), client=client, source=("push", path),
+            repo_plan=helper._repo_plan(),
+            client=client,
+            source=("push", path),
             extra_patches=[
-                patch("gh_safe_repo.commands.create.discover_transport",
-                      return_value=transport),
-                patch("gh_safe_repo.commands.create.run_preflight_scan_local",
-                      return_value=ScanDecision(proceed=True)),
+                patch("gh_safe_repo.commands.create.discover_transport", return_value=transport),
+                patch(
+                    "gh_safe_repo.commands.create.run_preflight_scan_local",
+                    return_value=ScanDecision(proceed=True),
+                ),
                 *extra_patches,
             ],
         )
@@ -2965,10 +3554,17 @@ class TestNothingPushedIsNotSuccess:
         """The source lost its commits between validation and verification
         (or validation could not tell): "push it again" cannot work."""
         from gh_safe_repo.local_repo import HAS_BRANCHES, NO_COMMITS
-        code, out, _, _ = self._run_empty_push(tmp_path, capsys, extra_patches=[
-            patch("gh_safe_repo.commands.create.branch_state",
-                  side_effect=[HAS_BRANCHES, NO_COMMITS]),
-        ])
+
+        code, out, _, _ = self._run_empty_push(
+            tmp_path,
+            capsys,
+            extra_patches=[
+                patch(
+                    "gh_safe_repo.commands.create.branch_state",
+                    side_effect=[HAS_BRANCHES, NO_COMMITS],
+                ),
+            ],
+        )
         assert code == 1
         assert "Nothing was pushed because" in out
         assert 'git commit -m "Initial commit"' in out
@@ -2983,7 +3579,8 @@ class TestCopySourceNotAccessible:
         helper = TestCreateVerification()
         client = helper._client()
         code, mocks, client, _ = helper._run(
-            client=client, source=("copy", "bob/private-src"),
+            client=client,
+            source=("copy", "bob/private-src"),
             extra_patches=[patch("gh_safe_repo.commands.create.discover_transport")],
         )
         err = capsys.readouterr().err
@@ -3004,12 +3601,16 @@ class TestCopyFromEmptySource:
     def _run_copy(self, capsys, refs):
         helper = TestCreateVerification()
         client = helper._client(refs=refs)
-        scan = patch("gh_safe_repo.commands.create.run_preflight_scan",
-                     return_value=ScanDecision(proceed=True))
+        scan = patch(
+            "gh_safe_repo.commands.create.run_preflight_scan",
+            return_value=ScanDecision(proceed=True),
+        )
         code, mocks, client, _ = helper._run(
-            client=client, source=("copy", "alice/src"),
+            client=client,
+            source=("copy", "alice/src"),
             extra_patches=[
-                patch("gh_safe_repo.commands.create.discover_transport"), scan,
+                patch("gh_safe_repo.commands.create.discover_transport"),
+                scan,
             ],
         )
         captured = capsys.readouterr()
@@ -3017,7 +3618,8 @@ class TestCopyFromEmptySource:
 
     def test_empty_source_exits_1_before_creating(self, capsys):
         code, out, err, mocks, client = self._run_copy(
-            capsys, {("src", "heads"): {}},
+            capsys,
+            {("src", "heads"): {}},
         )
         assert code == 1
         assert "Source repo 'alice/src' has no branches" in err
@@ -3040,7 +3642,9 @@ class TestCopyFromEmptySource:
         helper = TestCreateVerification()
         client = helper._client(refs={("src", "heads"): {}})
         code, _, client, _ = helper._run(
-            client=client, source=("copy", "alice/src"), argv_extra=["--dry-run"],
+            client=client,
+            source=("copy", "alice/src"),
+            argv_extra=["--dry-run"],
         )
         assert code == 0
         client.matching_refs.assert_not_called()
@@ -3050,8 +3654,14 @@ class TestScanRepoWithoutCommits:
     """`scan` says when it had (next to) nothing to read (#134)."""
 
     def _scan(self, path, capsys, *extra):
-        argv = ["gh-safe-repo", "scan", str(path), *extra,
-                "--config", _write_scan_config(path, "off")]
+        argv = [
+            "gh-safe-repo",
+            "scan",
+            str(path),
+            *extra,
+            "--config",
+            _write_scan_config(path, "off"),
+        ]
         with patch("sys.argv", argv), pytest.raises(SystemExit) as exc:
             main()
         captured = capsys.readouterr()

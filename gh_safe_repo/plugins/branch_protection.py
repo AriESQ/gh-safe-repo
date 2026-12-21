@@ -42,8 +42,17 @@ class BranchProtectionPlugin(BasePlugin):
     section = "branch_protection"
     github_defaults = GITHUB_DEFAULTS
 
-    def __init__(self, client, owner, repo, config, is_public=False, is_paid_plan=False,
-                 branches=None, migrate=False):
+    def __init__(
+        self,
+        client,
+        owner,
+        repo,
+        config,
+        is_public=False,
+        is_paid_plan=False,
+        branches=None,
+        migrate=False,
+    ):
         super().__init__(client, owner, repo, config)
         self.is_public = is_public
         self.is_paid_plan = is_paid_plan
@@ -85,16 +94,14 @@ class BranchProtectionPlugin(BasePlugin):
                 detail = self._fetch_ruleset_detail()
                 if detail is None or not ruleset_enforced(detail):
                     return []
-                include = (
-                    (detail.get("conditions") or {}).get("ref_name") or {}
-                ).get("include") or []
+                include = ((detail.get("conditions") or {}).get("ref_name") or {}).get(
+                    "include"
+                ) or []
                 prefix = "refs/heads/"
-                return [r[len(prefix):] if r.startswith(prefix) else r for r in include]
+                return [r[len(prefix) :] if r.startswith(prefix) else r for r in include]
             covered = []
             for branch in self.branches:
-                path = self.client.repo_path(
-                    self.owner, self.repo, f"branches/{branch}/protection"
-                )
+                path = self.client.repo_path(self.owner, self.repo, f"branches/{branch}/protection")
                 status, _ = self.client.call_api("GET", path)
                 if status == 200:
                     covered.append(branch)
@@ -117,9 +124,7 @@ class BranchProtectionPlugin(BasePlugin):
         SKIPs on plan-availability grounds in that case anyway.
         """
         for branch in self.branches:
-            path = self.client.repo_path(
-                self.owner, self.repo, f"branches/{branch}/protection"
-            )
+            path = self.client.repo_path(self.owner, self.repo, f"branches/{branch}/protection")
             status, _ = self.client.call_api("GET", path)
             if status == 200:
                 return True
@@ -165,9 +170,7 @@ class BranchProtectionPlugin(BasePlugin):
         rpr = data.get("required_pull_request_reviews")
         if rpr is not None:
             result["require_pull_request"] = True
-            result["required_approving_reviews"] = rpr.get(
-                "required_approving_review_count", 0
-            )
+            result["required_approving_reviews"] = rpr.get("required_approving_review_count", 0)
             result["dismiss_stale_reviews"] = rpr.get("dismiss_stale_reviews", False)
         else:
             result["require_pull_request"] = False
@@ -207,12 +210,8 @@ class BranchProtectionPlugin(BasePlugin):
         if pr is not None:
             params = pr.get("parameters", {})
             result["require_pull_request"] = True
-            result["required_approving_reviews"] = params.get(
-                "required_approving_review_count", 0
-            )
-            result["dismiss_stale_reviews"] = params.get(
-                "dismiss_stale_reviews_on_push", False
-            )
+            result["required_approving_reviews"] = params.get("required_approving_review_count", 0)
+            result["dismiss_stale_reviews"] = params.get("dismiss_stale_reviews_on_push", False)
             result["require_conversation_resolution"] = params.get(
                 "required_review_thread_resolution", False
             )
@@ -225,8 +224,7 @@ class BranchProtectionPlugin(BasePlugin):
         # enforce_admins=False is expressed as a RepositoryRole(Admin, id=5) bypass.
         bypass = detail.get("bypass_actors", [])
         admin_bypass = any(
-            a.get("actor_type") == "RepositoryRole" and a.get("actor_id") == 5
-            for a in bypass
+            a.get("actor_type") == "RepositoryRole" and a.get("actor_id") == 5 for a in bypass
         )
         result["enforce_admins"] = not admin_bypass
 
@@ -275,27 +273,31 @@ class BranchProtectionPlugin(BasePlugin):
         plan = Plan()
 
         if not self.is_public and not self.is_paid_plan:
-            plan.add(Change(
-                type=ChangeType.SKIP,
-                category=ChangeCategory.BRANCH_PROTECTION,
-                key="branch_protection",
-                reason="Branch protection requires a public repo or paid GitHub plan",
-            ))
+            plan.add(
+                Change(
+                    type=ChangeType.SKIP,
+                    category=ChangeCategory.BRANCH_PROTECTION,
+                    key="branch_protection",
+                    reason="Branch protection requires a public repo or paid GitHub plan",
+                )
+            )
             return plan
 
         # Migration gate: never silently convert classic protection to a ruleset.
         if self._use_rulesets() and self._classic_present and not self.migrate:
-            plan.add(Change(
-                type=ChangeType.SKIP,
-                category=ChangeCategory.BRANCH_PROTECTION,
-                key="branch_protection",
-                reason=(
-                    "Existing classic branch protection detected. Re-run with "
-                    "--migrate-branch-protection to migrate it to a ruleset "
-                    "(classic-only rules such as required_status_checks and push "
-                    "restrictions have no ruleset equivalent and will be dropped)."
-                ),
-            ))
+            plan.add(
+                Change(
+                    type=ChangeType.SKIP,
+                    category=ChangeCategory.BRANCH_PROTECTION,
+                    key="branch_protection",
+                    reason=(
+                        "Existing classic branch protection detected. Re-run with "
+                        "--migrate-branch-protection to migrate it to a ruleset "
+                        "(classic-only rules such as required_status_checks and push "
+                        "restrictions have no ruleset equivalent and will be dropped)."
+                    ),
+                )
+            )
             return plan
 
         desired = self._desired()
@@ -304,32 +306,42 @@ class BranchProtectionPlugin(BasePlugin):
 
         # Show which branches will be protected (create mode only)
         if not is_audit:
-            plan.add(Change(
-                type=ChangeType.ADD,
-                category=ChangeCategory.BRANCH_PROTECTION,
-                key="protected_branches",
-                new=", ".join(self.branches),
-            ))
+            plan.add(
+                Change(
+                    type=ChangeType.ADD,
+                    category=ChangeCategory.BRANCH_PROTECTION,
+                    key="protected_branches",
+                    new=", ".join(self.branches),
+                )
+            )
 
         for key, desired_val in desired.items():
             current_val = baseline.get(key)
             if current_val is None:
                 continue
             if desired_val != current_val:
-                plan.add(self.annotate(Change(
-                    type=ChangeType.UPDATE if is_audit else ChangeType.ADD,
-                    category=ChangeCategory.BRANCH_PROTECTION,
-                    key=key,
-                    old=current_val if is_audit else None,
-                    new=desired_val,
-                )))
+                plan.add(
+                    self.annotate(
+                        Change(
+                            type=ChangeType.UPDATE if is_audit else ChangeType.ADD,
+                            category=ChangeCategory.BRANCH_PROTECTION,
+                            key=key,
+                            old=current_val if is_audit else None,
+                            new=desired_val,
+                        )
+                    )
+                )
             elif is_audit:
-                plan.add(self.annotate(Change(
-                    type=ChangeType.SKIP,
-                    category=ChangeCategory.BRANCH_PROTECTION,
-                    key=key,
-                    reason="Already at desired value",
-                )))
+                plan.add(
+                    self.annotate(
+                        Change(
+                            type=ChangeType.SKIP,
+                            category=ChangeCategory.BRANCH_PROTECTION,
+                            key=key,
+                            reason="Already at desired value",
+                        )
+                    )
+                )
 
         return plan
 
@@ -337,8 +349,7 @@ class BranchProtectionPlugin(BasePlugin):
 
     def apply(self, plan: Plan) -> None:
         bp_changes = [
-            c for c in plan.actionable_changes
-            if c.category == ChangeCategory.BRANCH_PROTECTION
+            c for c in plan.actionable_changes if c.category == ChangeCategory.BRANCH_PROTECTION
         ]
         if not bp_changes:
             return
@@ -414,24 +425,30 @@ class BranchProtectionPlugin(BasePlugin):
         if not desired["allow_deletions"]:
             rules.append({"type": "deletion"})
         if desired["require_pull_request"]:
-            rules.append({
-                "type": "pull_request",
-                "parameters": {
-                    "required_approving_review_count": desired["required_approving_reviews"],
-                    "dismiss_stale_reviews_on_push": desired["dismiss_stale_reviews"],
-                    "require_code_owner_review": False,
-                    "require_last_push_approval": False,
-                    "required_review_thread_resolution": desired["require_conversation_resolution"],
-                },
-            })
+            rules.append(
+                {
+                    "type": "pull_request",
+                    "parameters": {
+                        "required_approving_review_count": desired["required_approving_reviews"],
+                        "dismiss_stale_reviews_on_push": desired["dismiss_stale_reviews"],
+                        "require_code_owner_review": False,
+                        "require_last_push_approval": False,
+                        "required_review_thread_resolution": desired[
+                            "require_conversation_resolution"
+                        ],
+                    },
+                }
+            )
         # enforce_admins=False → allow repo Admin role (id=5) to bypass
         bypass_actors = []
         if not desired["enforce_admins"]:
-            bypass_actors.append({
-                "actor_id": 5,
-                "actor_type": "RepositoryRole",
-                "bypass_mode": "always",
-            })
+            bypass_actors.append(
+                {
+                    "actor_id": 5,
+                    "actor_type": "RepositoryRole",
+                    "bypass_mode": "always",
+                }
+            )
         return {
             "name": RULESET_NAME,
             "target": "branch",
@@ -449,15 +466,21 @@ class BranchProtectionPlugin(BasePlugin):
     def _desired(self) -> dict:
         c = self.config
         return {
-            "require_pull_request": c.getbool("branch_protection", "require_pull_request", fallback=True),
+            "require_pull_request": c.getbool(
+                "branch_protection", "require_pull_request", fallback=True
+            ),
             "required_approving_reviews": int(
                 c.get("branch_protection", "required_approving_reviews", fallback="1")
             ),
-            "dismiss_stale_reviews": c.getbool("branch_protection", "dismiss_stale_reviews", fallback=True),
+            "dismiss_stale_reviews": c.getbool(
+                "branch_protection", "dismiss_stale_reviews", fallback=True
+            ),
             "require_conversation_resolution": c.getbool(
                 "branch_protection", "require_conversation_resolution", fallback=True
             ),
             "enforce_admins": c.getbool("branch_protection", "enforce_admins", fallback=False),
-            "allow_force_pushes": c.getbool("branch_protection", "allow_force_pushes", fallback=False),
+            "allow_force_pushes": c.getbool(
+                "branch_protection", "allow_force_pushes", fallback=False
+            ),
             "allow_deletions": c.getbool("branch_protection", "allow_deletions", fallback=False),
         }

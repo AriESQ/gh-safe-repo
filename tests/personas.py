@@ -41,22 +41,26 @@ _GITHUB_URL = re.compile(r"^(?:git@github\.com:|https://(?:[^@/]+@)?github\.com/
 # Env vars that change git or gh behaviour. Cleared before every persona run
 # so the developer's or CI runner's own values never leak in (#137).
 CLEARED_ENV = (
-    "GITHUB_TOKEN", "GH_TOKEN", "GH_HOST", "GH_CONFIG_DIR",
-    "GIT_SSH_COMMAND", "GIT_SSH", "GIT_TERMINAL_PROMPT", "GIT_ASKPASS",
-    "SSH_ASKPASS", "GCM_INTERACTIVE", "GCM_GUI_PROMPT",
+    "GITHUB_TOKEN",
+    "GH_TOKEN",
+    "GH_HOST",
+    "GH_CONFIG_DIR",
+    "GIT_SSH_COMMAND",
+    "GIT_SSH",
+    "GIT_TERMINAL_PROMPT",
+    "GIT_ASKPASS",
+    "SSH_ASKPASS",
+    "GCM_INTERACTIVE",
+    "GCM_GUI_PROMPT",
 )
 
 # What real git / ssh / GitHub print. `{url}` is the URL as git was given it,
 # token included, because older git versions echo it verbatim.
 STDERR = {
     "not_found_ssh": (
-        "ERROR: Repository not found.\n"
-        "fatal: Could not read from remote repository."
+        "ERROR: Repository not found.\n" "fatal: Could not read from remote repository."
     ),
-    "not_found_https": (
-        "remote: Repository not found.\n"
-        "fatal: repository '{url}' not found"
-    ),
+    "not_found_https": ("remote: Repository not found.\n" "fatal: repository '{url}' not found"),
     "publickey": (
         "git@github.com: Permission denied (publickey).\n"
         "fatal: Could not read from remote repository."
@@ -67,10 +71,7 @@ STDERR = {
         "git@github.com: Permission denied (publickey).\n"
         "fatal: Could not read from remote repository."
     ),
-    "host_key": (
-        "Host key verification failed.\n"
-        "fatal: Could not read from remote repository."
-    ),
+    "host_key": ("Host key verification failed.\n" "fatal: Could not read from remote repository."),
     "sso": (
         "ERROR: The '{owner}' organization has enabled or enforced SAML SSO. "
         "To access this repository, you must use the HTTPS remote with a "
@@ -79,8 +80,7 @@ STDERR = {
         "fatal: Could not read from remote repository."
     ),
     "no_username": (
-        "fatal: could not read Username for 'https://github.com': "
-        "terminal prompts disabled"
+        "fatal: could not read Username for 'https://github.com': " "terminal prompts disabled"
     ),
     "auth_failed": (
         "remote: Invalid username or token. Password authentication is not "
@@ -119,32 +119,32 @@ class Persona:
 
     # --- gh CLI
     gh_installed: bool = True
-    gh_token: Optional[str] = "gho_alice_oauth"    # `gh auth token`; None = not logged in
-    gh_protocol: Optional[str] = "ssh"              # hosts.github.com.git_protocol; None = unset
-    installation_token: bool = False                # API token is a GitHub App ghs_ token
+    gh_token: Optional[str] = "gho_alice_oauth"  # `gh auth token`; None = not logged in
+    gh_protocol: Optional[str] = "ssh"  # hosts.github.com.git_protocol; None = unset
+    installation_token: bool = False  # API token is a GitHub App ghs_ token
 
     # --- process environment (GITHUB_TOKEN, GH_TOKEN, ...)
     env: Dict[str, str] = field(default_factory=dict)
 
     # --- git config as `git -C <dir> config` sees it
     ssh_command: Optional[str] = None
-    ssh_command_scope: Optional[str] = None         # includeIf gitdir prefix; None = global
+    ssh_command_scope: Optional[str] = None  # includeIf gitdir prefix; None = global
     credential_helpers: Tuple[str, ...] = ()
 
     # --- gh-safe-repo config
-    transport_mode: Optional[str] = None            # [git_transport] mode; None = unset
+    transport_mode: Optional[str] = None  # [git_transport] mode; None = unset
 
     # --- how GitHub and the local key answer
-    ssh_key_works: bool = True                      # False: no usable key at all
-    ssh_key_needs_command: bool = False             # key signs only via ssh_command (SK, broken agent)
-    helper_state: str = "ok"                        # "ok" | "expired"
+    ssh_key_works: bool = True  # False: no usable key at all
+    ssh_key_needs_command: bool = False  # key signs only via ssh_command (SK, broken agent)
+    helper_state: str = "ok"  # "ok" | "expired"
     token_scopes: Tuple[str, ...] = ("repo",)
-    pushes_workflows: bool = False                  # the pushed code has .github/workflows/*
-    sso_orgs: Tuple[str, ...] = ()                  # orgs enforcing SAML SSO for this key/helper
+    pushes_workflows: bool = False  # the pushed code has .github/workflows/*
+    sso_orgs: Tuple[str, ...] = ()  # orgs enforcing SAML SSO for this key/helper
     # What `ssh -T git@github.com` greets the key as: a login, or
     # "owner/repo" for a deploy key. None = the token's `login`.
     ssh_account: Optional[str] = None
-    repos: Dict[str, dict] = field(default_factory=dict)   # existing "owner/repo" -> repo JSON
+    repos: Dict[str, dict] = field(default_factory=dict)  # existing "owner/repo" -> repo JSON
     # Forced outcomes for the first git connections, in order ("auto" = compute).
     # Keys of STDERR, "ok", or "timeout".
     script: Tuple[str, ...] = ()
@@ -152,8 +152,9 @@ class Persona:
     @property
     def tokens(self) -> set:
         """Every token this persona holds; all are valid for `login`."""
-        return {t for t in (self.gh_token, self.env.get("GITHUB_TOKEN"),
-                            self.env.get("GH_TOKEN")) if t}
+        return {
+            t for t in (self.gh_token, self.env.get("GITHUB_TOKEN"), self.env.get("GH_TOKEN")) if t
+        }
 
 
 @dataclass
@@ -166,9 +167,10 @@ class Call:
 @dataclass
 class NetOp:
     """One git connection to GitHub."""
-    verb: str            # "ls-remote" | "push" | "clone" | "ssh-T"
-    url: str             # for "ssh-T": "git@github.com"
-    cwd: Optional[str]   # the directory git ran in (-C or cwd)
+
+    verb: str  # "ls-remote" | "push" | "clone" | "ssh-T"
+    url: str  # for "ssh-T": "git@github.com"
+    cwd: Optional[str]  # the directory git ran in (-C or cwd)
     env: Dict[str, str]
     outcome: str
 
@@ -186,7 +188,7 @@ def _split_git(argv):
         if argv[i] == "-C":
             cdir = argv[i + 1]
         i += 2
-    return cdir, argv[i], argv[i + 1:]
+    return cdir, argv[i], argv[i + 1 :]
 
 
 def _slug(url):
@@ -235,7 +237,7 @@ class FakeWorld:
         if argv[1:3] == ["config", "get"]:
             if "-h" in argv:
                 return _completed(argv, 0, (self.p.gh_protocol or "") + "\n", "", check)
-            return _completed(argv, 0, "https\n", "", check)   # gh's global default
+            return _completed(argv, 0, "https\n", "", check)  # gh's global default
         if argv[1] == "api":
             return self._gh_api(argv, kwargs, env)
         raise AssertionError(f"persona {self.p.name}: unexpected gh call {argv}")
@@ -298,8 +300,11 @@ class FakeWorld:
         if sub == "ls-remote":
             return self._connect("ls-remote", rest[-1], where, env, argv, kwargs)
         if sub == "push":
-            url = REAL_RUN(["git", "-C", where, "remote", "get-url", "--push", "origin"],
-                           capture_output=True, text=True).stdout.strip()
+            url = REAL_RUN(
+                ["git", "-C", where, "remote", "get-url", "--push", "origin"],
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
             return self._connect("push", url, where, env, argv, kwargs)
         if sub == "clone":
             positional = [a for a in rest if not a.startswith("-")]
@@ -309,10 +314,16 @@ class FakeWorld:
                 if result.returncode:
                     return result
                 bare = "--mirror" in rest or "--bare" in rest
-                REAL_RUN(["git", "init", "-q", *(["--bare"] if bare else []), dest],
-                         check=True, capture_output=True)
-                REAL_RUN(["git", "-C", dest, "remote", "add", "origin", url],
-                         check=True, capture_output=True)
+                REAL_RUN(
+                    ["git", "init", "-q", *(["--bare"] if bare else []), dest],
+                    check=True,
+                    capture_output=True,
+                )
+                REAL_RUN(
+                    ["git", "-C", dest, "remote", "add", "origin", url],
+                    check=True,
+                    capture_output=True,
+                )
                 return result
         if sub == "fetch":
             raise AssertionError(f"persona {self.p.name}: unexpected git fetch {argv}")
@@ -329,8 +340,12 @@ class FakeWorld:
         """
         if argv[0] == "ssh" and argv[1:] == ["-T", "git@github.com"]:
             used = None
-        elif (argv[0] == "sh" and argv[1] == "-c" and len(argv) == 6
-              and argv[4:] == ["-T", "git@github.com"]):
+        elif (
+            argv[0] == "sh"
+            and argv[1] == "-c"
+            and len(argv) == 6
+            and argv[4:] == ["-T", "git@github.com"]
+        ):
             used = argv[3]
         else:
             raise AssertionError(f"persona {self.p.name}: unexpected command {argv}")
@@ -347,12 +362,15 @@ class FakeWorld:
             raise subprocess.TimeoutExpired(argv, kwargs.get("timeout") or 0)
         if outcome == "ok":
             # GitHub's greeting goes to stderr, with exit status 1.
-            greeting = (f"Hi {self.p.ssh_account or self.p.login}! You've successfully "
-                        "authenticated, but GitHub does not provide shell access.")
+            greeting = (
+                f"Hi {self.p.ssh_account or self.p.login}! You've successfully "
+                "authenticated, but GitHub does not provide shell access."
+            )
             return _completed(argv, 1, "", greeting, kwargs.get("check", False))
         # ssh itself prints no `fatal:` lines; those are git's.
-        stderr = "\n".join(line for line in STDERR[outcome].splitlines()
-                           if not line.startswith("fatal:"))
+        stderr = "\n".join(
+            line for line in STDERR[outcome].splitlines() if not line.startswith("fatal:")
+        )
         return _completed(argv, 255, "", stderr, kwargs.get("check", False))
 
     def _in_scope(self, where):
@@ -373,9 +391,12 @@ class FakeWorld:
             return _completed(argv, 0, "", "", kwargs.get("check", False))
         if outcome == "not_found":
             outcome = "not_found_ssh" if url.startswith("git@") else "not_found_https"
-        stderr = STDERR[outcome].format(url=url, owner=_slug(url).split("/")[0],
-                                        slug=_slug(url),
-                                        account=self.p.ssh_account or self.p.login)
+        stderr = STDERR[outcome].format(
+            url=url,
+            owner=_slug(url).split("/")[0],
+            slug=_slug(url),
+            account=self.p.ssh_account or self.p.login,
+        )
         return _completed(argv, 128, "", stderr, kwargs.get("check", False))
 
     def _decide(self, verb, url, env):
@@ -394,13 +415,15 @@ class FakeWorld:
                 gcm = any("manager" in h for h in p.credential_helpers)
                 if gcm and env.get("GCM_INTERACTIVE") != "false":
                     raise AssertionError(
-                        f"persona {p.name}: GCM would open a browser (GCM_INTERACTIVE unset)")
+                        f"persona {p.name}: GCM would open a browser (GCM_INTERACTIVE unset)"
+                    )
                 return "auth_failed"
         else:
             if env.get("GIT_TERMINAL_PROMPT") != "0":
                 raise AssertionError(
                     f"persona {p.name}: git would block on a username prompt "
-                    "(GIT_TERMINAL_PROMPT is not 0)")
+                    "(GIT_TERMINAL_PROMPT is not 0)"
+                )
             return "no_username"
 
         owner = _slug(url).split("/")[0]
@@ -428,7 +451,7 @@ class FakeWorld:
             argv = c.argv
             if argv[:1] == ["git"] and len(argv) > 2 and argv[1] == "-C":
                 argv = ["git"] + argv[3:]
-            if argv[:len(prefix)] == list(prefix):
+            if argv[: len(prefix)] == list(prefix):
                 out.append(c)
         return out
 
@@ -439,7 +462,7 @@ class Outcome:
     out: str
     err: str
     world: FakeWorld
-    created: bool          # RepositoryPlugin.apply ran (the repo would exist on GitHub)
+    created: bool  # RepositoryPlugin.apply ran (the repo would exist on GitHub)
 
     @property
     def text(self):
@@ -481,15 +504,23 @@ def drive(persona, argv, *, tmp_path, monkeypatch, capsys, cwd=None, plan="free"
     ini.write_text("\n".join(lines) + "\n")
 
     world = FakeWorld(persona, plan=plan)
-    yes = [] if argv[0] == "audit" else ["--yes"]    # audit never prompts
+    yes = [] if argv[0] == "audit" else ["--yes"]  # audit never prompts
     mod = "gh_safe_repo.commands.create"
-    plugin_names = ("RepositoryPlugin", "ActionsPlugin", "BranchProtectionPlugin",
-                    "SecurityPlugin", "TagProtectionPlugin", "ReleasesPlugin")
-    patches = [patch("subprocess.run", world),
-               patch(f"{mod}.SecurityScanner", return_value=_stub_scanner()),
-               patch(f"{mod}.actions_usage.plan_warnings", return_value=[]),
-               patch(f"{mod}.verify_create", return_value=Verification()),
-               patch("sys.argv", ["gh-safe-repo", *argv, *yes, "--config", str(ini)])]
+    plugin_names = (
+        "RepositoryPlugin",
+        "ActionsPlugin",
+        "BranchProtectionPlugin",
+        "SecurityPlugin",
+        "TagProtectionPlugin",
+        "ReleasesPlugin",
+    )
+    patches = [
+        patch("subprocess.run", world),
+        patch(f"{mod}.SecurityScanner", return_value=_stub_scanner()),
+        patch(f"{mod}.actions_usage.plan_warnings", return_value=[]),
+        patch(f"{mod}.verify_create", return_value=Verification()),
+        patch("sys.argv", ["gh-safe-repo", *argv, *yes, "--config", str(ini)]),
+    ]
     plugins = {name: patch(f"{mod}.{name}") for name in plugin_names}
     for p in patches:
         p.start()
@@ -507,15 +538,29 @@ def drive(persona, argv, *, tmp_path, monkeypatch, capsys, cwd=None, plan="free"
         for p in list(plugins.values()) + patches:
             p.stop()
     captured = capsys.readouterr()
-    return Outcome(code, captured.out, captured.err, world,
-                   created=mocks["RepositoryPlugin"].return_value.apply.called)
+    return Outcome(
+        code,
+        captured.out,
+        captured.err,
+        world,
+        created=mocks["RepositoryPlugin"].return_value.apply.called,
+    )
 
 
 def make_local_repo(path, *, workflows=False):
     """A real git repo at path with one commit on `main`."""
     path.mkdir(parents=True, exist_ok=True)
-    git = ["git", "-C", str(path), "-c", "user.name=t", "-c", "user.email=example@example.com",
-           "-c", "commit.gpgsign=false"]
+    git = [
+        "git",
+        "-C",
+        str(path),
+        "-c",
+        "user.name=t",
+        "-c",
+        "user.email=example@example.com",
+        "-c",
+        "commit.gpgsign=false",
+    ]
     REAL_RUN(["git", "init", "-q", "-b", "main", str(path)], check=True)
     (path / "README.md").write_text("hello\n")
     if workflows:
@@ -528,6 +573,7 @@ def make_local_repo(path, *, workflows=False):
 
 def origin_url(path):
     """The user's repo `origin` after the run (what lands in .git/config)."""
-    r = REAL_RUN(["git", "-C", str(path), "remote", "get-url", "origin"],
-                 capture_output=True, text=True)
+    r = REAL_RUN(
+        ["git", "-C", str(path), "remote", "get-url", "origin"], capture_output=True, text=True
+    )
     return r.stdout.strip() if r.returncode == 0 else None

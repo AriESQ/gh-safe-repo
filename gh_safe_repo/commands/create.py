@@ -111,8 +111,10 @@ def _validate_local_source(arg_path, owner, repo_name, dry_run=False):
         error(f"Source path '{arg_path}' is not a directory")
         sys.exit(2)
     if not is_git_checkout(local_path):
-        error(f"Source path '{arg_path}' is not a git repository "
-              "(run 'git init' and make a first commit)")
+        error(
+            f"Source path '{arg_path}' is not a git repository "
+            "(run 'git init' and make a first commit)"
+        )
         sys.exit(2)
 
     state = branch_state(local_path)
@@ -130,7 +132,7 @@ def _validate_local_source(arg_path, owner, repo_name, dry_run=False):
         lines = [
             "To push this directory, make a first commit, then run push again:",
             f"  git -C {where} add -A",
-            f"  git -C {where} commit -m \"Initial commit\"",
+            f'  git -C {where} commit -m "Initial commit"',
             "      (no files yet? add --allow-empty to the commit)",
             f"  {again}",
             "Or create the empty repository on GitHub first, then clone it:",
@@ -159,7 +161,8 @@ def _local_branch(local_path):
     try:
         result = subprocess.run(
             ["git", "-C", local_path, "symbolic-ref", "--short", "HEAD"],
-            capture_output=True, text=True,
+            capture_output=True,
+            text=True,
         )
     except OSError:
         return None
@@ -175,13 +178,16 @@ def _local_branches(local_path):
     """
     if not is_git_checkout(local_path):
         return [], None
+
     def git(*args):
         try:
-            r = subprocess.run(["git", "-C", local_path, *args],
-                               capture_output=True, text=True, timeout=5)
+            r = subprocess.run(
+                ["git", "-C", local_path, *args], capture_output=True, text=True, timeout=5
+            )
         except (OSError, subprocess.TimeoutExpired):
             return ""
         return r.stdout.strip() if r.returncode == 0 else ""
+
     branches = git("for-each-ref", "--format=%(refname:short)", "refs/heads").splitlines()
     for candidate in (git("config", "init.defaultBranch"), "main", "master"):
         if candidate and candidate in branches:
@@ -242,8 +248,17 @@ def _copy_recovery(src, dest, repo_name, sep=None):
     return sep.join(cmds) if sep else cmds
 
 
-def _code_probes(client, owner, repo_name, *, local_path=None, wiring=None,
-                 from_owner=None, from_repo=None, source_default_branch=None):
+def _code_probes(
+    client,
+    owner,
+    repo_name,
+    *,
+    local_path=None,
+    wiring=None,
+    from_owner=None,
+    from_repo=None,
+    source_default_branch=None,
+):
     """Verification probes for the code `push` / `copy` pushed (#77).
 
     - Fatal (exit 1): every pushed branch and tag is on GitHub at the pushed
@@ -255,22 +270,29 @@ def _code_probes(client, owner, repo_name, *, local_path=None, wiring=None,
     """
     dest = client.transport.persistent_url(owner, repo_name)
     then_fix = (
-        f"then run `gh-safe-repo fix {owner}/{repo_name} --yes` "
-        "(applies branch/tag protection)"
+        f"then run `gh-safe-repo fix {owner}/{repo_name} --yes` " "(applies branch/tag protection)"
     )
     if from_repo:
         src = client.transport.persistent_url(from_owner, from_repo)
         probes = mirrored_ref_probes(
-            client, from_owner, from_repo, owner, repo_name,
+            client,
+            from_owner,
+            from_repo,
+            owner,
+            repo_name,
             remediation=(
-                f"Copy it again: {_copy_recovery(src, dest, repo_name, ' && ')}; "
-                f"{then_fix}."
+                f"Copy it again: {_copy_recovery(src, dest, repo_name, ' && ')}; " f"{then_fix}."
             ),
         )
         if source_default_branch:
-            probes.append(default_branch_probe(
-                client, owner, repo_name, source_default_branch,
-            ))
+            probes.append(
+                default_branch_probe(
+                    client,
+                    owner,
+                    repo_name,
+                    source_default_branch,
+                )
+            )
         return probes
 
     if not isinstance(wiring, LocalWiring):
@@ -282,7 +304,7 @@ def _code_probes(client, owner, repo_name, *, local_path=None, wiring=None,
         remediation = (
             f"Nothing was pushed because {where} has no branch with commits. "
             f"Commit first (cd {where} && git add -A && git commit -m "
-            f"\"Initial commit\"), then `git push -u {dest} <branch>:<branch>`; "
+            f'"Initial commit"), then `git push -u {dest} <branch>:<branch>`; '
             f"{then_fix}."
         )
     elif is_git:
@@ -295,16 +317,28 @@ def _code_probes(client, owner, repo_name, *, local_path=None, wiring=None,
     else:
         remediation = f"No branch reached GitHub: push the code to {dest}; {then_fix}."
     probes = pushed_ref_probes(
-        client, owner, repo_name,
-        branches=wiring.pushed, tags=wiring.tags, remediation=remediation,
+        client,
+        owner,
+        repo_name,
+        branches=wiring.pushed,
+        tags=wiring.tags,
+        remediation=remediation,
     )
     if wiring.default_branch:
-        probes.append(default_branch_probe(
-            client, owner, repo_name, wiring.default_branch,
-        ))
+        probes.append(
+            default_branch_probe(
+                client,
+                owner,
+                repo_name,
+                wiring.default_branch,
+            )
+        )
     if is_git:
         probes += local_wiring_probes(
-            local_path, dest, wiring.branch, foreign_origin=wiring.foreign_origin,
+            local_path,
+            dest,
+            wiring.branch,
+            foreign_origin=wiring.foreign_origin,
         )
     return probes
 
@@ -321,7 +355,10 @@ def run(args):
     local_path = None
     if args.local_path:
         local_path = _validate_local_source(
-            args.local_path, owner, repo_name, dry_run=args.dry_run,
+            args.local_path,
+            owner,
+            repo_name,
+            dry_run=args.dry_run,
         )
 
     ctx = build_context(args, owner, target=f"{owner}/{repo_name}")
@@ -342,9 +379,7 @@ def run(args):
     # clone exists yet — use os.getcwd() since that's what the user's shell-CWD
     # includeIf would have matched for any other git command they ran.
     if (args.local_path or args.from_repo) and not args.dry_run:
-        source_dir = (
-            os.path.abspath(args.local_path) if args.local_path else os.getcwd()
-        )
+        source_dir = os.path.abspath(args.local_path) if args.local_path else os.getcwd()
         try:
             client.transport = discover_transport(
                 source_dir,
@@ -389,10 +424,15 @@ def run(args):
     if args.from_repo and not args.dry_run:
         try:
             if not check_repo_exists(client, from_owner, from_repo):
-                error(credential_message(
-                    ctx.token_label, ctx.user, "cannot access",
-                    f"{from_owner}/{from_repo}", nothing_created=True,
-                ))
+                error(
+                    credential_message(
+                        ctx.token_label,
+                        ctx.user,
+                        "cannot access",
+                        f"{from_owner}/{from_repo}",
+                        nothing_created=True,
+                    )
+                )
                 sys.exit(1)
             source_default_branch = client.get_default_branch(from_owner, from_repo)
             source_data = client.get_repo_data(from_owner, from_repo)
@@ -437,8 +477,13 @@ def run(args):
             # stdout is reserved for the plan document.
             with prose_to_stderr(json_mode):
                 decision = run_preflight_scan(
-                    client, from_owner, from_repo, config,
-                    debug=args.debug, scanner=scanner, yes=args.yes,
+                    client,
+                    from_owner,
+                    from_repo,
+                    config,
+                    debug=args.debug,
+                    scanner=scanner,
+                    yes=args.yes,
                 )
         except APIError as e:
             error(f"Pre-flight scan failed (clone error): {e}")
@@ -459,9 +504,7 @@ def run(args):
             _abort_on_scan(decision, _info)
 
     # Detect local repo's default branch
-    local_branches, local_default_branch = (
-        _local_branches(local_path) if local_path else ([], None)
-    )
+    local_branches, local_default_branch = _local_branches(local_path) if local_path else ([], None)
 
     # Resolve branches to protect
     branches = _resolve_branches(
@@ -476,17 +519,34 @@ def run(args):
     # The README auto_init creates is only a side-effect of needing a branch.
     # Unless the user opts into an initialized README (auto_init = true), remove
     # it after creation so the new repo is left clean.
-    suppress_readme = is_plain_create and not config.getbool(
-        "repo", "auto_init", fallback=False
-    )
+    suppress_readme = is_plain_create and not config.getbool("repo", "auto_init", fallback=False)
     plugins = [
-        RepositoryPlugin(client, owner, repo_name, config, auto_init=repo_auto_init,
-                         source_description=source_description, source_topics=source_topics,
-                         suppress_readme=suppress_readme),
+        RepositoryPlugin(
+            client,
+            owner,
+            repo_name,
+            config,
+            auto_init=repo_auto_init,
+            source_description=source_description,
+            source_topics=source_topics,
+            suppress_readme=suppress_readme,
+        ),
         ActionsPlugin(client, owner, repo_name, config, is_public=is_public),
-        BranchProtectionPlugin(client, owner, repo_name, config, is_public=is_public, is_paid_plan=is_paid_plan, branches=branches),
-        SecurityPlugin(client, owner, repo_name, config, is_public=is_public, is_paid_plan=is_paid_plan),
-        TagProtectionPlugin(client, owner, repo_name, config, is_public=is_public, is_paid_plan=is_paid_plan),
+        BranchProtectionPlugin(
+            client,
+            owner,
+            repo_name,
+            config,
+            is_public=is_public,
+            is_paid_plan=is_paid_plan,
+            branches=branches,
+        ),
+        SecurityPlugin(
+            client, owner, repo_name, config, is_public=is_public, is_paid_plan=is_paid_plan
+        ),
+        TagProtectionPlugin(
+            client, owner, repo_name, config, is_public=is_public, is_paid_plan=is_paid_plan
+        ),
         ReleasesPlugin(client, owner, repo_name, config),
     ]
 
@@ -507,44 +567,53 @@ def run(args):
     # Add scan + code mirror steps to the plan for `copy`
     if args.from_repo:
         scan_desc = scanner.scanner_description if scanner else ""
-        full_plan.add(Change(
-            type=ChangeType.ADD,
-            category=ChangeCategory.SCAN,
-            key="pre_flight_scan",
-            new=(
-                f"Scan {from_owner}/{from_repo} locally for secrets, emails, large files, TODOs"
-                f" ({scan_desc})"
-            ),
-        ))
-        full_plan.add(Change(
-            type=ChangeType.ADD,
-            category=ChangeCategory.FILE,
-            key="code",
-            new=f"Copy all branches and tags from {from_owner}/{from_repo}",
-        ))
+        full_plan.add(
+            Change(
+                type=ChangeType.ADD,
+                category=ChangeCategory.SCAN,
+                key="pre_flight_scan",
+                new=(
+                    f"Scan {from_owner}/{from_repo} locally for secrets, emails, large files, TODOs"
+                    f" ({scan_desc})"
+                ),
+            )
+        )
+        full_plan.add(
+            Change(
+                type=ChangeType.ADD,
+                category=ChangeCategory.FILE,
+                key="code",
+                new=f"Copy all branches and tags from {from_owner}/{from_repo}",
+            )
+        )
 
     # Add scan + code push steps to the plan for `push`
     if args.local_path:
         scan_desc = scanner.scanner_description if scanner else ""
-        full_plan.add(Change(
-            type=ChangeType.ADD,
-            category=ChangeCategory.SCAN,
-            key="pre_flight_scan",
-            new=(
-                f"Scan {local_path} locally for secrets, emails, large files, TODOs"
-                f" ({scan_desc})"
-            ),
-        ))
-        full_plan.add(Change(
-            type=ChangeType.ADD,
-            category=ChangeCategory.FILE,
-            key="code",
-            new=(
-                f"Push {len(local_branches)} branch(es) from {local_path}"
-                f" (default: {local_default_branch})"
-                if local_branches else f"Push code from {local_path}"
-            ),
-        ))
+        full_plan.add(
+            Change(
+                type=ChangeType.ADD,
+                category=ChangeCategory.SCAN,
+                key="pre_flight_scan",
+                new=(
+                    f"Scan {local_path} locally for secrets, emails, large files, TODOs"
+                    f" ({scan_desc})"
+                ),
+            )
+        )
+        full_plan.add(
+            Change(
+                type=ChangeType.ADD,
+                category=ChangeCategory.FILE,
+                key="code",
+                new=(
+                    f"Push {len(local_branches)} branch(es) from {local_path}"
+                    f" (default: {local_default_branch})"
+                    if local_branches
+                    else f"Push code from {local_path}"
+                ),
+            )
+        )
 
     # #111: will the new repo's Actions policy block actions the pushed or
     # copied workflows use? The baseline is GitHub's default (`all`), so
@@ -557,13 +626,19 @@ def run(args):
         usage_source = actions_usage.GitSource(local_path, local_default_branch)
     elif args.from_repo and not args.dry_run:
         usage_source = actions_usage.ApiSource(
-            client, from_owner, from_repo, source_default_branch,
+            client,
+            from_owner,
+            from_repo,
+            source_default_branch,
         )
     elif args.from_repo:
         skip_reason = "--dry-run makes no API calls; the source workflows were not read"
     full_plan.warnings += actions_usage.plan_warnings(
-        plugin_plans[1][1], dict(actions_usage.GITHUB_DEFAULTS), owner,
-        source=usage_source, skip_reason=skip_reason,
+        plugin_plans[1][1],
+        dict(actions_usage.GITHUB_DEFAULTS),
+        owner,
+        source=usage_source,
+        skip_reason=skip_reason,
         client=None if args.dry_run else client,
     )
 
@@ -613,19 +688,20 @@ def run(args):
     if args.local_path or args.from_repo:
         try:
             client.transport.preflight(
-                expected_user=ctx.user, target=f"{owner}/{repo_name}",
+                expected_user=ctx.user,
+                target=f"{owner}/{repo_name}",
             )
         except AuthError as e:
             error(str(e))
             sys.exit(1)
 
     # Apply changes
-    repo_plugin      = plugins[0]
-    actions_plugin   = plugins[1]
-    bp_plugin        = plugins[2]
-    security_plugin  = plugins[3]
-    tag_plugin       = plugins[4]
-    releases_plugin  = plugins[5]
+    repo_plugin = plugins[0]
+    actions_plugin = plugins[1]
+    bp_plugin = plugins[2]
+    security_plugin = plugins[3]
+    tag_plugin = plugins[4]
+    releases_plugin = plugins[5]
 
     # Apply repo creation + settings
     try:
@@ -676,18 +752,26 @@ def run(args):
             # explicitly, and protect that branch rather than the name the
             # empty repo was created with.
             # Push to the canonical destination owner, not the source's (#168).
-            client.copy_repo(source_owner=from_owner, source_repo=from_repo,
-                             dest_owner=owner, dest_repo=repo_name,
-                             default_branch=source_default_branch)
+            client.copy_repo(
+                source_owner=from_owner,
+                source_repo=from_repo,
+                dest_owner=owner,
+                dest_repo=repo_name,
+                default_branch=source_default_branch,
+            )
             if source_default_branch:
                 bp_plugin.branches = [source_default_branch]
             _info(_c(_GREEN, f"  Code copied successfully."))
         except APIError as e:
             src = client.transport.persistent_url(from_owner, from_repo)
             dest = client.transport.persistent_url(owner, repo_name)
-            _abort_on_push_failure(e, owner, repo_name,
-                                   _copy_recovery(src, dest, repo_name),
-                                   transport=client.transport)
+            _abort_on_push_failure(
+                e,
+                owner,
+                repo_name,
+                _copy_recovery(src, dest, repo_name),
+                transport=client.transport,
+            )
 
     # Push code from local directory (`push`)
     wiring = None
@@ -721,8 +805,7 @@ def run(args):
             if first:
                 recovery.append(f"git push -u origin {first}:{first}")
             recovery += ["git push origin --all", "git push origin --tags"]
-            _abort_on_push_failure(e, owner, repo_name, recovery,
-                                   transport=client.transport)
+            _abort_on_push_failure(e, owner, repo_name, recovery, transport=client.transport)
 
     # Apply branch protection after code push
     try:
@@ -746,12 +829,20 @@ def run(args):
     code_probes = []
     if args.from_repo:
         code_probes = _code_probes(
-            client, owner, repo_name, from_owner=from_owner, from_repo=from_repo,
+            client,
+            owner,
+            repo_name,
+            from_owner=from_owner,
+            from_repo=from_repo,
             source_default_branch=source_default_branch,
         )
     elif args.local_path:
         code_probes = _code_probes(
-            client, owner, repo_name, local_path=local_path, wiring=wiring,
+            client,
+            owner,
+            repo_name,
+            local_path=local_path,
+            wiring=wiring,
         )
     _info(_c(_DIM, "\nVerifying..."))
     verification = verify_create(
@@ -785,8 +876,13 @@ def run(args):
         else git_protocol_preference()
     )
     print_success(
-        owner, repo_name, local_push=bool(args.local_path), protocol=protocol,
-        wiring=wiring, file=out, verification=verification,
+        owner,
+        repo_name,
+        local_push=bool(args.local_path),
+        protocol=protocol,
+        wiring=wiring,
+        file=out,
+        verification=verification,
     )
 
     if json_mode:

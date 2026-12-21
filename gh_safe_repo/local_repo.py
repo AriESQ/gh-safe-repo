@@ -25,9 +25,9 @@ GITFILE_PREFIX = "gitdir:"
 
 # branch_state() results.
 HAS_BRANCHES = "has-branches"
-NO_COMMITS = "no-commits"      # unborn HEAD: `git init`, nothing committed
-NO_BRANCHES = "no-branches"    # commits exist (detached HEAD) but no branch
-UNKNOWN = "unknown"            # not a checkout, or git could not say
+NO_COMMITS = "no-commits"  # unborn HEAD: `git init`, nothing committed
+NO_BRANCHES = "no-branches"  # commits exist (detached HEAD) but no branch
+UNKNOWN = "unknown"  # not a checkout, or git could not say
 
 
 def branch_state(path: str) -> str:
@@ -54,7 +54,10 @@ def branch_state(path: str) -> str:
         try:
             return subprocess.run(
                 ["git", "-C", path, *args],
-                capture_output=True, text=True, timeout=5, env=env,
+                capture_output=True,
+                text=True,
+                timeout=5,
+                env=env,
             )
         except (OSError, subprocess.TimeoutExpired):
             return None
@@ -98,7 +101,9 @@ def external_git_dir(path: str) -> Optional[str]:
     try:
         r = subprocess.run(
             ["git", "-C", path, "rev-parse", "--path-format=absolute", "--git-common-dir"],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True,
+            text=True,
+            timeout=5,
         )
     except (OSError, subprocess.TimeoutExpired):
         return None

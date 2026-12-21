@@ -33,7 +33,11 @@ def make_entry(**overrides):
         "category": "instructions",
         "tools": [{"name": "Claude Code", "org": "Anthropic"}],
         "appears_in": [
-            {"url": "https://code.claude.com/docs/en/settings", "type": "official", "checked": "2026-10-27"}
+            {
+                "url": "https://code.claude.com/docs/en/settings",
+                "type": "official",
+                "checked": "2026-10-27",
+            }
         ],
     }
     for key, value in overrides.items():
@@ -70,6 +74,7 @@ def with_source(**overrides):
 # Shipped catalog
 # ---------------------------------------------------------------------------
 
+
 class TestShippedCatalog:
     def test_loads_cleanly(self):
         catalog = load_catalog()
@@ -87,7 +92,9 @@ class TestShippedCatalog:
         for entry in load_catalog().entries:
             for src in entry.appears_in:
                 if src.type == "official":
-                    assert not src.url.startswith(tuple("https://" + h for h in community_hosts)), entry.path
+                    assert not src.url.startswith(
+                        tuple("https://" + h for h in community_hosts)
+                    ), entry.path
 
     def test_claude_code_entries_are_official(self):
         for entry in load_catalog().entries:
@@ -121,6 +128,7 @@ class TestCoversCurrentScannerList:
 # ---------------------------------------------------------------------------
 # Top-level document
 # ---------------------------------------------------------------------------
+
 
 class TestDocument:
     def test_minimal_document(self):
@@ -197,6 +205,7 @@ class TestParsing:
 # Entry keys and enums
 # ---------------------------------------------------------------------------
 
+
 class TestEntryKeys:
     def test_unknown_entry_key(self):
         entry_rejected("unknown key 'severity'", severity="CRITICAL")
@@ -206,14 +215,18 @@ class TestEntryKeys:
         entry_rejected("missing required key", **{key: _DROP})
 
     def test_unknown_tool_key(self):
-        entry_rejected("unknown key 'url'", tools=[{"name": "X", "org": None, "url": "https://x.io"}])
+        entry_rejected(
+            "unknown key 'url'", tools=[{"name": "X", "org": None, "url": "https://x.io"}]
+        )
 
     def test_unknown_source_key(self):
         entry_rejected("unknown key 'note'", appears_in=[{**with_source()[0], "note": "x"}])
 
     def test_unknown_spec_key(self):
-        entry_rejected("unknown key 'version'",
-                       spec={"name": "AGENTS.md", "org": None, "url": "https://agents.md", "version": 1})
+        entry_rejected(
+            "unknown key 'version'",
+            spec={"name": "AGENTS.md", "org": None, "url": "https://agents.md", "version": 1},
+        )
 
     def test_tool_org_required_but_nullable(self):
         assert entry_ok(tools=[{"name": "Cline", "org": None}]).tools[0].org is None
@@ -227,11 +240,21 @@ class TestEntryKeys:
     def test_defaults(self):
         e = entry_ok()
         assert (e.anchor, e.spec, e.notes, e.generic_name, e.may_hold_secrets) == (
-            "root", None, None, False, False)
+            "root",
+            None,
+            None,
+            False,
+            False,
+        )
 
     def test_optional_fields(self):
-        e = entry_ok(anchor="any", generic_name=True, may_hold_secrets=True, notes="hi",
-                     spec={"name": "AGENTS.md", "org": "Agentic AI Foundation", "url": "https://agents.md"})
+        e = entry_ok(
+            anchor="any",
+            generic_name=True,
+            may_hold_secrets=True,
+            notes="hi",
+            spec={"name": "AGENTS.md", "org": "Agentic AI Foundation", "url": "https://agents.md"},
+        )
         assert e.anchor == "any" and e.generic_name and e.may_hold_secrets
         assert e.spec.org == "Agentic AI Foundation"
 
@@ -276,52 +299,65 @@ class TestKind:
         assert entry_ok(kind="dir", match="prefix", path=".cursor").kind == ("dir",)
 
     def test_list(self):
-        assert entry_ok(kind=["file", "dir"], match="prefix", path=".clinerules").kind == ("file", "dir")
+        assert entry_ok(kind=["file", "dir"], match="prefix", path=".clinerules").kind == (
+            "file",
+            "dir",
+        )
 
     @pytest.mark.parametrize("value", ["folder", [], ["file", "file"], ["file", "link"], None, 1])
     def test_rejected(self, value):
         entry_rejected("kind", kind=value)
 
     def test_prefix_requires_dir(self):
-        entry_rejected("must include \"dir\"", kind="file", match="prefix", path=".cursor")
+        entry_rejected('must include "dir"', kind="file", match="prefix", path=".cursor")
 
 
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
 
+
 class TestPath:
-    @pytest.mark.parametrize("path", [
-        "CLAUDE.md", ".claude/settings.local.json", ".github/copilot-instructions.md",
-        "a-b_c.d/e", "x" * MAX_PATH_LEN,
-    ])
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "CLAUDE.md",
+            ".claude/settings.local.json",
+            ".github/copilot-instructions.md",
+            "a-b_c.d/e",
+            "x" * MAX_PATH_LEN,
+        ],
+    )
     def test_accepted(self, path):
         assert entry_ok(path=path).path == path
 
-    @pytest.mark.parametrize("path, why", [
-        ("/etc/passwd", "relative"),
-        ("~/.claude/settings.json", "relative"),
-        ("~user/x", "relative"),
-        ("../CLAUDE.md", "'..' segment"),
-        ("a/../b", "'..' segment"),
-        ("a/..", "'..' segment"),
-        ("./CLAUDE.md", "'.' segment"),
-        ("a/./b", "'.' segment"),
-        ("a\\b", "not allowed"),
-        ("a\x00b", "not allowed"),
-        ("a\x1b[31mb", "not allowed"),
-        ("a\nb", "not allowed"),
-        ("a\tb", "not allowed"),
-        ("a b", "not allowed"),
-        ("a[bc]", "not allowed"),
-        ("a{b,c}", "not allowed"),
-        ("a+b", "not allowed"),
-        ("café.md", "not allowed"),
-        ("x" * (MAX_PATH_LEN + 1), "longer than"),
-        ("", "empty"),
-        ("a//b", "empty path segment"),
-        (".claude/", "empty path segment"),
-    ])
+    @pytest.mark.parametrize(
+        "path, why",
+        [
+            ("/etc/passwd", "relative"),
+            ("~/.claude/settings.json", "relative"),
+            ("~user/x", "relative"),
+            ("../CLAUDE.md", "'..' segment"),
+            ("a/../b", "'..' segment"),
+            ("a/..", "'..' segment"),
+            ("./CLAUDE.md", "'.' segment"),
+            ("a/./b", "'.' segment"),
+            ("a\\b", "not allowed"),
+            ("a\x00b", "not allowed"),
+            ("a\x1b[31mb", "not allowed"),
+            ("a\nb", "not allowed"),
+            ("a\tb", "not allowed"),
+            ("a b", "not allowed"),
+            ("a[bc]", "not allowed"),
+            ("a{b,c}", "not allowed"),
+            ("a+b", "not allowed"),
+            ("café.md", "not allowed"),
+            ("x" * (MAX_PATH_LEN + 1), "longer than"),
+            ("", "empty"),
+            ("a//b", "empty path segment"),
+            (".claude/", "empty path segment"),
+        ],
+    )
     def test_rejected(self, path, why):
         entry_rejected(why, path=path)
 
@@ -356,30 +392,38 @@ class TestPath:
 # URLs and dates
 # ---------------------------------------------------------------------------
 
+
 class TestUrl:
-    @pytest.mark.parametrize("url", [
-        "https://agents.md", "https://code.claude.com/docs/en/settings",
-        "https://example.com/a?b=c#d",
-    ])
+    @pytest.mark.parametrize(
+        "url",
+        [
+            "https://agents.md",
+            "https://code.claude.com/docs/en/settings",
+            "https://example.com/a?b=c#d",
+        ],
+    )
     def test_accepted(self, url):
         assert entry_ok(appears_in=with_source(url=url)).appears_in[0].url == url
 
-    @pytest.mark.parametrize("url, why", [
-        ("http://example.com", "https"),
-        ("HTTPS://example.com", "https"),
-        ("ftp://example.com", "https"),
-        ("javascript:alert(1)", "https"),
-        ("file:///etc/passwd", "https"),
-        ("//example.com", "https"),
-        ("example.com", "https"),
-        ("https://", "no host"),
-        ("https:///path", "no host"),
-        ("https://user:pw@example.com", "credentials"),
-        ("https://exa mple.com", "printable ASCII"),
-        ("https://example.com/\x1b[31m", "printable ASCII"),
-        ("https://exämple.com", "printable ASCII"),
-        ("https://example.com/" + "a" * 2048, "longer than"),
-    ])
+    @pytest.mark.parametrize(
+        "url, why",
+        [
+            ("http://example.com", "https"),
+            ("HTTPS://example.com", "https"),
+            ("ftp://example.com", "https"),
+            ("javascript:alert(1)", "https"),
+            ("file:///etc/passwd", "https"),
+            ("//example.com", "https"),
+            ("example.com", "https"),
+            ("https://", "no host"),
+            ("https:///path", "no host"),
+            ("https://user:pw@example.com", "credentials"),
+            ("https://exa mple.com", "printable ASCII"),
+            ("https://example.com/\x1b[31m", "printable ASCII"),
+            ("https://exämple.com", "printable ASCII"),
+            ("https://example.com/" + "a" * 2048, "longer than"),
+        ],
+    )
     def test_rejected(self, url, why):
         entry_rejected(why, appears_in=with_source(url=url))
 
@@ -393,18 +437,35 @@ class TestUrl:
 class TestDate:
     @pytest.mark.parametrize("value", ["2026-10-27", "2020-02-29", "1999-01-01"])
     def test_accepted(self, value):
-        assert entry_ok(appears_in=with_source(checked=value)).appears_in[0].checked == date.fromisoformat(value)
+        assert entry_ok(appears_in=with_source(checked=value)).appears_in[
+            0
+        ].checked == date.fromisoformat(value)
 
-    @pytest.mark.parametrize("value", [
-        "2026-10-28", "2099-01-01",
-    ])
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "2026-10-28",
+            "2099-01-01",
+        ],
+    )
     def test_future_rejected(self, value):
         entry_rejected("in the future", appears_in=with_source(checked=value))
 
-    @pytest.mark.parametrize("value", [
-        "2026-13-01", "2026-02-30", "26-10-27", "2026/10/27", "20261027", "2026-10-27T00:00:00",
-        "October 27, 2026", "", None, 20261027,
-    ])
+    @pytest.mark.parametrize(
+        "value",
+        [
+            "2026-13-01",
+            "2026-02-30",
+            "26-10-27",
+            "2026/10/27",
+            "20261027",
+            "2026-10-27T00:00:00",
+            "October 27, 2026",
+            "",
+            None,
+            20261027,
+        ],
+    )
     def test_malformed_rejected(self, value):
         entry_rejected("ISO 8601", appears_in=with_source(checked=value))
 
@@ -417,31 +478,38 @@ class TestDate:
 # Text fields (printed to terminals)
 # ---------------------------------------------------------------------------
 
+
 class TestText:
-    @pytest.mark.parametrize("text", [
-        "Written on 'Yes, don't ask again'; holds ${VAR} paths.",
-        "Agentic AI Foundation (Linux Foundation)",
-        "Mistral AI — café 日本",
-        "x" * MAX_NOTES_LEN,
-    ])
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "Written on 'Yes, don't ask again'; holds ${VAR} paths.",
+            "Agentic AI Foundation (Linux Foundation)",
+            "Mistral AI — café 日本",
+            "x" * MAX_NOTES_LEN,
+        ],
+    )
     def test_notes_accepted(self, text):
         assert entry_ok(notes=text).notes == text
 
-    @pytest.mark.parametrize("text", [
-        "\x1b[31mred\x1b[0m",          # ANSI colour
-        "\x1b]0;pwned\x07",            # OSC: set terminal title
-        "\x1b]8;;https://evil/\x1b\\link\x1b]8;;\x1b\\",  # OSC 8 hyperlink
-        "\x9b31m",                     # 8-bit CSI (C1)
-        "a\x00b",                      # NUL
-        "line1\nline2",                # newline
-        "a\rb",                        # carriage return overwrite
-        "tab\there",
-        "bell\x07",
-        "del\x7f",
-        "bidi \u202egnp.exe",     # right-to-left override (Trojan Source)
-        "zero\u200bwidth",     # zero-width space (Cf)
-        "line\u2028sep",     # line separator
-    ])
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "\x1b[31mred\x1b[0m",  # ANSI colour
+            "\x1b]0;pwned\x07",  # OSC: set terminal title
+            "\x1b]8;;https://evil/\x1b\\link\x1b]8;;\x1b\\",  # OSC 8 hyperlink
+            "\x9b31m",  # 8-bit CSI (C1)
+            "a\x00b",  # NUL
+            "line1\nline2",  # newline
+            "a\rb",  # carriage return overwrite
+            "tab\there",
+            "bell\x07",
+            "del\x7f",
+            "bidi \u202egnp.exe",  # right-to-left override (Trojan Source)
+            "zero\u200bwidth",  # zero-width space (Cf)
+            "line\u2028sep",  # line separator
+        ],
+    )
     def test_notes_injection_rejected(self, text):
         entry_rejected("control or non-printing", notes=text)
 
@@ -459,7 +527,9 @@ class TestText:
         entry_rejected("tools\\[0\\]\\.org", tools=[{"name": "Claude", "org": "Anth\x1b[0mropic"}])
 
     def test_spec_name_injection_rejected(self):
-        entry_rejected("spec\\.name", spec={"name": "A\x1b[1m", "org": None, "url": "https://agents.md"})
+        entry_rejected(
+            "spec\\.name", spec={"name": "A\x1b[1m", "org": None, "url": "https://agents.md"}
+        )
 
     def test_tool_name_too_long(self):
         entry_rejected("longer than", tools=[{"name": "x" * (MAX_NAME_LEN + 1), "org": None}])
@@ -478,6 +548,7 @@ class TestText:
 # Matching
 # ---------------------------------------------------------------------------
 
+
 def _e(path, match="exact", anchor="root", kind="file"):
     if match == "prefix":
         kind = "dir"
@@ -485,22 +556,31 @@ def _e(path, match="exact", anchor="root", kind="file"):
 
 
 class TestMatches:
-    @pytest.mark.parametrize("rel, expected", [
-        ("CLAUDE.md", True),
-        ("claude.md", True),
-        ("Claude.MD", True),
-        ("sub/CLAUDE.md", False),
-        ("CLAUDE.md.bak", False),
-        ("XCLAUDE.md", False),
-        ("CLAUDE.md/inner", False),
-    ])
+    @pytest.mark.parametrize(
+        "rel, expected",
+        [
+            ("CLAUDE.md", True),
+            ("claude.md", True),
+            ("Claude.MD", True),
+            ("sub/CLAUDE.md", False),
+            ("CLAUDE.md.bak", False),
+            ("XCLAUDE.md", False),
+            ("CLAUDE.md/inner", False),
+        ],
+    )
     def test_exact_root(self, rel, expected):
         assert matches(rel, _e("CLAUDE.md")) is expected
 
-    @pytest.mark.parametrize("rel, expected", [
-        ("CLAUDE.md", True), ("sub/CLAUDE.md", True), ("a/b/claude.md", True),
-        ("sub/CLAUDE.md.bak", False), ("sub/notCLAUDE.md", False),
-    ])
+    @pytest.mark.parametrize(
+        "rel, expected",
+        [
+            ("CLAUDE.md", True),
+            ("sub/CLAUDE.md", True),
+            ("a/b/claude.md", True),
+            ("sub/CLAUDE.md.bak", False),
+            ("sub/notCLAUDE.md", False),
+        ],
+    )
     def test_exact_any(self, rel, expected):
         assert matches(rel, _e("CLAUDE.md", anchor="any")) is expected
 
@@ -511,10 +591,18 @@ class TestMatches:
         assert not matches("pkg/.github/copilot-instructions.md", e)
         assert not matches("copilot-instructions.md", e)
 
-    @pytest.mark.parametrize("rel, expected", [
-        (".cursor", True), (".cursor/", True), (".cursor/rules/a.mdc", True), (".CURSOR/mcp.json", True),
-        (".cursorrules", False), (".cursor-old/x", False), ("sub/.cursor", False),
-    ])
+    @pytest.mark.parametrize(
+        "rel, expected",
+        [
+            (".cursor", True),
+            (".cursor/", True),
+            (".cursor/rules/a.mdc", True),
+            (".CURSOR/mcp.json", True),
+            (".cursorrules", False),
+            (".cursor-old/x", False),
+            ("sub/.cursor", False),
+        ],
+    )
     def test_prefix_root(self, rel, expected):
         assert matches(rel, _e(".cursor", match="prefix")) is expected
 
@@ -530,30 +618,42 @@ class TestMatches:
         assert not matches(".agents/skillsets", e)
         assert not matches(".agents", e)
 
-    @pytest.mark.parametrize("rel, expected", [
-        (".aider.chat.history.md", True),
-        (".aider", True),
-        (".AIDER.conf.yml", True),
-        ("aider", False),
-        ("sub/.aider.chat.history.md", False),
-        (".aider.tags.cache.v3/x", False),   # '*' does not cross '/'
-    ])
+    @pytest.mark.parametrize(
+        "rel, expected",
+        [
+            (".aider.chat.history.md", True),
+            (".aider", True),
+            (".AIDER.conf.yml", True),
+            ("aider", False),
+            ("sub/.aider.chat.history.md", False),
+            (".aider.tags.cache.v3/x", False),  # '*' does not cross '/'
+        ],
+    )
     def test_glob_star(self, rel, expected):
         assert matches(rel, _e(".aider*", match="glob")) is expected
 
-    @pytest.mark.parametrize("rel, expected", [
-        (".cursor/rules/a.mdc", True),
-        (".cursor/rules/.mdc", True),
-        (".cursor/rules/sub/a.mdc", False),
-        (".cursor/rules/a.md", False),
-        (".cursor/rules/a.mdcx", False),
-    ])
+    @pytest.mark.parametrize(
+        "rel, expected",
+        [
+            (".cursor/rules/a.mdc", True),
+            (".cursor/rules/.mdc", True),
+            (".cursor/rules/sub/a.mdc", False),
+            (".cursor/rules/a.md", False),
+            (".cursor/rules/a.mdcx", False),
+        ],
+    )
     def test_glob_segmented(self, rel, expected):
         assert matches(rel, _e(".cursor/rules/*.mdc", match="glob")) is expected
 
-    @pytest.mark.parametrize("rel, expected", [
-        ("a.md", True), ("ab.md", False), (".md", False), ("/.md", False),
-    ])
+    @pytest.mark.parametrize(
+        "rel, expected",
+        [
+            ("a.md", True),
+            ("ab.md", False),
+            (".md", False),
+            ("/.md", False),
+        ],
+    )
     def test_glob_question(self, rel, expected):
         assert matches(rel, _e("?.md", match="glob")) is expected
 

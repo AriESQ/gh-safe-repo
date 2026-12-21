@@ -23,7 +23,6 @@ import pytest
 
 from .conftest import requires_live, run
 
-
 pytestmark = requires_live
 
 
@@ -31,7 +30,9 @@ def _delete_repo(owner, repo_name):
     """Delete a GitHub repo. Best-effort, ignores errors."""
     subprocess.run(
         ["gh", "repo", "delete", f"{owner}/{repo_name}", "--yes"],
-        capture_output=True, text=True, timeout=15,
+        capture_output=True,
+        text=True,
+        timeout=15,
     )
 
 
@@ -57,10 +58,7 @@ class TestCreatePrivateThenFixIdempotent:
         assert r.returncode == 0
         data = json.loads(r.stdout)
 
-        actionable = [
-            c for c in data["changes"]
-            if c["type"] in ("add", "update", "delete")
-        ]
+        actionable = [c for c in data["changes"] if c["type"] in ("add", "update", "delete")]
         # Ideally zero actionable changes (all SKIPs), but some settings
         # may not round-trip perfectly on all plan levels. Assert at most
         # a small number.
@@ -98,9 +96,7 @@ class TestCreatePublicRepo:
         data = json.loads(r.stdout)
 
         # Public repos should have branch_protection ADD rows
-        add_categories = {
-            c["category"] for c in data["changes"] if c["type"] == "add"
-        }
+        add_categories = {c["category"] for c in data["changes"] if c["type"] == "add"}
         assert "branch_protection" in add_categories
 
 
@@ -119,15 +115,19 @@ class TestCreateFromMirror:
         with tempfile.TemporaryDirectory() as tmpdir:
             subprocess.run(
                 ["git", "clone", f"https://github.com/{gh_owner}/{source_name}", tmpdir],
-                capture_output=True, check=True, timeout=30,
+                capture_output=True,
+                check=True,
+                timeout=30,
             )
             readme = os.path.join(tmpdir, "README.md")
             with open(readme, "w") as f:
                 f.write("# Test source\n")
             subprocess.run(["git", "add", "README.md"], cwd=tmpdir, capture_output=True, check=True)
             subprocess.run(
-                ["git", "commit", "-m", "Initial commit"], cwd=tmpdir,
-                capture_output=True, check=True,
+                ["git", "commit", "-m", "Initial commit"],
+                cwd=tmpdir,
+                capture_output=True,
+                check=True,
             )
             subprocess.run(["git", "push"], cwd=tmpdir, capture_output=True, check=True, timeout=30)
 
@@ -139,9 +139,11 @@ class TestCreateFromMirror:
         dst_owner, dst_name = live_repo
 
         r = run(
-            "copy", f"{src_owner}/{src_name}",
+            "copy",
+            f"{src_owner}/{src_name}",
             f"{dst_owner}/{dst_name}",
-            "--public", "--yes",
+            "--public",
+            "--yes",
         )
         assert r.returncode == 0
         combined = (r.stderr + r.stdout).lower()
@@ -158,7 +160,9 @@ class TestFixSettingsDrift:
             # GitHub defaults, not safe defaults
             subprocess.run(
                 ["gh", "repo", "new", f"{gh_owner}/{repo_name}", "--private", "--add-readme"],
-                capture_output=True, check=True, timeout=30,
+                capture_output=True,
+                check=True,
+                timeout=30,
             )
 
             # Fix should find settings to update
@@ -196,7 +200,8 @@ class TestPreflightScanAbort:
 
             # Pipe "n" to stdin to abort
             r = run(
-                "push", tmpdir,
+                "push",
+                tmpdir,
                 f"{gh_owner}/{repo_name}",
                 stdin_text="n\n",
             )
@@ -209,6 +214,8 @@ class TestPreflightScanAbort:
         # Verify repo was NOT created
         check = subprocess.run(
             ["gh", "repo", "view", f"{gh_owner}/{repo_name}"],
-            capture_output=True, text=True, timeout=10,
+            capture_output=True,
+            text=True,
+            timeout=10,
         )
         assert check.returncode != 0, "Repo should not exist after abort"

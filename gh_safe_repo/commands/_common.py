@@ -22,13 +22,13 @@ from ..security_scanner import FindingCategory, SecurityScanner, Severity, _view
 # clean text instead of escape sequences.
 _COLOR = not os.environ.get("NO_COLOR") and sys.stdout.isatty()
 
-_RESET  = "\033[0m"  if _COLOR else ""
-_BOLD   = "\033[1m"  if _COLOR else ""
-_DIM    = "\033[2m"  if _COLOR else ""
-_RED    = "\033[31m" if _COLOR else ""
-_GREEN  = "\033[32m" if _COLOR else ""
+_RESET = "\033[0m" if _COLOR else ""
+_BOLD = "\033[1m" if _COLOR else ""
+_DIM = "\033[2m" if _COLOR else ""
+_RED = "\033[31m" if _COLOR else ""
+_GREEN = "\033[32m" if _COLOR else ""
 _YELLOW = "\033[33m" if _COLOR else ""
-_CYAN   = "\033[36m" if _COLOR else ""
+_CYAN = "\033[36m" if _COLOR else ""
 
 # Marker for an UPDATE whose current value is a weaker security posture than
 # GitHub's default (someone relaxed a control; the three-way merge in fix).
@@ -48,6 +48,7 @@ class CLIContext:
     role explicitly (the acting account, #121); `owner` is kept because
     `create` uses it as the canonical-cased repo owner.
     """
+
     client: GitHubClient
     owner: str
     plan_name: str
@@ -62,8 +63,7 @@ def parse_repo_arg(arg):
     """Parse 'owner/repo' string. Returns (owner, repo). Exits on bad format."""
     if "/" not in arg:
         print(
-            f"{_c(_BOLD + _RED, 'Error:')} Use owner/repo format "
-            f"(e.g. myuser/{arg})",
+            f"{_c(_BOLD + _RED, 'Error:')} Use owner/repo format " f"(e.g. myuser/{arg})",
             file=sys.stderr,
         )
         sys.exit(2)
@@ -71,8 +71,7 @@ def parse_repo_arg(arg):
     owner, repo = parts[0], parts[1]
     if not owner or not repo:
         print(
-            f"{_c(_BOLD + _RED, 'Error:')} Use owner/repo format "
-            f"(e.g. myuser/my-repo)",
+            f"{_c(_BOLD + _RED, 'Error:')} Use owner/repo format " f"(e.g. myuser/my-repo)",
             file=sys.stderr,
         )
         sys.exit(2)
@@ -114,10 +113,15 @@ def build_context(args, expected_owner, require_owner_match=True, target=None):
         sys.exit(1)
 
     if require_owner_match and actual_owner.lower() != expected_owner.lower():
-        error(credential_message(
-            client.token_label, actual_owner, "cannot create",
-            target or expected_owner, nothing_created=True,
-        ))
+        error(
+            credential_message(
+                client.token_label,
+                actual_owner,
+                "cannot create",
+                target or expected_owner,
+                nothing_created=True,
+            )
+        )
         sys.exit(1)
 
     # Detect plan level
@@ -204,7 +208,8 @@ def add_mutation_args(parser):
         help="Print the plan and make no API calls",
     )
     parser.add_argument(
-        "--yes", "-y",
+        "--yes",
+        "-y",
         action="store_true",
         help="Skip the confirmation prompt (required when stdin is not a terminal)",
     )
@@ -307,30 +312,42 @@ def print_plan(plan):
             print(_c(_DIM, line))
         elif kind == "add":
             print(
-                _c(_GREEN, type_str.ljust(col_widths[0])) + sep
-                + cat.ljust(col_widths[1]) + sep
-                + key.ljust(col_widths[2]) + sep
+                _c(_GREEN, type_str.ljust(col_widths[0]))
+                + sep
+                + cat.ljust(col_widths[1])
+                + sep
+                + key.ljust(col_widths[2])
+                + sep
                 + value
             )
         elif kind == "update":
             print(
-                _c(_YELLOW, type_str.ljust(col_widths[0])) + sep
-                + cat.ljust(col_widths[1]) + sep
-                + key.ljust(col_widths[2]) + sep
+                _c(_YELLOW, type_str.ljust(col_widths[0]))
+                + sep
+                + cat.ljust(col_widths[1])
+                + sep
+                + key.ljust(col_widths[2])
+                + sep
                 + value
             )
         elif kind == "delete":
             print(
-                _c(_RED, type_str.ljust(col_widths[0])) + sep
-                + cat.ljust(col_widths[1]) + sep
-                + key.ljust(col_widths[2]) + sep
+                _c(_RED, type_str.ljust(col_widths[0]))
+                + sep
+                + cat.ljust(col_widths[1])
+                + sep
+                + key.ljust(col_widths[2])
+                + sep
                 + value
             )
         elif kind == "preserve":
             print(
-                _c(_CYAN, type_str.ljust(col_widths[0])) + sep
-                + cat.ljust(col_widths[1]) + sep
-                + key.ljust(col_widths[2]) + sep
+                _c(_CYAN, type_str.ljust(col_widths[0]))
+                + sep
+                + cat.ljust(col_widths[1])
+                + sep
+                + key.ljust(col_widths[2])
+                + sep
                 + value
             )
     print()
@@ -349,8 +366,10 @@ def print_plan_warnings(plan):
     for w in warnings:
         mark = "?" if w.kind == "actions_unknown" else "⚠"
         where = w.details.get("branch")
-        suffix = f" (branch {s(where)}):" if where and w.details.get("actions") else (
-            ":" if w.details.get("actions") else ""
+        suffix = (
+            f" (branch {s(where)}):"
+            if where and w.details.get("actions")
+            else (":" if w.details.get("actions") else "")
         )
         print(f"  {_c(_YELLOW, mark + ' ' + s(w.message))}{suffix}")
         for a in w.details.get("actions", []):
@@ -487,8 +506,7 @@ def print_verification(verification, *, file=None):
                 diff = [k for k in expected if expected.get(k) != actual.get(k)]
                 expected = {k: expected[k] for k in diff}
                 actual = {k: actual.get(k) for k in diff}
-            actual = ("(not set)" if local and actual is None
-                      else _fmt_value(actual))
+            actual = "(not set)" if local and actual is None else _fmt_value(actual)
             print(
                 f"  {mark} {name}: expected {_fmt_value(expected)}, "
                 f"{'local repo has' if local else 'GitHub has'} {actual}",
@@ -518,7 +536,7 @@ def _print_banner(title, inner, colour, file=None):
     # can hold CJK or emoji (two columns each).
     width = max(display_width(line) for line in inner.splitlines()) + 2
     # Content rows are "│ " + width + " │" = width + 4 columns; match them.
-    top    = f"╭─ {title} " + "─" * (width - display_width(title) - 1) + "╮"
+    top = f"╭─ {title} " + "─" * (width - display_width(title) - 1) + "╮"
     bottom = "╰" + "─" * (width + 2) + "╯"
     print(f"\n{colour}{top}{_RESET}", file=out)
     for line in inner.splitlines():
@@ -594,10 +612,11 @@ def _local_next_step(verification, wiring):
     push = [f"git push -u origin {branch}:{branch}"] if branch else []
     if origin is not None and origin.status == "mismatch":
         if origin.actual:
-            return ["Your repo's origin points elsewhere. To use this repo:",
-                    f"git remote set-url origin {origin.expected}"] + push
-        return ["Wire up your local repo:",
-                f"git remote add origin {origin.expected}"] + push
+            return [
+                "Your repo's origin points elsewhere. To use this repo:",
+                f"git remote set-url origin {origin.expected}",
+            ] + push
+        return ["Wire up your local repo:", f"git remote add origin {origin.expected}"] + push
     if tracking is not None and tracking.status == "ok":
         return ["Local repo wired up:", f"{branch} tracks origin/{branch}"]
     if tracking is not None and tracking.status == "mismatch":
@@ -611,8 +630,9 @@ def _local_next_step(verification, wiring):
     return None
 
 
-def print_success(owner, repo, local_push=False, protocol="https", wiring=None,
-                  file=None, verification=None):
+def print_success(
+    owner, repo, local_push=False, protocol="https", wiring=None, file=None, verification=None
+):
     """Closing banner for `create`.
 
     With `verification`: a failed fatal check (repo missing, wrong
@@ -635,7 +655,8 @@ def print_success(owner, repo, local_push=False, protocol="https", wiring=None,
     problems = _problem_lines(verification)
     headline = (
         "".join(f"  {l}  \n" for l in ["Repository created."] + problems)
-        if problems else "  Repository created successfully!  \n"
+        if problems
+        else "  Repository created successfully!  \n"
     )
     https_url = f"https://github.com/{owner}/{repo}.git"
     ssh_url = f"git@github.com:{owner}/{repo}.git"
@@ -646,19 +667,14 @@ def print_success(owner, repo, local_push=False, protocol="https", wiring=None,
     ordered = (ssh, https) if protocol == "ssh" else (https, ssh)
     if local_push:
         steps = _local_next_step(verification, wiring) or [
-            "Clone it:", f"git clone {ordered[0][1]}",
+            "Clone it:",
+            f"git clone {ordered[0][1]}",
         ]
         next_step = "\n".join(f"  {l}  " for l in steps)
-        inner = (
-            headline
-            + f"  {url}  \n"
-            f"  \n"
-            + next_step
-        )
+        inner = headline + f"  {url}  \n" f"  \n" + next_step
     else:
         inner = (
-            headline
-            + f"  {url}  \n"
+            headline + f"  {url}  \n"
             f"  \n"
             f"  Add remote to existing repo:  \n"
             f"  {ordered[0][0]}: git remote add origin {ordered[0][1]}  \n"
@@ -726,13 +742,18 @@ def _print_findings(findings, config, *, incomplete=False):
     an empty result must not read as a clean scan.
     """
     criticals = [f for f in findings if f.severity == Severity.CRITICAL]
-    warnings  = [f for f in findings if f.severity == Severity.WARNING]
-    infos     = [f for f in findings if f.severity == Severity.INFO]
+    warnings = [f for f in findings if f.severity == Severity.WARNING]
+    infos = [f for f in findings if f.severity == Severity.INFO]
 
     if not findings:
         if incomplete:
-            print(_c(_YELLOW, "  No issues found by the regex scanner, but truffleHog "
-                              "failed: this scan is incomplete."))
+            print(
+                _c(
+                    _YELLOW,
+                    "  No issues found by the regex scanner, but truffleHog "
+                    "failed: this scan is incomplete.",
+                )
+            )
         else:
             print(_c(_GREEN, "  No issues found."))
         return False
@@ -765,9 +786,14 @@ def _print_findings(findings, config, *, incomplete=False):
     ]
     if banned_strings and any(f.category == FindingCategory.BANNED_STRING for f in findings):
         import shlex
-        print(_c(_BOLD, "Banned strings found. To scrub from git history, run in your source repo:"))
+
+        print(
+            _c(_BOLD, "Banned strings found. To scrub from git history, run in your source repo:")
+        )
         replacements = "\n".join(f"literal:{s}==>***REMOVED***" for s in banned_strings)
-        print(_c(_DIM, f"  git filter-repo --replace-text <(printf %s {shlex.quote(replacements)})"))
+        print(
+            _c(_DIM, f"  git filter-repo --replace-text <(printf %s {shlex.quote(replacements)})")
+        )
         print()
 
     return bool(criticals)
@@ -782,6 +808,7 @@ class ScanDecision:
     former and 0 on the latter — an unattended run that silently exits 0 without
     creating the repo is indistinguishable from success to a script or an agent.
     """
+
     proceed: bool
     blocked: bool = False
     reason: str = ""

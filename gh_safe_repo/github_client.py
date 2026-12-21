@@ -41,6 +41,7 @@ COPY_REFSPECS = ("refs/heads/*:refs/heads/*", "refs/tags/*:refs/tags/*")
 @dataclass(frozen=True)
 class LocalWiring:
     """Outcome of wiring the user's repo to the new remote after push_local."""
+
     branch: Optional[str] = None
     origin: bool = False
     tracking: bool = False
@@ -229,9 +230,7 @@ class GitHubClient:
         not the peeled commit. An empty repository (409 "Git Repository is
         empty") is {}; any other failure raises APIError.
         """
-        endpoint = self.repo_path(
-            owner, repo, f"git/matching-refs/{namespace}/"
-        ) + "?per_page=100"
+        endpoint = self.repo_path(owner, repo, f"git/matching-refs/{namespace}/") + "?per_page=100"
         try:
             pages = self.get_json_pages(endpoint)
         except APIError as e:
@@ -246,7 +245,7 @@ class GitHubClient:
             for item in page:
                 ref = (item or {}).get("ref") or ""
                 if ref.startswith(prefix):
-                    refs[ref[len(prefix):]] = (item.get("object") or {}).get("sha")
+                    refs[ref[len(prefix) :]] = (item.get("object") or {}).get("sha")
         return refs
 
     def call_json(self, method, endpoint, body=None):
@@ -279,8 +278,7 @@ class GitHubClient:
         except (APIError, ValueError):
             return None
 
-    def copy_repo(self, *, source_owner, source_repo, dest_owner, dest_repo,
-                  default_branch=None):
+    def copy_repo(self, *, source_owner, source_repo, dest_owner, dest_repo, default_branch=None):
         """
         Bare-clone source_owner/source_repo and push every branch and tag
         to dest_owner/dest_repo. Uses the user's git credentials via
@@ -311,29 +309,31 @@ class GitHubClient:
             try:
                 transport.run_remote(["git", "clone", "--bare", source_url, work_path])
             except subprocess.CalledProcessError as e:
-                raise APIError(transport.redact(
-                    f"git clone failed for {source_url}: {(e.stderr or '').strip()}"
-                ))
+                raise APIError(
+                    transport.redact(
+                        f"git clone failed for {source_url}: {(e.stderr or '').strip()}"
+                    )
+                )
 
             transport.run(
                 ["git", "-C", work_path, "remote", "set-url", "--push", "origin", dest_url],
             )
 
             try:
-                transport.run_remote(
-                    ["git", "-C", work_path, "push", "origin", *COPY_REFSPECS]
-                )
+                transport.run_remote(["git", "-C", work_path, "push", "origin", *COPY_REFSPECS])
             except subprocess.CalledProcessError as e:
-                raise APIError(transport.redact(
-                    f"git push failed to {dest_url}: {(e.stderr or '').strip()}"
-                ))
+                raise APIError(
+                    transport.redact(f"git push failed to {dest_url}: {(e.stderr or '').strip()}")
+                )
 
         if default_branch:
-            self.call_api("PATCH", self.repo_path(dest_owner, dest_repo),
-                          {"default_branch": default_branch})
+            self.call_api(
+                "PATCH", self.repo_path(dest_owner, dest_repo), {"default_branch": default_branch}
+            )
 
-    def push_local(self, local_path: str, owner: str, dest_repo: str,
-                   default_branch: Optional[str] = None) -> "LocalWiring":
+    def push_local(
+        self, local_path: str, owner: str, dest_repo: str, default_branch: Optional[str] = None
+    ) -> "LocalWiring":
         """
         Push a local directory's code to a new empty GitHub repo.
         If local_path is a git repo, every local branch and tag is pushed
@@ -371,8 +371,7 @@ class GitHubClient:
                 # commands below at the real repository and commit into it
                 # (#103). is_git_checkout() routes worktrees and submodules to
                 # the clone path above; this guards anything it misses.
-                shutil.copytree(local_path, work_path,
-                                ignore=shutil.ignore_patterns(".git"))
+                shutil.copytree(local_path, work_path, ignore=shutil.ignore_patterns(".git"))
                 try:
                     transport.run(["git", "init", work_path])
                     transport.run(["git", "-C", work_path, "add", "-A"])
@@ -423,24 +422,25 @@ class GitHubClient:
                 order = sorted(pushed_refs, key=lambda b: b != default_branch)
                 refspecs = [f"refs/heads/{b}:refs/heads/{b}" for b in order]
                 refspecs.append("refs/tags/*:refs/tags/*")
-                transport.run_remote(
-                    ["git", "-C", work_path, "push", "origin", *refspecs]
-                )
+                transport.run_remote(["git", "-C", work_path, "push", "origin", *refspecs])
             except subprocess.CalledProcessError as e:
-                raise APIError(transport.redact(
-                    f"git push failed to {dest_url}: {(e.stderr or '').strip()}"
-                ))
+                raise APIError(
+                    transport.redact(f"git push failed to {dest_url}: {(e.stderr or '').strip()}")
+                )
 
         if not is_git_repo:
             return LocalWiring(pushed=pushed_refs, tags=pushed_tags)
         if default_branch:
             # Belt and braces: don't rely on first-push ordering alone.
-            self.call_api("PATCH", self.repo_path(owner, dest_repo),
-                          {"default_branch": default_branch})
+            self.call_api(
+                "PATCH", self.repo_path(owner, dest_repo), {"default_branch": default_branch}
+            )
         wiring = self._wire_local_repo(local_path, owner, dest_repo, pushed_refs)
         return dataclasses.replace(
-            wiring, default_branch=default_branch,
-            pushed=pushed_refs, tags=pushed_tags,
+            wiring,
+            default_branch=default_branch,
+            pushed=pushed_refs,
+            tags=pushed_tags,
         )
 
     @staticmethod
@@ -451,11 +451,20 @@ class GitHubClient:
         tag's name as "heads/<name>". objectname is the ref's own target (the
         tag object for an annotated tag), matching the API's object.sha.
         """
-        out = transport.run(
-            ["git", "-C", work_path, "for-each-ref",
-             "--format=%(refname:lstrip=2) %(objectname)", prefix],
-            check=False,
-        ).stdout or ""
+        out = (
+            transport.run(
+                [
+                    "git",
+                    "-C",
+                    work_path,
+                    "for-each-ref",
+                    "--format=%(refname:lstrip=2) %(objectname)",
+                    prefix,
+                ],
+                check=False,
+            ).stdout
+            or ""
+        )
         return dict(line.split(" ", 1) for line in out.splitlines() if " " in line)
 
     def _wire_local_repo(self, local_path, owner, dest_repo, pushed_refs):
@@ -481,8 +490,9 @@ class GitHubClient:
             if existing.stdout.strip() != url:
                 return LocalWiring(
                     branch=branch,
-                    error=(f"'origin' already points at {existing.stdout.strip()}; "
-                           f"left unchanged"),
+                    error=(
+                        f"'origin' already points at {existing.stdout.strip()}; " f"left unchanged"
+                    ),
                     foreign_origin=existing.stdout.strip(),
                 )
         else:
@@ -504,16 +514,20 @@ class GitHubClient:
                 # Unborn branch: git would say "fatal: no commit on branch
                 # '<b>' yet" (#134).
                 return LocalWiring(
-                    branch=branch, origin=True,
-                    error=(f"branch '{branch}' has no commits, so it was not "
-                           "pushed and has no upstream to track"),
+                    branch=branch,
+                    origin=True,
+                    error=(
+                        f"branch '{branch}' has no commits, so it was not "
+                        "pushed and has no upstream to track"
+                    ),
                 )
             transport.run(
                 git + ["branch", f"--set-upstream-to=origin/{branch}", branch],
             )
         except subprocess.CalledProcessError as e:
             return LocalWiring(
-                branch=branch, origin=True,
+                branch=branch,
+                origin=True,
                 error=f"could not set upstream: {(e.stderr or '').strip()}",
             )
         return LocalWiring(branch=branch, origin=True, tracking=True)
@@ -529,9 +543,11 @@ class GitHubClient:
         try:
             transport.run_remote(["git", "clone", clone_url, dest_path])
         except subprocess.CalledProcessError as e:
-            raise APIError(transport.redact(
-                f"git clone (scan) failed for {clone_url}: {(e.stderr or '').strip()}"
-            ))
+            raise APIError(
+                transport.redact(
+                    f"git clone (scan) failed for {clone_url}: {(e.stderr or '').strip()}"
+                )
+            )
 
     def _parse_status(self, stderr):
         """Extract HTTP status code from gh stderr output."""

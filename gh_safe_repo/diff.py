@@ -73,6 +73,7 @@ class PlanWarning:
     ``message`` is the human line; ``details`` holds the structured fields
     emitted alongside them in ``--json``.
     """
+
     kind: str
     message: str
     details: dict = field(default_factory=dict)

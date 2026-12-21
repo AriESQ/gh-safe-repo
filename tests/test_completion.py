@@ -92,11 +92,13 @@ def _choices_parser():
     """The real parser plus a choices-valued option on `scan`."""
     parser = build_parser()
     _subparsers(parser).choices["scan"].add_argument(
-        "--format", choices=["table", "sarif"], help="Output format")
+        "--format", choices=["table", "sarif"], help="Output format"
+    )
     return parser
 
 
 # --- the hidden --completion flag ---------------------------------------------
+
 
 class TestFlag:
     @pytest.mark.parametrize("shell", SHELLS)
@@ -133,12 +135,17 @@ class TestFlag:
     def test_run_as_a_program(self):
         """The launcher prints the script (what Homebrew's generator runs)."""
         launcher = Path(__file__).resolve().parent.parent / "gh-safe-repo"
-        out = subprocess.run([sys.executable, str(launcher), "--completion=fish"],
-                             capture_output=True, text=True, check=True).stdout
+        out = subprocess.run(
+            [sys.executable, str(launcher), "--completion=fish"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
         assert out == _script("fish")
 
 
 # --- the checked-in copies in completions/ ------------------------------------
+
 
 @pytest.mark.parametrize("shell", SHELLS)
 def test_checked_in_scripts_are_current(shell):
@@ -150,6 +157,7 @@ def test_checked_in_scripts_are_current(shell):
 
 
 # --- what the parser describes ------------------------------------------------
+
 
 class TestDescribe:
     def test_every_command(self):
@@ -165,14 +173,18 @@ class TestDescribe:
         assert [p.kind for p in cmds["push"].positionals] == ["dir", ""]
         assert [(p.kind, p.optional) for p in cmds["scan"].positionals] == [("dir", True)]
         assert [p.kind for p in cmds["new"].positionals] == [""]
-        fmt = next(o for o in {c.name: c for c in describe(_choices_parser()).commands}["scan"].options
-                   if "--format" in o.flags)
+        fmt = next(
+            o
+            for o in {c.name: c for c in describe(_choices_parser()).commands}["scan"].options
+            if "--format" in o.flags
+        )
         assert fmt.kind == "choice" and fmt.choices == ("table", "sarif")
         yes = next(o for o in cmds["fix"].options if "--yes" in o.flags)
         assert not yes.takes_value and set(yes.flags) == {"--yes", "-y"}
 
 
 # --- every command and flag reaches every script ------------------------------
+
 
 @pytest.mark.parametrize("shell", SHELLS)
 class TestScriptContent:
@@ -205,6 +217,7 @@ class TestScriptContent:
 
 # --- syntax -------------------------------------------------------------------
 
+
 @needs_bash
 def test_bash_syntax():
     subprocess.run(["bash", "-n"], input=_script("bash"), text=True, check=True)
@@ -224,19 +237,29 @@ def test_fish_syntax(tmp_path):
 
 # --- bash, driven through COMP_WORDS ------------------------------------------
 
+
 def bash_complete(line, cwd=None, script=None):
     """Complete `line` (the cursor at its end) in bash; return COMPREPLY."""
     script = script if script is not None else _script("bash")
     words = line.split(" ")
     driver = (
-        script + "\n"
-        + "COMP_WORDS=(" + " ".join(_bash_quote(w) for w in words) + ")\n"
+        script
+        + "\n"
+        + "COMP_WORDS=("
+        + " ".join(_bash_quote(w) for w in words)
+        + ")\n"
         + f"COMP_CWORD={len(words) - 1}\n"
         + "_gh_safe_repo\n"
         + 'printf "%s\\n" "${COMPREPLY[@]}"\n'
     )
-    out = subprocess.run(["bash", "--norc", "--noprofile"], input=driver, text=True,
-                         capture_output=True, cwd=cwd, check=True).stdout
+    out = subprocess.run(
+        ["bash", "--norc", "--noprofile"],
+        input=driver,
+        text=True,
+        capture_output=True,
+        cwd=cwd,
+        check=True,
+    ).stdout
     return sorted(w for w in out.split("\n") if w)
 
 
@@ -255,7 +278,8 @@ class TestBashCompletion:
 
     def test_global_options_before_command(self):
         assert bash_complete("gh-safe-repo --") == sorted(
-            f for f in _flags(build_parser()) if f.startswith("--") and f != "--completion")
+            f for f in _flags(build_parser()) if f.startswith("--") and f != "--completion"
+        )
 
     def test_command_options(self):
         fix = _subparsers(build_parser()).choices["fix"]
@@ -299,12 +323,16 @@ class TestBashCompletion:
 
 # --- fish, driven through `complete -C` ---------------------------------------
 
+
 def fish_complete(line, tmp_path, script=None):
     path = tmp_path / "gh-safe-repo.fish"
     path.write_text(script if script is not None else _script("fish"))
     out = subprocess.run(
         ["fish", "--no-config", "-c", f"source {path}; complete -C{_bash_quote(line)}"],
-        text=True, capture_output=True, check=True, cwd=tmp_path,
+        text=True,
+        capture_output=True,
+        check=True,
+        cwd=tmp_path,
     ).stdout
     return sorted(line.split("\t")[0] for line in out.splitlines() if line)
 
@@ -379,15 +407,27 @@ def zsh_complete(line, tmp_path, cwd=None, script=None, source=False, timeout=15
     for f in (out, ready, done):
         f.unlink(missing_ok=True)
     env = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "HOME": str(home),
-        "ZDOTDIR": str(home), "TERM": "dumb", "GSR_FPATH": str(fpath),
-        "GSR_OUT": str(out), "GSR_READY": str(ready), "GSR_DONE": str(done),
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "HOME": str(home),
+        "ZDOTDIR": str(home),
+        "TERM": "dumb",
+        "GSR_FPATH": str(fpath),
+        "GSR_OUT": str(out),
+        "GSR_READY": str(ready),
+        "GSR_DONE": str(done),
         **({"GSR_SOURCE": "1"} if source else {}),
     }
     master, slave = pty.openpty()
     # -d: no global rc files beyond /etc/zshenv; ZDOTDIR supplies the .zshrc.
-    proc = subprocess.Popen(["zsh", "-d", "-i"], stdin=slave, stdout=slave, stderr=slave,
-                            cwd=cwd or tmp_path, env=env, start_new_session=True)
+    proc = subprocess.Popen(
+        ["zsh", "-d", "-i"],
+        stdin=slave,
+        stdout=slave,
+        stderr=slave,
+        cwd=cwd or tmp_path,
+        env=env,
+        start_new_session=True,
+    )
     os.close(slave)
     screen = b""
 
@@ -397,8 +437,11 @@ def zsh_complete(line, tmp_path, cwd=None, script=None, source=False, timeout=15
         deadline = time.monotonic() + timeout
         while not marker.exists():
             if time.monotonic() > deadline or proc.poll() is not None:
-                pytest.fail(f"zsh wrote no {marker.name} marker completing {line!r}; "
-                            f"terminal:\n{screen.decode(errors='replace')}", pytrace=False)
+                pytest.fail(
+                    f"zsh wrote no {marker.name} marker completing {line!r}; "
+                    f"terminal:\n{screen.decode(errors='replace')}",
+                    pytrace=False,
+                )
             if select.select([master], [], [], 0.05)[0]:
                 try:
                     screen += os.read(master, 4096)
@@ -429,7 +472,8 @@ class TestZshCompletion:
 
     def test_global_options_before_command(self, tmp_path):
         assert zsh_complete("gh-safe-repo --", tmp_path) == sorted(
-            f for f in _flags(build_parser()) if f.startswith("--") and f != "--completion")
+            f for f in _flags(build_parser()) if f.startswith("--") and f != "--completion"
+        )
 
     def test_command_options(self, tmp_path):
         assert zsh_complete("gh-safe-repo fix --mi", tmp_path) == ["--migrate-branch-protection"]
@@ -445,7 +489,9 @@ class TestZshCompletion:
     def test_choices(self, tmp_path):
         script = generate(_choices_parser(), "zsh")
         assert zsh_complete("gh-safe-repo scan --format ", tmp_path, script=script) == [
-            "sarif", "table"]
+            "sarif",
+            "table",
+        ]
 
     def test_config_completes_files(self, tmp_path):
         work = tmp_path / "work"
@@ -468,8 +514,7 @@ class TestZshCompletion:
 
     def test_choices_after_equals(self, tmp_path):
         script = generate(_choices_parser(), "zsh")
-        assert zsh_complete("gh-safe-repo scan --format=t", tmp_path, script=script) == [
-            "table"]
+        assert zsh_complete("gh-safe-repo scan --format=t", tmp_path, script=script) == ["table"]
 
     def test_path_positionals_complete_directories(self, tmp_path):
         work = tmp_path / "work"

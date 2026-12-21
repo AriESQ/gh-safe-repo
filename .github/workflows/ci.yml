@@ -48,6 +48,12 @@ jobs:
       - name: Install dev dependencies
         run: uv sync --locked
 
+      # Black 26.12 needs Python 3.11+ (it isn't installed on 3.10); the
+      # formatting doesn't depend on the interpreter, so check it once.
+      - name: Check formatting
+        if: matrix.python-version == '3.14'
+        run: uv run black --check .
+
       # The runner has docker, so trufflehog_mode = auto would pull the
       # truffleHog image from ghcr.io. Pin the regex scanner so the e2e scan
       # tests are deterministic and need no network.

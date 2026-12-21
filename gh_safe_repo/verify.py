@@ -57,14 +57,16 @@ DEFAULT_DELAYS = (1, 2, 4)
 # audit plan ever emits. Absence from the post-apply audit says nothing about
 # them, so verify_plugins() never reports them as ok; create verifies them with
 # dedicated checks (README removed, description, topics, repo exists).
-CREATE_ONLY_KEYS = frozenset({
-    (ChangeCategory.REPO.value, "repository"),
-    (ChangeCategory.REPO.value, "description"),
-    (ChangeCategory.REPO.value, "topics"),
-    (ChangeCategory.FILE.value, "readme"),
-    (ChangeCategory.BRANCH_PROTECTION.value, "protected_branches"),
-    (ChangeCategory.TAG_PROTECTION.value, "protected_tags"),
-})
+CREATE_ONLY_KEYS = frozenset(
+    {
+        (ChangeCategory.REPO.value, "repository"),
+        (ChangeCategory.REPO.value, "description"),
+        (ChangeCategory.REPO.value, "topics"),
+        (ChangeCategory.FILE.value, "readme"),
+        (ChangeCategory.BRANCH_PROTECTION.value, "protected_branches"),
+        (ChangeCategory.TAG_PROTECTION.value, "protected_tags"),
+    }
+)
 
 
 @dataclass
@@ -78,6 +80,7 @@ class Check:
     warnings only: they never change the exit code. ``unknown`` is never a
     failure on its own.
     """
+
     category: str
     key: str
     status: str
@@ -189,7 +192,6 @@ def _mismatch(change, remediation):
     )
 
 
-
 def _audit(plugin, policy=None):
     """Re-read one plugin strictly and return its post-apply audit Plan.
 
@@ -221,6 +223,7 @@ class Probe:
     ``read()`` may also assign ``expected`` (e.g. refs read from a ``copy``
     source); it is read back only after the last attempt.
     """
+
     category: str
     key: str
     expected: Any
@@ -275,6 +278,7 @@ def _plugin_task(plugin, policy=None):
     def task():
         audit = _audit(plugin, policy)
         return audit, not audit.has_changes()
+
     return task
 
 
@@ -282,6 +286,7 @@ def _probe_task(probe):
     def task():
         actual = probe.read()
         return actual, probe.holds(actual) or not probe.retry
+
     return task
 
 
@@ -309,54 +314,71 @@ def verify(
     for plugin, applied in pairs:
         if not applied.actionable_changes:
             continue
-        expected = [
-            c for c in applied.actionable_changes
-            if _key(c) not in CREATE_ONLY_KEYS
-        ]
+        expected = [c for c in applied.actionable_changes if _key(c) not in CREATE_ONLY_KEYS]
         pending.append((plugin, expected))
 
     tasks = [_probe_task(p) for p in probes] + [_plugin_task(p, policy) for p, _ in pending]
     results, attempts = _run_rounds(tasks, sleep, delays)
-    probe_results, plugin_results = results[:len(probes)], results[len(probes):]
+    probe_results, plugin_results = results[: len(probes)], results[len(probes) :]
 
     verification = Verification()
     for probe, (kind, value) in zip(probes, probe_results):
         if kind == "error":
-            verification.add(Check(
-                category=probe.category, key=probe.key, status=UNKNOWN,
-                expected=probe.expected, actual=None, advisory=probe.advisory,
-                remediation=(
-                    f"Could not read {probe.name} back after {attempts} "
-                    f"attempts ({value}); check it on GitHub."
-                ),
-            ))
+            verification.add(
+                Check(
+                    category=probe.category,
+                    key=probe.key,
+                    status=UNKNOWN,
+                    expected=probe.expected,
+                    actual=None,
+                    advisory=probe.advisory,
+                    remediation=(
+                        f"Could not read {probe.name} back after {attempts} "
+                        f"attempts ({value}); check it on GitHub."
+                    ),
+                )
+            )
         elif probe.holds(value):
-            verification.add(Check(
-                category=probe.category, key=probe.key, status=OK,
-                expected=probe.expected, actual=value,
-            ))
+            verification.add(
+                Check(
+                    category=probe.category,
+                    key=probe.key,
+                    status=OK,
+                    expected=probe.expected,
+                    actual=value,
+                )
+            )
         else:
-            verification.add(Check(
-                category=probe.category, key=probe.key, status=MISMATCH,
-                expected=probe.expected, actual=value, fatal=probe.fatal,
-                remediation=probe.remediation, advisory=probe.advisory,
-            ))
+            verification.add(
+                Check(
+                    category=probe.category,
+                    key=probe.key,
+                    status=MISMATCH,
+                    expected=probe.expected,
+                    actual=value,
+                    fatal=probe.fatal,
+                    remediation=probe.remediation,
+                    advisory=probe.advisory,
+                )
+            )
 
     for (plugin, expected), (kind, value) in zip(pending, plugin_results):
         if kind == "error":
             for c in expected:
-                verification.add(Check(
-                    category=c.category.value,
-                    key=c.key,
-                    status=UNKNOWN,
-                    expected=c.new,
-                    actual=None,
-                    remediation=(
-                        f"Could not read this setting back after "
-                        f"{attempts} attempts ({value}). Check it in "
-                        f"https://github.com/{plugin.owner}/{plugin.repo}/settings"
-                    ),
-                ))
+                verification.add(
+                    Check(
+                        category=c.category.value,
+                        key=c.key,
+                        status=UNKNOWN,
+                        expected=c.new,
+                        actual=None,
+                        remediation=(
+                            f"Could not read this setting back after "
+                            f"{attempts} attempts ({value}). Check it in "
+                            f"https://github.com/{plugin.owner}/{plugin.repo}/settings"
+                        ),
+                    )
+                )
             continue
 
         audit = value
@@ -366,10 +388,15 @@ def verify(
             seen.add(_key(c))
             bad = wrong.get(_key(c))
             if bad is None:
-                verification.add(Check(
-                    category=c.category.value, key=c.key, status=OK,
-                    expected=c.new, actual=c.new,
-                ))
+                verification.add(
+                    Check(
+                        category=c.category.value,
+                        key=c.key,
+                        status=OK,
+                        expected=c.new,
+                        actual=c.new,
+                    )
+                )
             else:
                 verification.add(_mismatch(bad, remediation))
         # Rows the applied plan never touched but that are now wrong.
@@ -413,11 +440,11 @@ def verify_plugins(
     ``policy`` is applied to every re-audit plan first (the ``fix`` merge
     policy): a PRESERVE row is not actionable and so never a mismatch.
     """
-    return verify(pairs, (), remediation=remediation, sleep=sleep, delays=delays,
-                  policy=policy)
+    return verify(pairs, (), remediation=remediation, sleep=sleep, delays=delays, policy=policy)
 
 
 # ── create: dedicated checks for CREATE_ONLY_KEYS ───────────────────────────
+
 
 def _read_repo(client, owner, repo):
     """Fresh GET /repos (never the per-process cache), or None on 404."""
@@ -448,6 +475,7 @@ def _repo_probes(c, client, owner, repo, private):
     url = f"https://github.com/{owner}/{repo}"
     k = c.key
     if k == "repository":
+
         def read_exists():
             return "exists" if _read_repo(client, owner, repo) is not None else "missing"
 
@@ -456,16 +484,25 @@ def _repo_probes(c, client, owner, repo, private):
         def read_visibility():
             data = _read_repo_required(client, owner, repo)
             return "private" if data.get("private") else "public"
+
         return [
             Probe(
-                "repo", "repository", "exists", read_exists, fatal=True,
+                "repo",
+                "repository",
+                "exists",
+                read_exists,
+                fatal=True,
                 remediation=(
                     f"{owner}/{repo} was not found after creation. Check {url} "
                     "and that the active `gh` account is the one you expect."
                 ),
             ),
             Probe(
-                "repo", "visibility", want, read_visibility, fatal=True,
+                "repo",
+                "visibility",
+                want,
+                read_visibility,
+                fatal=True,
                 remediation=(
                     f"{owner}/{repo} is not {want}. Fix it now: gh repo edit "
                     f"{owner}/{repo} --visibility {want} "
@@ -474,27 +511,41 @@ def _repo_probes(c, client, owner, repo, private):
             ),
         ]
     if k == "description":
+
         def read_description():
             return _read_repo_required(client, owner, repo).get("description") or ""
-        return [Probe(
-            "repo", "description", c.new, read_description,
-            remediation=(
-                f"gh repo edit {owner}/{repo} --description {shlex.quote(str(c.new))}"
-            ),
-        )]
+
+        return [
+            Probe(
+                "repo",
+                "description",
+                c.new,
+                read_description,
+                remediation=(
+                    f"gh repo edit {owner}/{repo} --description {shlex.quote(str(c.new))}"
+                ),
+            )
+        ]
     if k == "topics":
         topics = sorted(_split(c.new))
 
         def read_topics():
             data = client.get_json(client.repo_path(owner, repo, "topics"))
             return sorted((data or {}).get("names") or [])
-        return [Probe(
-            "repo", "topics", topics, read_topics, matches=_subset,
-            remediation=(
-                f"gh repo edit {owner}/{repo} "
-                + " ".join(f"--add-topic {shlex.quote(t)}" for t in topics)
-            ),
-        )]
+
+        return [
+            Probe(
+                "repo",
+                "topics",
+                topics,
+                read_topics,
+                matches=_subset,
+                remediation=(
+                    f"gh repo edit {owner}/{repo} "
+                    + " ".join(f"--add-topic {shlex.quote(t)}" for t in topics)
+                ),
+            )
+        ]
     return []
 
 
@@ -508,12 +559,16 @@ def _readme_probe(client, owner, repo):
         if status is not None and 200 <= status < 300:
             return "present"
         raise APIError(f"GET {path} returned {status}", status_code=status)
+
     api = f"repos/{owner}/{repo}/contents/README.md"
     return Probe(
-        "file", "readme", "absent", read_readme,
+        "file",
+        "readme",
+        "absent",
+        read_readme,
         remediation=(
             f"Remove it: gh api -X DELETE {api} -f message='Remove "
-            f"auto-generated README' -f sha=\"$(gh api {api} --jq .sha)\""
+            f'auto-generated README\' -f sha="$(gh api {api} --jq .sha)"'
         ),
     )
 
@@ -556,16 +611,27 @@ def create_probes(pairs: Iterable[Tuple[Any, Plan]], *, private: bool) -> List[P
             elif c.category == ChangeCategory.FILE:
                 probes.append(_readme_probe(client, owner, repo))
             elif c.category == ChangeCategory.BRANCH_PROTECTION:
-                probes.append(Probe(
-                    "branch_protection", "protected_branches",
-                    list(plugin.branches), plugin.protected_branches,
-                    matches=_subset, remediation=fix_cmd,
-                ))
+                probes.append(
+                    Probe(
+                        "branch_protection",
+                        "protected_branches",
+                        list(plugin.branches),
+                        plugin.protected_branches,
+                        matches=_subset,
+                        remediation=fix_cmd,
+                    )
+                )
             elif c.category == ChangeCategory.TAG_PROTECTION:
-                probes.append(Probe(
-                    "tag_protection", "protected_tags", _split(c.new),
-                    plugin.protected_tags, matches=_subset, remediation=fix_cmd,
-                ))
+                probes.append(
+                    Probe(
+                        "tag_protection",
+                        "protected_tags",
+                        _split(c.new),
+                        plugin.protected_tags,
+                        matches=_subset,
+                        remediation=fix_cmd,
+                    )
+                )
     return probes
 
 
@@ -594,14 +660,20 @@ def verify_create(
         if not v.ok:
             return v
         probes = probes[1:]
-    v.extend(verify(
-        pairs, probes + list(extra_probes),
-        remediation=remediation, sleep=sleep, delays=delays,
-    ))
+    v.extend(
+        verify(
+            pairs,
+            probes + list(extra_probes),
+            remediation=remediation,
+            sleep=sleep,
+            delays=delays,
+        )
+    )
     return v
 
 
 # ── push / copy: pushed code, default branch, local wiring ──────
+
 
 def _remote_refs(client, owner, repo, namespace, names):
     """GitHub's SHA for each of ``names`` under refs/<namespace>/ (None if absent)."""
@@ -609,8 +681,7 @@ def _remote_refs(client, owner, repo, namespace, names):
     return {n: remote.get(n) for n in names}
 
 
-def pushed_ref_probes(client, owner, repo, *, branches, tags,
-                      remediation=None) -> List[Probe]:
+def pushed_ref_probes(client, owner, repo, *, branches, tags, remediation=None) -> List[Probe]:
     """Fatal probes: what ``push`` pushed is on GitHub, SHA for SHA.
 
     ``branches`` / ``tags`` are ``{name: sha}`` as ``push_local`` recorded
@@ -623,30 +694,46 @@ def pushed_ref_probes(client, owner, repo, *, branches, tags,
     probes = []
     if branches:
         names = sorted(branches)
-        probes.append(Probe(
-            "code", "branches", dict(branches),
-            lambda: _remote_refs(client, owner, repo, "heads", names),
-            fatal=True, remediation=remediation,
-        ))
+        probes.append(
+            Probe(
+                "code",
+                "branches",
+                dict(branches),
+                lambda: _remote_refs(client, owner, repo, "heads", names),
+                fatal=True,
+                remediation=remediation,
+            )
+        )
     else:
-        probes.append(Probe(
-            "code", "branches", "at least one branch",
-            lambda: sorted(client.matching_refs(owner, repo, "heads")),
-            matches=lambda _expected, actual: bool(actual),
-            fatal=True, remediation=remediation,
-        ))
+        probes.append(
+            Probe(
+                "code",
+                "branches",
+                "at least one branch",
+                lambda: sorted(client.matching_refs(owner, repo, "heads")),
+                matches=lambda _expected, actual: bool(actual),
+                fatal=True,
+                remediation=remediation,
+            )
+        )
     if tags:
         tag_names = sorted(tags)
-        probes.append(Probe(
-            "code", "tags", dict(tags),
-            lambda: _remote_refs(client, owner, repo, "tags", tag_names),
-            fatal=True, remediation=remediation,
-        ))
+        probes.append(
+            Probe(
+                "code",
+                "tags",
+                dict(tags),
+                lambda: _remote_refs(client, owner, repo, "tags", tag_names),
+                fatal=True,
+                remediation=remediation,
+            )
+        )
     return probes
 
 
-def mirrored_ref_probes(client, src_owner, src_repo, owner, repo, *,
-                        remediation=None) -> List[Probe]:
+def mirrored_ref_probes(
+    client, src_owner, src_repo, owner, repo, *, remediation=None
+) -> List[Probe]:
     """Fatal probes: after ``copy``, every branch and tag of the
     source is on the new repo at the same SHA.
 
@@ -662,6 +749,7 @@ def mirrored_ref_probes(client, src_owner, src_repo, owner, repo, *,
             if probe.expected is None:
                 probe.expected = client.matching_refs(src_owner, src_repo, namespace)
             return _remote_refs(client, owner, repo, namespace, sorted(probe.expected))
+
         probe.read = read
         probes.append(probe)
     return probes
@@ -670,11 +758,11 @@ def mirrored_ref_probes(client, src_owner, src_repo, owner, repo, *,
 def default_branch_probe(client, owner, repo, expected) -> Probe:
     """The new repo's default branch is the one create chose (exit 3 if not)."""
     return Probe(
-        "repo", "default_branch", expected,
+        "repo",
+        "default_branch",
+        expected,
         lambda: _read_repo_required(client, owner, repo).get("default_branch"),
-        remediation=(
-            f"gh repo edit {owner}/{repo} --default-branch {shlex.quote(expected)}"
-        ),
+        remediation=(f"gh repo edit {owner}/{repo} --default-branch {shlex.quote(expected)}"),
     )
 
 
@@ -683,7 +771,9 @@ def _git_config(path, key):
     try:
         r = subprocess.run(
             ["git", "-C", path, "config", "--get", key],
-            capture_output=True, text=True, timeout=5,
+            capture_output=True,
+            text=True,
+            timeout=5,
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -711,20 +801,30 @@ def local_wiring_probes(local_path, url, branch, *, foreign_origin=None) -> List
         )
     else:
         origin_fix = f"cd {where} && git remote add origin {url}{push}"
-    probes = [Probe(
-        "local", "origin", url,
-        lambda: _git_config(local_path, "remote.origin.url"),
-        advisory=True, retry=False, remediation=origin_fix,
-    )]
+    probes = [
+        Probe(
+            "local",
+            "origin",
+            url,
+            lambda: _git_config(local_path, "remote.origin.url"),
+            advisory=True,
+            retry=False,
+            remediation=origin_fix,
+        )
+    ]
     if branch and not foreign_origin:
-        probes.append(Probe(
-            "local", "tracking",
-            {"remote": "origin", "merge": f"refs/heads/{branch}"},
-            lambda: {
-                "remote": _git_config(local_path, f"branch.{branch}.remote"),
-                "merge": _git_config(local_path, f"branch.{branch}.merge"),
-            },
-            advisory=True, retry=False,
-            remediation=f"cd {where} && git push -u origin {branch}:{branch}",
-        ))
+        probes.append(
+            Probe(
+                "local",
+                "tracking",
+                {"remote": "origin", "merge": f"refs/heads/{branch}"},
+                lambda: {
+                    "remote": _git_config(local_path, f"branch.{branch}.remote"),
+                    "merge": _git_config(local_path, f"branch.{branch}.merge"),
+                },
+                advisory=True,
+                retry=False,
+                remediation=f"cd {where} && git push -u origin {branch}:{branch}",
+            )
+        )
     return probes

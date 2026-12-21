@@ -14,7 +14,6 @@ import pytest
 
 from .conftest import requires_auth, run
 
-
 pytestmark = requires_auth
 
 
@@ -32,7 +31,8 @@ class TestPushNonexistentPath:
 
     def test_push_bad_path_exits_2(self, gh_owner):
         r = run(
-            "push", "/tmp/path-does-not-exist-xyz",
+            "push",
+            "/tmp/path-does-not-exist-xyz",
             f"{gh_owner}/gsr-e2e-bad-path",
             "--dry-run",
         )
@@ -46,8 +46,10 @@ class TestJsonCreateDryRun:
 
     def test_json_is_valid_and_has_correct_schema(self, gh_owner):
         r = run(
-            "new", f"{gh_owner}/gsr-e2e-json-test",
-            "--dry-run", "--json",
+            "new",
+            f"{gh_owner}/gsr-e2e-json-test",
+            "--dry-run",
+            "--json",
         )
         assert r.returncode == 0
 
@@ -67,8 +69,10 @@ class TestJsonCreateDryRun:
     def test_json_info_goes_to_stderr(self, gh_owner):
         """7.2 — stdout is pure JSON, info text on stderr."""
         r = run(
-            "new", f"{gh_owner}/gsr-e2e-json-test",
-            "--dry-run", "--json",
+            "new",
+            f"{gh_owner}/gsr-e2e-json-test",
+            "--dry-run",
+            "--json",
         )
         # stdout must be valid JSON on its own
         data = json.loads(r.stdout)
@@ -87,8 +91,10 @@ class TestJsonFixDryRun:
 
     def test_fix_nonexistent_repo_errors(self, gh_owner):
         r = run(
-            "fix", f"{gh_owner}/gsr-e2e-nonexistent-json",
-            "--dry-run", "--json",
+            "fix",
+            f"{gh_owner}/gsr-e2e-nonexistent-json",
+            "--dry-run",
+            "--json",
         )
         # fix on a non-existent repo should error
         assert r.returncode != 0
@@ -99,8 +105,10 @@ class TestDebugOutput:
 
     def test_debug_shows_api_calls(self, gh_owner):
         r = run(
-            "new", f"{gh_owner}/gsr-e2e-debug-test",
-            "--dry-run", "--debug",
+            "new",
+            f"{gh_owner}/gsr-e2e-debug-test",
+            "--dry-run",
+            "--debug",
         )
         assert r.returncode == 0
         combined = r.stderr + r.stdout
@@ -121,26 +129,24 @@ class TestCustomConfig:
             "[branch_protection]\n"
             "required_approving_reviews = 2\n"
         )
-        with tempfile.NamedTemporaryFile(
-            mode="w", suffix=".ini", delete=False
-        ) as f:
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".ini", delete=False) as f:
             f.write(config_content)
             config_path = f.name
 
         try:
             r = run(
-                "new", f"{gh_owner}/gsr-e2e-config-test",
-                "--config", config_path,
-                "--dry-run", "--json",
+                "new",
+                f"{gh_owner}/gsr-e2e-config-test",
+                "--config",
+                config_path,
+                "--dry-run",
+                "--json",
             )
             assert r.returncode == 0
             data = json.loads(r.stdout)
 
             # has_issues should appear as ADD with value false
-            has_issues = [
-                c for c in data["changes"]
-                if c["key"] == "has_issues"
-            ]
+            has_issues = [c for c in data["changes"] if c["key"] == "has_issues"]
             assert len(has_issues) == 1
             assert has_issues[0]["new"] is False
         finally:
@@ -153,8 +159,10 @@ class TestPlanLevelGating:
     def test_private_repo_skips_bp_and_security_on_free_plan(self, gh_owner):
         """10.1 — Private repo on free plan skips branch protection and security."""
         r = run(
-            "new", f"{gh_owner}/gsr-e2e-free-private",
-            "--dry-run", "--json",
+            "new",
+            f"{gh_owner}/gsr-e2e-free-private",
+            "--dry-run",
+            "--json",
         )
         assert r.returncode == 0
         data = json.loads(r.stdout)
@@ -172,8 +180,11 @@ class TestPlanLevelGating:
     def test_public_repo_gets_bp_and_dependabot_on_free_plan(self, gh_owner):
         """10.2 — Public repo on free plan gets branch protection and Dependabot."""
         r = run(
-            "new", f"{gh_owner}/gsr-e2e-free-public",
-            "--public", "--dry-run", "--json",
+            "new",
+            f"{gh_owner}/gsr-e2e-free-public",
+            "--public",
+            "--dry-run",
+            "--json",
         )
         assert r.returncode == 0
         data = json.loads(r.stdout)

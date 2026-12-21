@@ -82,36 +82,48 @@ class ReleasesPlugin(BasePlugin):
             return plan  # turned off in config: leave the repo as it is
 
         if current_state is None:
-            plan.add(Change(
-                type=ChangeType.ADD,
-                category=ChangeCategory.RELEASES,
-                key="immutable",
-                new=True,
-            ))
+            plan.add(
+                Change(
+                    type=ChangeType.ADD,
+                    category=ChangeCategory.RELEASES,
+                    key="immutable",
+                    new=True,
+                )
+            )
             return plan
 
         if current_state.get("enforced_by_owner"):
-            plan.add(Change(
-                type=ChangeType.SKIP,
-                category=ChangeCategory.RELEASES,
-                key="immutable",
-                reason="Enforced by the repository owner's organization policy",
-            ))
+            plan.add(
+                Change(
+                    type=ChangeType.SKIP,
+                    category=ChangeCategory.RELEASES,
+                    key="immutable",
+                    reason="Enforced by the repository owner's organization policy",
+                )
+            )
         elif current_state.get("immutable"):
-            plan.add(self.annotate(Change(
-                type=ChangeType.SKIP,
-                category=ChangeCategory.RELEASES,
-                key="immutable",
-                reason="Already at desired value",
-            )))
+            plan.add(
+                self.annotate(
+                    Change(
+                        type=ChangeType.SKIP,
+                        category=ChangeCategory.RELEASES,
+                        key="immutable",
+                        reason="Already at desired value",
+                    )
+                )
+            )
         else:
-            plan.add(self.annotate(Change(
-                type=ChangeType.UPDATE,
-                category=ChangeCategory.RELEASES,
-                key="immutable",
-                old=False,
-                new=True,
-            )))
+            plan.add(
+                self.annotate(
+                    Change(
+                        type=ChangeType.UPDATE,
+                        category=ChangeCategory.RELEASES,
+                        key="immutable",
+                        old=False,
+                        new=True,
+                    )
+                )
+            )
         return plan
 
     def apply(self, plan: Plan) -> None:

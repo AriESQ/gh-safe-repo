@@ -210,7 +210,8 @@ class TestPreflightSsh:
         t = make_transport(protocol="ssh", ssh_command="ssh -i /yubikey")
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = make_completed_process(
-                returncode=128, stderr="ERROR: Repository not found.",
+                returncode=128,
+                stderr="ERROR: Repository not found.",
             )
             t.preflight()
         assert mock_run.call_args.kwargs["env"]["GIT_SSH_COMMAND"] == "ssh -i /yubikey"
@@ -248,7 +249,7 @@ class TestPreflightHttps:
             mock_run.return_value = make_completed_process(
                 returncode=128,
                 stderr="fatal: could not read Username for 'https://github.com': "
-                       "terminal prompts disabled",
+                "terminal prompts disabled",
             )
             with pytest.raises(AuthError) as exc_info:
                 t.preflight()
@@ -278,7 +279,8 @@ class TestPreflightHttps:
         t = make_transport(protocol="https")
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = make_completed_process(
-                returncode=128, stderr="remote: Repository not found.",
+                returncode=128,
+                stderr="remote: Repository not found.",
             )
             t.preflight()
         env = mock_run.call_args.kwargs["env"]
@@ -309,8 +311,10 @@ class TestTokenInjection:
 
     def test_redact_strips_token(self):
         t = make_transport(protocol="https", token="ghp_secret123")
-        assert t.redact("push to https://x-access-token:ghp_secret123@x failed") \
+        assert (
+            t.redact("push to https://x-access-token:ghp_secret123@x failed")
             == "push to https://x-access-token:***@x failed"
+        )
 
     def test_redact_noop_without_token(self):
         t = make_transport(protocol="https")
@@ -318,8 +322,10 @@ class TestTokenInjection:
 
     def test_debug_output_redacts_token(self, capsys):
         t = GitTransport(
-            protocol="https", source_dir="/tmp/x",
-            token="ghp_secret123", debug=True,
+            protocol="https",
+            source_dir="/tmp/x",
+            token="ghp_secret123",
+            debug=True,
         )
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = make_completed_process()
@@ -334,7 +340,7 @@ class TestTokenInjection:
             mock_run.return_value = make_completed_process(
                 returncode=128,
                 stderr="fatal: Authentication failed for "
-                       "'https://x-access-token:ghp_secret123@github.com/x.git'",
+                "'https://x-access-token:ghp_secret123@github.com/x.git'",
             )
             with pytest.raises(AuthError) as exc_info:
                 t.preflight()
@@ -360,7 +366,8 @@ class TestTokenInjection:
         t = make_transport(protocol="https", token="ghp_secret123")
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = make_completed_process(
-                returncode=128, stderr="remote: Repository not found.",
+                returncode=128,
+                stderr="remote: Repository not found.",
             )
             t.preflight()  # should not raise
 
@@ -413,6 +420,7 @@ class TestDiscoverTransportMode:
 
     def test_auto_prefers_credential_helper_when_present(self):
         """P3/P12: a configured helper means the user has their own path."""
+
         def side_effect(cmd, **kwargs):
             if cmd[:3] == ["gh", "config", "get"]:
                 return make_completed_process(stdout="https\n")
@@ -488,6 +496,7 @@ class TestDiscoverTransport:
     def test_captures_ssh_command_from_source_dir(self):
         """Fixes P1: per-directory core.sshCommand must be captured at
         discovery time so it follows the subprocess into the temp dir."""
+
         def side_effect(cmd, **kwargs):
             if cmd[:3] == ["gh", "config", "get"]:
                 return make_completed_process(stdout="ssh\n")
@@ -545,10 +554,11 @@ class TestDiscoverTransport:
         assert os.path.isabs(t.source_dir)
 
 
-HI = ("Hi {}! You've successfully authenticated, but GitHub does not "
-      "provide shell access.")
-SK_MISS = ('sign_and_send_pubkey: signing failed for ED25519-SK "/k": invalid format\n'
-           "git@github.com: Permission denied (publickey).")
+HI = "Hi {}! You've successfully authenticated, but GitHub does not " "provide shell access."
+SK_MISS = (
+    'sign_and_send_pubkey: signing failed for ED25519-SK "/k": invalid format\n'
+    "git@github.com: Permission denied (publickey)."
+)
 
 
 def ssh_answer(stderr="", returncode=1, stdout=""):
@@ -601,8 +611,7 @@ class TestSshIdentityPreflight:
 
     def test_greeting_on_stdout_is_read_too(self):
         t = make_transport(protocol="ssh")
-        with patch("subprocess.run",
-                   return_value=ssh_answer(stdout=HI.format("alice"), stderr="")):
+        with patch("subprocess.run", return_value=ssh_answer(stdout=HI.format("alice"), stderr="")):
             t.preflight(expected_user="alice")
 
     def test_custom_ssh_command_runs_through_shell_like_git(self):
@@ -611,33 +620,48 @@ class TestSshIdentityPreflight:
             t.preflight(expected_user="alice")
         cmd = m.call_args.args[0]
         assert cmd == [
-            "sh", "-c", 'ssh -i ~/.ssh/id_b -o IdentitiesOnly=yes "$@"',
-            "ssh -i ~/.ssh/id_b -o IdentitiesOnly=yes", "-T", "git@github.com",
+            "sh",
+            "-c",
+            'ssh -i ~/.ssh/id_b -o IdentitiesOnly=yes "$@"',
+            "ssh -i ~/.ssh/id_b -o IdentitiesOnly=yes",
+            "-T",
+            "git@github.com",
         ]
         assert m.call_args.kwargs["env"]["GIT_SSH_COMMAND"] == (
-            "ssh -i ~/.ssh/id_b -o IdentitiesOnly=yes")
+            "ssh -i ~/.ssh/id_b -o IdentitiesOnly=yes"
+        )
 
     def test_inherited_git_ssh_command_is_used(self):
         t = make_transport(protocol="ssh")
-        with patch.dict(os.environ, {"GIT_SSH_COMMAND": "ssh -i /k"}), \
-             patch("subprocess.run", return_value=ssh_answer(HI.format("alice"))) as m:
+        with (
+            patch.dict(os.environ, {"GIT_SSH_COMMAND": "ssh -i /k"}),
+            patch("subprocess.run", return_value=ssh_answer(HI.format("alice"))) as m,
+        ):
             t.preflight(expected_user="alice")
         assert m.call_args.args[0][:3] == ["sh", "-c", 'ssh -i /k "$@"']
 
     def test_missed_touch_is_retried_once(self, capsys):
         t = make_transport(protocol="ssh")
-        with patch("subprocess.run", side_effect=[
-            ssh_answer(SK_MISS, returncode=255), ssh_answer(HI.format("alice")),
-        ]) as m:
+        with patch(
+            "subprocess.run",
+            side_effect=[
+                ssh_answer(SK_MISS, returncode=255),
+                ssh_answer(HI.format("alice")),
+            ],
+        ) as m:
             t.preflight(expected_user="alice")
         assert m.call_count == 2
         assert "Touch it" in capsys.readouterr().err
 
     def test_second_missed_touch_raises_touch_hint(self):
         t = make_transport(protocol="ssh")
-        with patch("subprocess.run", side_effect=[
-            ssh_answer(SK_MISS, returncode=255), ssh_answer(SK_MISS, returncode=255),
-        ]) as m:
+        with patch(
+            "subprocess.run",
+            side_effect=[
+                ssh_answer(SK_MISS, returncode=255),
+                ssh_answer(SK_MISS, returncode=255),
+            ],
+        ) as m:
             with pytest.raises(AuthError) as exc_info:
                 t.preflight(expected_user="alice")
         assert m.call_count == 2
@@ -646,8 +670,12 @@ class TestSshIdentityPreflight:
 
     def test_publickey_failure_keeps_existing_message(self):
         t = make_transport(protocol="ssh", source_dir="/tmp/elsewhere")
-        with patch("subprocess.run", return_value=ssh_answer(
-                "git@github.com: Permission denied (publickey).", returncode=255)) as m:
+        with patch(
+            "subprocess.run",
+            return_value=ssh_answer(
+                "git@github.com: Permission denied (publickey).", returncode=255
+            ),
+        ) as m:
             with pytest.raises(AuthError) as exc_info:
                 t.preflight(expected_user="alice")
         assert m.call_count == 1
@@ -656,8 +684,10 @@ class TestSshIdentityPreflight:
 
     def test_host_key_failure(self):
         t = make_transport(protocol="ssh")
-        with patch("subprocess.run", return_value=ssh_answer(
-                "Host key verification failed.", returncode=255)):
+        with patch(
+            "subprocess.run",
+            return_value=ssh_answer("Host key verification failed.", returncode=255),
+        ):
             with pytest.raises(AuthError) as exc_info:
                 t.preflight(expected_user="alice")
         assert "host key" in str(exc_info.value).lower()
@@ -672,10 +702,13 @@ class TestSshIdentityPreflight:
 
     def test_unparseable_output_warns_and_falls_back_to_ls_remote(self, capsys):
         t = make_transport(protocol="ssh")
-        with patch("subprocess.run", side_effect=[
-            ssh_answer("Welcome to the corporate bastion", returncode=0),
-            make_completed_process(returncode=128, stderr="ERROR: Repository not found."),
-        ]) as m:
+        with patch(
+            "subprocess.run",
+            side_effect=[
+                ssh_answer("Welcome to the corporate bastion", returncode=0),
+                make_completed_process(returncode=128, stderr="ERROR: Repository not found."),
+            ],
+        ) as m:
             t.preflight(expected_user="alice")  # does not raise
         assert m.call_count == 2
         assert m.call_args_list[1].args[0][:2] == ["git", "ls-remote"]
@@ -685,19 +718,25 @@ class TestSshIdentityPreflight:
 
     def test_unparseable_then_failing_ls_remote_still_raises(self):
         t = make_transport(protocol="ssh")
-        with patch("subprocess.run", side_effect=[
-            ssh_answer("", returncode=255),
-            make_completed_process(returncode=128, stderr="weird failure"),
-        ]):
+        with patch(
+            "subprocess.run",
+            side_effect=[
+                ssh_answer("", returncode=255),
+                make_completed_process(returncode=128, stderr="weird failure"),
+            ],
+        ):
             with pytest.raises(AuthError, match="failed unexpectedly"):
                 t.preflight(expected_user="alice")
 
     def test_ssh_not_found_falls_back(self, capsys):
         t = make_transport(protocol="ssh")
-        with patch("subprocess.run", side_effect=[
-            FileNotFoundError("ssh"),
-            make_completed_process(returncode=128, stderr="ERROR: Repository not found."),
-        ]) as m:
+        with patch(
+            "subprocess.run",
+            side_effect=[
+                FileNotFoundError("ssh"),
+                make_completed_process(returncode=128, stderr="ERROR: Repository not found."),
+            ],
+        ) as m:
             t.preflight(expected_user="alice")
         assert m.call_count == 2
         assert "could not run ssh" in capsys.readouterr().err
@@ -706,9 +745,15 @@ class TestSshIdentityPreflight:
         t = make_transport(protocol="ssh")
         env = {k: v for k, v in os.environ.items() if k != "GIT_SSH_COMMAND"}
         env["GIT_SSH"] = "/usr/bin/plink"
-        with patch.dict(os.environ, env, clear=True), \
-             patch("subprocess.run", return_value=make_completed_process(
-                 returncode=128, stderr="ERROR: Repository not found.")) as m:
+        with (
+            patch.dict(os.environ, env, clear=True),
+            patch(
+                "subprocess.run",
+                return_value=make_completed_process(
+                    returncode=128, stderr="ERROR: Repository not found."
+                ),
+            ) as m,
+        ):
             t.preflight(expected_user="alice")
         assert m.call_count == 1
         assert m.call_args.args[0][:2] == ["git", "ls-remote"]
@@ -716,25 +761,36 @@ class TestSshIdentityPreflight:
 
     def test_hostile_ssh_output_is_sanitized_in_warning(self, capsys):
         t = make_transport(protocol="ssh")
-        with patch("subprocess.run", side_effect=[
-            ssh_answer("evil \x1b]52;c;aGk=\x07 banner", returncode=0),
-            make_completed_process(returncode=128, stderr="ERROR: Repository not found."),
-        ]):
+        with patch(
+            "subprocess.run",
+            side_effect=[
+                ssh_answer("evil \x1b]52;c;aGk=\x07 banner", returncode=0),
+                make_completed_process(returncode=128, stderr="ERROR: Repository not found."),
+            ],
+        ):
             t.preflight(expected_user="alice")
         assert "\x1b" not in capsys.readouterr().err
 
     def test_https_never_probes_identity(self):
         t = make_transport(protocol="https", has_credential_helper=True)
-        with patch("subprocess.run", return_value=make_completed_process(
-                returncode=128, stderr="remote: Repository not found.")) as m:
+        with patch(
+            "subprocess.run",
+            return_value=make_completed_process(
+                returncode=128, stderr="remote: Repository not found."
+            ),
+        ) as m:
             t.preflight(expected_user="alice")
         assert m.call_count == 1
         assert m.call_args.args[0][:2] == ["git", "ls-remote"]
 
     def test_no_expected_user_keeps_ls_remote(self):
         t = make_transport(protocol="ssh")
-        with patch("subprocess.run", return_value=make_completed_process(
-                returncode=128, stderr="ERROR: Repository not found.")) as m:
+        with patch(
+            "subprocess.run",
+            return_value=make_completed_process(
+                returncode=128, stderr="ERROR: Repository not found."
+            ),
+        ) as m:
             t.preflight()
         assert m.call_args.args[0][:2] == ["git", "ls-remote"]
 
@@ -743,20 +799,24 @@ class TestDiscoverGitSshCommandPrecedence:
     """git prefers GIT_SSH_COMMAND over core.sshCommand; so does discovery (#121)."""
 
     def test_env_beats_core_ssh_command(self, tmp_path):
-        with patch.dict(os.environ, {"GIT_SSH_COMMAND": "ssh -i /env"}), \
-             patch("gh_safe_repo.git_transport._gh_get_protocol", return_value="ssh"), \
-             patch("gh_safe_repo.git_transport._git_config_get",
-                   return_value="ssh -i /config") as cfg:
+        with (
+            patch.dict(os.environ, {"GIT_SSH_COMMAND": "ssh -i /env"}),
+            patch("gh_safe_repo.git_transport._gh_get_protocol", return_value="ssh"),
+            patch(
+                "gh_safe_repo.git_transport._git_config_get", return_value="ssh -i /config"
+            ) as cfg,
+        ):
             t = discover_transport(str(tmp_path))
         assert t.ssh_command == "ssh -i /env"
         cfg.assert_not_called()
 
     def test_core_ssh_command_used_without_env(self, tmp_path):
         env = {k: v for k, v in os.environ.items() if k != "GIT_SSH_COMMAND"}
-        with patch.dict(os.environ, env, clear=True), \
-             patch("gh_safe_repo.git_transport._gh_get_protocol", return_value="ssh"), \
-             patch("gh_safe_repo.git_transport._git_config_get",
-                   return_value="ssh -i /config"):
+        with (
+            patch.dict(os.environ, env, clear=True),
+            patch("gh_safe_repo.git_transport._gh_get_protocol", return_value="ssh"),
+            patch("gh_safe_repo.git_transport._git_config_get", return_value="ssh -i /config"),
+        ):
             t = discover_transport(str(tmp_path))
         assert t.ssh_command == "ssh -i /config"
 
@@ -764,12 +824,14 @@ class TestDiscoverGitSshCommandPrecedence:
 class TestSecurityKeyHint:
     def test_recognises_sk_signing_failure(self):
         from gh_safe_repo.git_transport import security_key_hint
+
         for key in ("ED25519-SK", "ECDSA-SK"):
             msg = f'sign_and_send_pubkey: signing failed for {key} "/k": invalid format'
             assert "security key" in security_key_hint(msg)
 
     def test_ignores_other_errors(self):
         from gh_safe_repo.git_transport import security_key_hint
+
         assert security_key_hint("Permission denied (publickey).") is None
         assert security_key_hint("") is None
 
@@ -778,15 +840,17 @@ class TestRunRemote:
     """#79: a missed security-key touch gets one retry; nothing else does."""
 
     SK_FAIL = subprocess.CalledProcessError(
-        128, "git",
-        stderr="sign_and_send_pubkey: signing failed for ECDSA-SK \"k\": invalid format\n"
-               "git@github.com: Permission denied (publickey).",
+        128,
+        "git",
+        stderr='sign_and_send_pubkey: signing failed for ECDSA-SK "k": invalid format\n'
+        "git@github.com: Permission denied (publickey).",
     )
 
     def test_retries_once_after_missed_touch(self, capsys):
         t = make_transport()
-        with patch("subprocess.run",
-                   side_effect=[self.SK_FAIL, make_completed_process()]) as mock_run:
+        with patch(
+            "subprocess.run", side_effect=[self.SK_FAIL, make_completed_process()]
+        ) as mock_run:
             t.run_remote(["git", "push", "origin"])
         assert mock_run.call_count == 2
         assert "Touch it" in capsys.readouterr().err
@@ -841,7 +905,10 @@ class TestCredentialHints:
 
     def test_security_key_hint_takes_priority(self):
         t = make_transport(protocol="ssh")
-        stderr = 'sign_and_send_pubkey: signing failed for ED25519-SK "k": invalid format\n' + self.PUBLICKEY
+        stderr = (
+            'sign_and_send_pubkey: signing failed for ED25519-SK "k": invalid format\n'
+            + self.PUBLICKEY
+        )
         assert "touch" in t.auth_hint(stderr)
 
     def test_no_hint_for_https_or_other_errors(self):
@@ -850,15 +917,19 @@ class TestCredentialHints:
 
     def test_preflight_publickey_error_includes_dir_hint(self):
         t = make_transport(protocol="ssh", source_dir="/tmp/elsewhere")
-        with patch("subprocess.run",
-                   return_value=make_completed_process(returncode=128, stderr=self.PUBLICKEY)):
+        with patch(
+            "subprocess.run",
+            return_value=make_completed_process(returncode=128, stderr=self.PUBLICKEY),
+        ):
             with pytest.raises(AuthError) as exc_info:
                 t.preflight()
         assert "/tmp/elsewhere" in str(exc_info.value)
 
     def test_debug_prints_discovered_ssh_command(self, tmp_path, capsys):
-        with patch("gh_safe_repo.git_transport._gh_get_protocol", return_value="ssh"), \
-             patch("gh_safe_repo.git_transport._git_config_get", return_value=None):
+        with (
+            patch("gh_safe_repo.git_transport._gh_get_protocol", return_value="ssh"),
+            patch("gh_safe_repo.git_transport._git_config_get", return_value=None),
+        ):
             discover_transport(str(tmp_path), debug=True)
         err = capsys.readouterr().err
         assert f"core.sshCommand from {tmp_path}: (none)" in err

@@ -61,20 +61,22 @@ def plan_of(*changes):
 
 class TestParseUses:
     def test_step_forms_quotes_and_comments(self):
-        text = "\n".join([
-            "jobs:",
-            "  build:",
-            "    steps:",
-            "      - uses: actions/checkout@v4",
-            "      - name: setup",
-            "        uses: 'astral-sh/setup-uv@v5'  # comment",
-            f'      - uses: "foo/bar@{SHA}" # v1.2.3',
-            f"      - uses: foo/baz@{SHA} # v2",
-            "  call:",
-            "    uses: octo/wf/.github/workflows/ci.yml@main",
-            "      # - uses: commented/out@v1",
-            "      - run: echo uses: not/this@v1",
-        ])
+        text = "\n".join(
+            [
+                "jobs:",
+                "  build:",
+                "    steps:",
+                "      - uses: actions/checkout@v4",
+                "      - name: setup",
+                "        uses: 'astral-sh/setup-uv@v5'  # comment",
+                f'      - uses: "foo/bar@{SHA}" # v1.2.3',
+                f"      - uses: foo/baz@{SHA} # v2",
+                "  call:",
+                "    uses: octo/wf/.github/workflows/ci.yml@main",
+                "      # - uses: commented/out@v1",
+                "      - run: echo uses: not/this@v1",
+            ]
+        )
         assert au.parse_uses(text) == [
             (4, "actions/checkout@v4"),
             (6, "astral-sh/setup-uv@v5"),
@@ -89,23 +91,31 @@ class TestParseUses:
 
 
 class TestClassify:
-    @pytest.mark.parametrize("uses,kind", [
-        ("./.github/actions/setup", "local"),
-        ("$/local", "local"),
-        ("docker://alpine:3.20", "docker"),
-        ("actions/checkout@v4", "action"),
-        ("github/codeql-action/init@v3", "action"),
-        ("octo/repo/.github/workflows/build.yml@v1", "reusable_workflow"),
-        ("octo/repo/.github/workflows/build.yaml@v1", "reusable_workflow"),
-        ("actions/checkout", "invalid"),
-        ("checkout@v4", "invalid"),
-    ])
+    @pytest.mark.parametrize(
+        "uses,kind",
+        [
+            ("./.github/actions/setup", "local"),
+            ("$/local", "local"),
+            ("docker://alpine:3.20", "docker"),
+            ("actions/checkout@v4", "action"),
+            ("github/codeql-action/init@v3", "action"),
+            ("octo/repo/.github/workflows/build.yml@v1", "reusable_workflow"),
+            ("octo/repo/.github/workflows/build.yaml@v1", "reusable_workflow"),
+            ("actions/checkout", "invalid"),
+            ("checkout@v4", "invalid"),
+        ],
+    )
     def test_kinds(self, uses, kind):
         assert ref(uses).kind == kind
 
     def test_parts(self):
         r = ref("github/codeql-action/init@v3")
-        assert (r.owner, r.repo, r.name, r.ref) == ("github", "codeql-action", "github/codeql-action/init", "v3")
+        assert (r.owner, r.repo, r.name, r.ref) == (
+            "github",
+            "codeql-action",
+            "github/codeql-action/init",
+            "v3",
+        )
         assert not r.pinned
         assert ref(f"a/b@{SHA}").pinned
         assert ref(f"a/b@{SHA.upper()}").pinned
@@ -113,23 +123,26 @@ class TestClassify:
 
 
 class TestPatternMatches:
-    @pytest.mark.parametrize("pattern,uses,expected", [
-        # GitHub matches against name@ref: without `@` no ref matches (live).
-        ("astral-sh/setup-uv", "astral-sh/setup-uv@v5", False),
-        ("astral-sh/setup-uv@*", "astral-sh/setup-uv@v5", True),
-        ("gradle/*", "gradle/actions/setup-gradle@v4", True),
-        ("astral-sh/setup-uv", "astral-sh/setup-uv-extra@v5", False),
-        ("zizmorcore/zizmor-action@*", "zizmorcore/zizmor-action@v1", True),
-        ("foo/bar@v1", "foo/bar@v2", False),
-        ("foo/bar@v1", "foo/bar@v1", True),
-        ("octocat/*", "octocat/hello@v1", True),
-        ("octocat/*", "octocat/repo/.github/workflows/x.yml@v1", True),
-        ("space-org*/*", "space-org-two/thing@main", True),
-        ("space-org*/*", "other/thing@main", False),
-        ("*/octocat**@*", "anyone/octocat-tools@v1", True),
-        ("Foo/Bar@*", "foo/bar@v1", True),                           # case-insensitive
-        ("*", "anything/at-all@v9", True),
-    ])
+    @pytest.mark.parametrize(
+        "pattern,uses,expected",
+        [
+            # GitHub matches against name@ref: without `@` no ref matches (live).
+            ("astral-sh/setup-uv", "astral-sh/setup-uv@v5", False),
+            ("astral-sh/setup-uv@*", "astral-sh/setup-uv@v5", True),
+            ("gradle/*", "gradle/actions/setup-gradle@v4", True),
+            ("astral-sh/setup-uv", "astral-sh/setup-uv-extra@v5", False),
+            ("zizmorcore/zizmor-action@*", "zizmorcore/zizmor-action@v1", True),
+            ("foo/bar@v1", "foo/bar@v2", False),
+            ("foo/bar@v1", "foo/bar@v1", True),
+            ("octocat/*", "octocat/hello@v1", True),
+            ("octocat/*", "octocat/repo/.github/workflows/x.yml@v1", True),
+            ("space-org*/*", "space-org-two/thing@main", True),
+            ("space-org*/*", "other/thing@main", False),
+            ("*/octocat**@*", "anyone/octocat-tools@v1", True),
+            ("Foo/Bar@*", "foo/bar@v1", True),  # case-insensitive
+            ("*", "anything/at-all@v9", True),
+        ],
+    )
     def test_matrix(self, pattern, uses, expected):
         assert au.pattern_matches(pattern, ref(uses)) is expected
 
@@ -154,9 +167,12 @@ class TestEvaluate:
         s, reasons = self.status("astral-sh/setup-uv@v5", policy())
         assert s == au.BLOCKED
         assert reasons == ["not GitHub-owned or in patterns_allowed"]
-        assert self.status(
-            "astral-sh/setup-uv@v5", policy(patterns_allowed=["astral-sh/setup-uv@*"])
-        )[0] == au.ALLOWED
+        assert (
+            self.status("astral-sh/setup-uv@v5", policy(patterns_allowed=["astral-sh/setup-uv@*"]))[
+                0
+            ]
+            == au.ALLOWED
+        )
 
     def test_verified_is_unknown_not_blocked(self):
         s, reasons = self.status("astral-sh/setup-uv@v5", policy(verified_allowed=True))
@@ -170,7 +186,9 @@ class TestEvaluate:
 
     def test_repo_owner_actions_allowed(self):
         assert self.status("Alice/my-action@v1", policy())[0] == au.ALLOWED
-        assert self.status("alice/my-action@v1", policy(allowed_actions="local_only"))[0] == au.ALLOWED
+        assert (
+            self.status("alice/my-action@v1", policy(allowed_actions="local_only"))[0] == au.ALLOWED
+        )
 
     def test_local_only_blocks_github_owned(self):
         s, reasons = self.status("actions/checkout@v4", policy(allowed_actions="local_only"))
@@ -214,8 +232,12 @@ class TestPolicyAfter:
     def test_preserve_and_skip_rows_ignored(self):
         p = plan_of(
             update("allowed_actions", "local_only", "selected", ChangeType.PRESERVE),
-            Change(type=ChangeType.SKIP, category=ChangeCategory.ACTIONS,
-                   key="sha_pinning_required", reason="Already at desired value"),
+            Change(
+                type=ChangeType.SKIP,
+                category=ChangeCategory.ACTIONS,
+                key="sha_pinning_required",
+                reason="Already at desired value",
+            ),
         )
         assert au.policy_after({"allowed_actions": "local_only"}, p) is None
 
@@ -234,11 +256,13 @@ class TestPolicyAfter:
 
 class TestWhitelistWarnings:
     def test_each_dropped_pattern(self):
-        p = plan_of(update(
-            "patterns_allowed",
-            ["astral-sh/setup-uv", "keep/me", "zizmorcore/zizmor-action@*"],
-            ["keep/me"],
-        ))
+        p = plan_of(
+            update(
+                "patterns_allowed",
+                ["astral-sh/setup-uv", "keep/me", "zizmorcore/zizmor-action@*"],
+                ["keep/me"],
+            )
+        )
         ws = au.whitelist_warnings(p)
         assert [w.message for w in ws] == [
             "removes whitelisted action astral-sh/setup-uv",
@@ -268,8 +292,15 @@ class TestUsageWarnings:
             (f"actions/cache@{SHA}", ".github/workflows/ci.yml"),
             ("./.github/actions/local", ".github/workflows/ci.yml"),
         )
-        ws = au.usage_warnings(us, 2, ALL, policy(sha_pinning_required=True), "alice",
-                               branch="main", source="alice/demo")
+        ws = au.usage_warnings(
+            us,
+            2,
+            ALL,
+            policy(sha_pinning_required=True),
+            "alice",
+            branch="main",
+            source="alice/demo",
+        )
         assert len(ws) == 1
         w = ws[0]
         assert w.kind == "actions_blocked"
@@ -278,7 +309,9 @@ class TestUsageWarnings:
         assert d["branch"] == "main" and d["source"] == "alice/demo"
         assert d["workflows_scanned"] == 2
         assert [a["uses"] for a in d["actions"]] == [
-            "actions/checkout@v4", "actions/checkout@v4", "astral-sh/setup-uv@v5",
+            "actions/checkout@v4",
+            "actions/checkout@v4",
+            "astral-sh/setup-uv@v5",
         ]
         assert d["actions"][2]["reasons"] == [
             "not GitHub-owned or in patterns_allowed",
@@ -292,7 +325,7 @@ class TestUsageWarnings:
 
     def test_already_blocked_is_not_reported(self):
         us = usages(("rando/thing@v1", "w.yml"))
-        before = policy()                      # already blocked: not whitelisted
+        before = policy()  # already blocked: not whitelisted
         after = policy(sha_pinning_required=True)
         assert au.usage_warnings(us, 1, before, after, "alice") == []
 
@@ -306,14 +339,18 @@ class TestUsageWarnings:
         client = MagicMock()
         client.repo_path.side_effect = GitHubClient.repo_path
         client.get_json.return_value = {"sha": SHA2}
-        us = usages(("actions/checkout@v4", "w.yml"), ("actions/checkout@v4", "x.yml"),
-                    (f"rando/thing@{SHA}", "w.yml"))
-        ws = au.usage_warnings(us, 2, ALL, policy(sha_pinning_required=True), "alice",
-                               client=client)
+        us = usages(
+            ("actions/checkout@v4", "w.yml"),
+            ("actions/checkout@v4", "x.yml"),
+            (f"rando/thing@{SHA}", "w.yml"),
+        )
+        ws = au.usage_warnings(
+            us, 2, ALL, policy(sha_pinning_required=True), "alice", client=client
+        )
         acts = ws[0].to_dict()["actions"]
         assert acts[0]["pin"] == f"actions/checkout@{SHA2}"
         assert acts[1]["pin"] == f"actions/checkout@{SHA2}"
-        assert "pin" not in acts[2]                       # pinned, but not whitelisted
+        assert "pin" not in acts[2]  # pinned, but not whitelisted
         client.get_json.assert_called_once_with("/repos/actions/checkout/commits/v4")
 
     def test_pin_lookup_failure_is_silent(self):
@@ -321,8 +358,9 @@ class TestUsageWarnings:
         client.repo_path.side_effect = GitHubClient.repo_path
         client.get_json.side_effect = APIError("nope", status_code=404)
         us = usages(("actions/checkout@v4", "w.yml"))
-        ws = au.usage_warnings(us, 1, ALL, policy(sha_pinning_required=True), "alice",
-                               client=client)
+        ws = au.usage_warnings(
+            us, 1, ALL, policy(sha_pinning_required=True), "alice", client=client
+        )
         assert "pin" not in ws[0].to_dict()["actions"][0]
 
     def test_pin_lookups_capped(self):
@@ -371,7 +409,8 @@ def api_client(files, workflows_status=200):
                 raise APIError("x", status_code=workflows_status)
             return [
                 {"type": "file", "path": p, "name": p.rsplit("/", 1)[1]}
-                for p in files if p.startswith(".github/workflows/")
+                for p in files
+                if p.startswith(".github/workflows/")
             ] + [{"type": "dir", "path": ".github/workflows/sub"}]
         if rel in files:
             return b64(files[rel])
@@ -383,11 +422,13 @@ def api_client(files, workflows_status=200):
 
 class TestApiSource:
     def test_collects_workflows_and_local_composite(self):
-        client = api_client({
-            ".github/workflows/ci.yml": CI_YML,
-            ".github/workflows/notes.md": "uses: ignored/file@v1",
-            ".github/actions/setup/action.yml": SETUP_ACTION,
-        })
+        client = api_client(
+            {
+                ".github/workflows/ci.yml": CI_YML,
+                ".github/workflows/notes.md": "uses: ignored/file@v1",
+                ".github/actions/setup/action.yml": SETUP_ACTION,
+            }
+        )
         src = au.ApiSource(client, "alice", "demo", "main")
         us, count = au.collect_usages(src)
         assert count == 1
@@ -402,11 +443,13 @@ class TestApiSource:
         assert not client.call_json.called and not client.call_api.called
 
     def test_local_action_counted_for_every_workflow_and_read_once(self):
-        client = api_client({
-            ".github/workflows/a.yml": "steps:\n  - uses: ./.github/actions/setup\n",
-            ".github/workflows/b.yml": "steps:\n  - uses: ./.github/actions/setup\n",
-            ".github/actions/setup/action.yml": SETUP_ACTION,
-        })
+        client = api_client(
+            {
+                ".github/workflows/a.yml": "steps:\n  - uses: ./.github/actions/setup\n",
+                ".github/workflows/b.yml": "steps:\n  - uses: ./.github/actions/setup\n",
+                ".github/actions/setup/action.yml": SETUP_ACTION,
+            }
+        )
         us, _ = au.collect_usages(au.ApiSource(client, "alice", "demo", "main"))
         nested = [u.workflow for u in us if u.ref.uses == "actions/cache@v4"]
         assert nested == [".github/workflows/a.yml", ".github/workflows/b.yml"]
@@ -414,10 +457,12 @@ class TestApiSource:
         assert len(reads) == 1
 
     def test_self_referencing_local_action_terminates(self):
-        client = api_client({
-            ".github/workflows/a.yml": "steps:\n  - uses: ./loop\n",
-            "loop/action.yml": "runs:\n  steps:\n    - uses: ./loop\n",
-        })
+        client = api_client(
+            {
+                ".github/workflows/a.yml": "steps:\n  - uses: ./loop\n",
+                "loop/action.yml": "runs:\n  steps:\n    - uses: ./loop\n",
+            }
+        )
         us, _ = au.collect_usages(au.ApiSource(client, "alice", "demo", "main"))
         assert [u.ref.uses for u in us] == ["./loop", "./loop"]
 
@@ -474,15 +519,27 @@ class TestPlanWarnings:
 class TestOutput:
     def _plan(self):
         p = plan_of(update("sha_pinning_required", False, True))
-        p.warnings.append(PlanWarning(
-            kind="actions_blocked",
-            message="would block 1 action in 1 workflow",
-            details={"branch": "main", "source": "alice/demo", "workflows_scanned": 1,
-                     "actions": [{"uses": "actions/checkout@v4", "kind": "action",
-                                  "workflow": ".github/workflows/ci.yml", "line": 4,
-                                  "reasons": ["not pinned to a full-length commit SHA"],
-                                  "pin": f"actions/checkout@{SHA}"}]},
-        ))
+        p.warnings.append(
+            PlanWarning(
+                kind="actions_blocked",
+                message="would block 1 action in 1 workflow",
+                details={
+                    "branch": "main",
+                    "source": "alice/demo",
+                    "workflows_scanned": 1,
+                    "actions": [
+                        {
+                            "uses": "actions/checkout@v4",
+                            "kind": "action",
+                            "workflow": ".github/workflows/ci.yml",
+                            "line": 4,
+                            "reasons": ["not pinned to a full-length commit SHA"],
+                            "pin": f"actions/checkout@{SHA}",
+                        }
+                    ],
+                },
+            )
+        )
         return p
 
     def test_json_always_has_warnings(self):
@@ -510,9 +567,12 @@ class TestOutput:
 
 
 REPO = {
-    "id": 1, "full_name": "alice/demo", "name": "demo",
+    "id": 1,
+    "full_name": "alice/demo",
+    "name": "demo",
     "owner": {"login": "alice", "type": "User"},
-    "private": False, "default_branch": "main",
+    "private": False,
+    "default_branch": "main",
     "permissions": {"admin": True},
 }
 
@@ -524,14 +584,21 @@ def fix_client(actions_state, files):
 
     def get_json(endpoint):
         if endpoint.endswith("/actions/permissions"):
-            return {"allowed_actions": actions_state.get("allowed_actions", "all"),
-                    "sha_pinning_required": actions_state.get("sha_pinning_required", False)}
+            return {
+                "allowed_actions": actions_state.get("allowed_actions", "all"),
+                "sha_pinning_required": actions_state.get("sha_pinning_required", False),
+            }
         if endpoint.endswith("/actions/permissions/workflow"):
-            return {"default_workflow_permissions": "read",
-                    "can_approve_pull_request_reviews": False}
+            return {
+                "default_workflow_permissions": "read",
+                "can_approve_pull_request_reviews": False,
+            }
         if endpoint.endswith("/actions/permissions/selected-actions"):
-            return {"github_owned_allowed": True, "verified_allowed": False,
-                    "patterns_allowed": actions_state.get("patterns_allowed", [])}
+            return {
+                "github_owned_allowed": True,
+                "verified_allowed": False,
+                "patterns_allowed": actions_state.get("patterns_allowed", []),
+            }
         if endpoint.endswith("/actions/permissions/fork-pr-contributor-approval"):
             return {"approval_policy": "all_external_contributors"}
         if "/commits/" in endpoint:
@@ -544,20 +611,31 @@ def fix_client(actions_state, files):
 
 
 def run_fix(argv, client, config):
-    names = ["RepositoryPlugin", "BranchProtectionPlugin", "SecurityPlugin", "TagProtectionPlugin", "ReleasesPlugin"]
+    names = [
+        "RepositoryPlugin",
+        "BranchProtectionPlugin",
+        "SecurityPlugin",
+        "TagProtectionPlugin",
+        "ReleasesPlugin",
+    ]
     patches = [patch(f"gh_safe_repo.commands.fix.{n}") for n in names]
     try:
         for p in patches:
             M = p.start()
             M.return_value.plan.return_value = Plan()
             M.return_value.fetch_current_state.return_value = {}
-        with patch("sys.argv", ["gh-safe-repo", *argv]), \
-             patch("gh_safe_repo.commands.fix.build_context") as ctx, \
-             patch("gh_safe_repo.verify.time"), \
-             patch("builtins.input") as prompt:
+        with (
+            patch("sys.argv", ["gh-safe-repo", *argv]),
+            patch("gh_safe_repo.commands.fix.build_context") as ctx,
+            patch("gh_safe_repo.verify.time"),
+            patch("builtins.input") as prompt,
+        ):
             ctx.return_value = MagicMock(
-                client=client, owner="alice", plan_name="free",
-                is_paid_plan=False, config=config,
+                client=client,
+                owner="alice",
+                plan_name="free",
+                is_paid_plan=False,
+                config=config,
             )
             try:
                 main()
@@ -571,13 +649,16 @@ def run_fix(argv, client, config):
             p.stop()
 
 
-WF = {".github/workflows/ci.yml": "steps:\n  - uses: actions/checkout@v4\n  - uses: astral-sh/setup-uv@v5\n"}
+WF = {
+    ".github/workflows/ci.yml": "steps:\n  - uses: actions/checkout@v4\n  - uses: astral-sh/setup-uv@v5\n"
+}
 
 
 class TestFixIntegration:
     def test_audit_lists_blocked_actions_and_removed_patterns(self, capsys):
         client = fix_client(
-            {"allowed_actions": "selected", "patterns_allowed": ["astral-sh/setup-uv@*"]}, WF,
+            {"allowed_actions": "selected", "patterns_allowed": ["astral-sh/setup-uv@*"]},
+            WF,
         )
         # Declared [actions]: the config wins, so the weaker whitelist is replaced.
         config = make_config()
@@ -600,7 +681,8 @@ class TestFixIntegration:
         kinds = [w["kind"] for w in doc["warnings"]]
         assert kinds == ["actions_blocked"]
         assert {a["uses"] for a in doc["warnings"][0]["actions"]} == {
-            "actions/checkout@v4", "astral-sh/setup-uv@v5",
+            "actions/checkout@v4",
+            "astral-sh/setup-uv@v5",
         }
         assert "would block 2 actions" in captured.err
         # Replace-and-warn: the policy change was still applied.
@@ -609,8 +691,10 @@ class TestFixIntegration:
         assert code in (0, 3)
 
     def test_no_policy_change_no_scan(self, capsys):
-        client = fix_client({"allowed_actions": "selected", "sha_pinning_required": True,
-                             "patterns_allowed": []}, WF)
+        client = fix_client(
+            {"allowed_actions": "selected", "sha_pinning_required": True, "patterns_allowed": []},
+            WF,
+        )
         config = make_config({("actions", "verified_allowed"): "false"})
         run_fix(["audit", "alice/demo", "--json"], client, config)
         doc = json.loads(capsys.readouterr().out)
@@ -620,11 +704,16 @@ class TestFixIntegration:
 
 class TestCreateIntegration:
     def _run(self, argv, client):
-        with patch("sys.argv", ["gh-safe-repo", *argv]), \
-             patch("gh_safe_repo.commands.create.build_context") as ctx:
+        with (
+            patch("sys.argv", ["gh-safe-repo", *argv]),
+            patch("gh_safe_repo.commands.create.build_context") as ctx,
+        ):
             ctx.return_value = MagicMock(
-                client=client, owner="alice", plan_name="free",
-                is_paid_plan=False, config=make_config(),
+                client=client,
+                owner="alice",
+                plan_name="free",
+                is_paid_plan=False,
+                config=make_config(),
             )
             with pytest.raises(SystemExit) as exc:
                 main()
@@ -647,13 +736,15 @@ class TestCreateIntegration:
             # Patch the source's own runner, never the shared subprocess.run.
             return ".github/workflows/ci.yml\n" if args[0] == "ls-tree" else wf
 
-        with patch.object(au.GitSource, "_git", fake_git), \
-             patch.object(SecurityScanner, "_run_discovery", return_value={"method": "none"}), \
-             patch("gh_safe_repo.commands.create._local_branches", return_value=(["main"], "main")):
+        with (
+            patch.object(au.GitSource, "_git", fake_git),
+            patch.object(SecurityScanner, "_run_discovery", return_value={"method": "none"}),
+            patch("gh_safe_repo.commands.create._local_branches", return_value=(["main"], "main")),
+        ):
             code = self._run(["push", str(tmp_path), "alice/dest", "--dry-run", "--json"], client)
         assert code == 0
         doc = json.loads(capsys.readouterr().out)
         assert [w["kind"] for w in doc["warnings"]] == ["actions_blocked"]
         assert doc["warnings"][0]["branch"] == "main"
-        assert "pin" not in doc["warnings"][0]["actions"][0]   # no API calls in dry run
+        assert "pin" not in doc["warnings"][0]["actions"][0]  # no API calls in dry run
         assert not client.get_json.called and not client.call_api.called

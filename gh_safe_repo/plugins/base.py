@@ -49,7 +49,8 @@ class BasePlugin(ABC):
         preserved key rather than the desired one.
         """
         return {
-            c.key: c.old for c in plan.changes
+            c.key: c.old
+            for c in plan.changes
             if c.type == ChangeType.PRESERVE and c.category.value == self.section
         }
 

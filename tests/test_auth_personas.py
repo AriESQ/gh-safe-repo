@@ -34,8 +34,10 @@ def _hermetic_git(monkeypatch):
 @pytest.fixture
 def run(tmp_path, monkeypatch, capsys):
     def _run(persona, *argv, cwd=None):
-        return drive(persona, list(argv), tmp_path=tmp_path,
-                     monkeypatch=monkeypatch, capsys=capsys, cwd=cwd)
+        return drive(
+            persona, list(argv), tmp_path=tmp_path, monkeypatch=monkeypatch, capsys=capsys, cwd=cwd
+        )
+
     return _run
 
 
@@ -49,21 +51,34 @@ def src(tmp_path):
 
 P2 = Persona("P2 solo ssh", repos={"alice/src": {}})
 
-P3 = Persona("P3 https + gh helper", gh_protocol="https",
-             credential_helpers=("!/usr/bin/gh auth git-credential",),
-             repos={"alice/src": {}})
+P3 = Persona(
+    "P3 https + gh helper",
+    gh_protocol="https",
+    credential_helpers=("!/usr/bin/gh auth git-credential",),
+    repos={"alice/src": {}},
+)
 
-P4 = Persona("P4 CI GITHUB_TOKEN", gh_token=None, gh_protocol=None,
-             env={"GITHUB_TOKEN": CI_TOKEN}, repos={"alice/src": {}})
+P4 = Persona(
+    "P4 CI GITHUB_TOKEN",
+    gh_token=None,
+    gh_protocol=None,
+    env={"GITHUB_TOKEN": CI_TOKEN},
+    repos={"alice/src": {}},
+)
 
-P5 = Persona("P5 SAML SSO org member", sso_orgs=("acme",),
-             repos={"alice/src": {}, "acme/src": {}})
+P5 = Persona("P5 SAML SSO org member", sso_orgs=("acme",), repos={"alice/src": {}, "acme/src": {}})
 
-P6 = Persona("P6 GitHub App token", gh_token=None, gh_protocol=None,
-             env={"GITHUB_TOKEN": APP_TOKEN}, installation_token=True)
+P6 = Persona(
+    "P6 GitHub App token",
+    gh_token=None,
+    gh_protocol=None,
+    env={"GITHUB_TOKEN": APP_TOKEN},
+    installation_token=True,
+)
 
-P12 = Persona("P12 GCM", gh_protocol="https", credential_helpers=("manager",),
-              repos={"alice/src": {}})
+P12 = Persona(
+    "P12 GCM", gh_protocol="https", credential_helpers=("manager",), repos={"alice/src": {}}
+)
 
 
 def sk_persona(name, scope):
@@ -71,8 +86,13 @@ def sk_persona(name, scope):
 
     scope=None is a global core.sshCommand; a path is an includeIf scope.
     """
-    return Persona(name, ssh_command=SK_COMMAND, ssh_command_scope=scope,
-                   ssh_key_needs_command=True, repos={"alice/src": {}})
+    return Persona(
+        name,
+        ssh_command=SK_COMMAND,
+        ssh_command_scope=scope,
+        ssh_key_needs_command=True,
+        repos={"alice/src": {}},
+    )
 
 
 @pytest.fixture
@@ -97,6 +117,7 @@ def _tokens_absent(outcome, *tokens):
 
 # ---------------------------------------------------------------- P2
 
+
 class TestP2SoloSsh:
     """The happy path and the regression canary."""
 
@@ -114,9 +135,9 @@ class TestP2SoloSsh:
         o = run(P2, "copy", "alice/src", "alice/dst")
         assert o.code == 0, o.err
         assert [(op.verb, op.url) for op in o.world.net] == [
-            ("clone", "git@github.com:alice/src.git"),        # pre-flight scan clone
-            ("ssh-T", "git@github.com"),                       # identity probe
-            ("clone", "git@github.com:alice/src.git"),        # --mirror
+            ("clone", "git@github.com:alice/src.git"),  # pre-flight scan clone
+            ("ssh-T", "git@github.com"),  # identity probe
+            ("clone", "git@github.com:alice/src.git"),  # --mirror
             ("push", "git@github.com:alice/dst.git"),
         ]
 
@@ -127,8 +148,9 @@ class TestP2SoloSsh:
         o = run(p, "push", str(src), "alice/dst")
         assert o.code == 0, o.err
         for call in o.world.calls:
-            assert not any("x-access-token" in a or CI_TOKEN in a for a in call.argv
-                           if call.argv[0] == "git")
+            assert not any(
+                "x-access-token" in a or CI_TOKEN in a for a in call.argv if call.argv[0] == "git"
+            )
 
 
 # ---------------------------------------------------------------- P1 / P10
@@ -210,11 +232,12 @@ class TestSkKeyTouch:
 
     def test_two_missed_touches_on_push_exit_1_with_recovery(self, run, scoped):
         scope, repo = scoped
-        p = dataclasses.replace(sk_persona("P1", str(scope)),
-                                script=("auto", "sk_missed", "sk_missed"))
+        p = dataclasses.replace(
+            sk_persona("P1", str(scope)), script=("auto", "sk_missed", "sk_missed")
+        )
         o = run(p, "push", str(repo), "alice/dst")
         assert o.code == 1
-        assert o.created            # the repo exists, empty: the documented trade-off
+        assert o.created  # the repo exists, empty: the documented trade-off
         assert "security key did not confirm" in o.err
         assert "git remote add origin git@github.com:alice/dst.git" in o.err
         assert "gh-safe-repo fix alice/dst --yes" in o.err
@@ -228,13 +251,15 @@ class TestSkKeyTouch:
         assert o.code == 0, o.err
         assert "Touch it when it blinks" in o.err
         assert [(op.verb, op.outcome) for op in o.world.net] == [
-            ("ssh-T", "sk_missed"), ("ssh-T", "ok"), ("push", "ok")]
+            ("ssh-T", "sk_missed"),
+            ("ssh-T", "ok"),
+            ("push", "ok"),
+        ]
         assert o.world.ops("ls-remote") == []
 
     def test_two_missed_touches_at_preflight_create_nothing(self, run, scoped):
         scope, repo = scoped
-        p = dataclasses.replace(sk_persona("P1", str(scope)),
-                                script=("sk_missed", "sk_missed"))
+        p = dataclasses.replace(sk_persona("P1", str(scope)), script=("sk_missed", "sk_missed"))
         o = run(p, "push", str(repo), "alice/dst")
         assert o.code == 1
         assert not o.created
@@ -255,6 +280,7 @@ class TestSkKeyTouch:
 
 
 # ---------------------------------------------------------------- P3
+
 
 class TestP3HttpsHelper:
     def test_push_uses_helper_and_clean_url(self, run, src):
@@ -294,10 +320,14 @@ class TestP3HttpsHelper:
         assert "without `workflow` scope" in o.err
         _tokens_absent(o, P3.gh_token)
 
-    @pytest.mark.xfail(strict=True, reason=(
-        "finding F6: preflight treats any stderr containing 'not found' as "
-        "success, so '/bin/sh: gh: command not found' from a dead helper "
-        "passes and the push fails after the repo is created"))
+    @pytest.mark.xfail(
+        strict=True,
+        reason=(
+            "finding F6: preflight treats any stderr containing 'not found' as "
+            "success, so '/bin/sh: gh: command not found' from a dead helper "
+            "passes and the push fails after the repo is created"
+        ),
+    )
     def test_missing_helper_binary_fails_preflight(self, run, src):
         p = dataclasses.replace(P3, script=("helper_missing", "helper_missing"))
         o = run(p, "push", str(src), "alice/dst")
@@ -314,6 +344,7 @@ class TestP3HttpsHelper:
 
 
 # ---------------------------------------------------------------- P4 / P6
+
 
 class TestP4Ci:
     def test_push_auto_uses_token_in_url(self, run, src):
@@ -356,9 +387,14 @@ class TestP4Ci:
         assert "No credential.helper is configured" in o.err
         _tokens_absent(o, CI_TOKEN)
 
-    @pytest.mark.xfail(strict=True, raises=FileNotFoundError, reason=(
-        "finding F2: with no `gh` on PATH every API call raises an uncaught "
-        "FileNotFoundError; the review's P4 setup says gh may be absent"))
+    @pytest.mark.xfail(
+        strict=True,
+        raises=FileNotFoundError,
+        reason=(
+            "finding F2: with no `gh` on PATH every API call raises an uncaught "
+            "FileNotFoundError; the review's P4 setup says gh may be absent"
+        ),
+    )
     def test_no_gh_installed_fails_cleanly(self, run, src):
         p = dataclasses.replace(P4, gh_installed=False)
         o = run(p, "push", str(src), "alice/dst")
@@ -380,6 +416,7 @@ class TestP6AppToken:
 
 # ---------------------------------------------------------------- P5
 
+
 class TestP5Sso:
     def test_copy_from_sso_org_fails_at_scan_clone(self, run):
         """The scan clone of the org source hits SAML first, before the
@@ -397,7 +434,8 @@ class TestP5Sso:
         assert o.code == 1
         assert not o.created
         assert _error_line(o) == (
-            "Error: The GH CLI token for alice cannot create acme/dst. Nothing was created.")
+            "Error: The GH CLI token for alice cannot create acme/dst. Nothing was created."
+        )
         assert o.world.net == []
 
     def test_personal_push_unaffected(self, run, src):
@@ -410,9 +448,12 @@ class TestP5Sso:
 # Two accounts in one gh config; `acct-a` is active, the target is `acct-b`'s.
 # The fake knows only the active account: the tool must never look the other
 # one up, switch to it, or suggest doing so (#179).
-P9 = Persona("P9 two gh accounts, acct-a active", login="acct-a",
-             gh_token="gho_acct_a_oauth",
-             repos={"acct-a/src": {}, "acct-b/src": {}})
+P9 = Persona(
+    "P9 two gh accounts, acct-a active",
+    login="acct-a",
+    gh_token="gho_acct_a_oauth",
+    repos={"acct-a/src": {}, "acct-b/src": {}},
+)
 
 
 def _no_account_lookup(outcome):
@@ -430,8 +471,8 @@ class TestP9TwoAccounts:
         assert o.code == 1
         assert not o.created
         assert _error_line(o) == (
-            "Error: The GH CLI token for acct-a cannot create acct-b/dst. "
-            "Nothing was created.")
+            "Error: The GH CLI token for acct-a cannot create acct-b/dst. " "Nothing was created."
+        )
         assert o.world.net == []
         assert not [m for m, _ in o.world.api if m != "GET"]
         _no_account_lookup(o)
@@ -441,37 +482,45 @@ class TestP9TwoAccounts:
         o = run(P9, verb, "acct-b/private-proj")
         assert o.code == 1
         assert _error_line(o) == (
-            "Error: The GH CLI token for acct-a cannot access acct-b/private-proj.")
+            "Error: The GH CLI token for acct-a cannot access acct-b/private-proj."
+        )
         assert o.world.api == [("GET", "/user"), ("GET", "/repos/acct-b/private-proj")]
         _no_account_lookup(o)
 
     @pytest.mark.parametrize("verb", ["audit", "fix"])
     def test_repo_visible_without_admin(self, run, verb):
-        p = dataclasses.replace(P9, repos={
-            "acct-b/shared": {"private": False, "permissions": {"admin": False}}})
+        p = dataclasses.replace(
+            P9, repos={"acct-b/shared": {"private": False, "permissions": {"admin": False}}}
+        )
         o = run(p, verb, "acct-b/shared")
         assert o.code == 1
         assert _error_line(o) == (
-            "Error: The GH CLI token for acct-a does not have admin access to "
-            "acct-b/shared.")
+            "Error: The GH CLI token for acct-a does not have admin access to " "acct-b/shared."
+        )
         assert "Auditing acct-b/shared as acct-a..." in o.out
         assert not [m for m, _ in o.world.api if m != "GET"]
         _no_account_lookup(o)
 
-    @pytest.mark.parametrize("env,label", [
-        pytest.param({"GITHUB_TOKEN": "ghp_acct_a_pat"}, "$GITHUB_TOKEN", id="GITHUB_TOKEN"),
-        pytest.param({"GH_TOKEN": "ghp_acct_a_pat"}, "$GH_TOKEN", id="GH_TOKEN"),
-        pytest.param({"GITHUB_TOKEN": "ghp_acct_a_pat", "GH_TOKEN": "ghp_acct_a_other"},
-                     "$GITHUB_TOKEN", id="both-GITHUB_TOKEN-wins"),
-    ])
+    @pytest.mark.parametrize(
+        "env,label",
+        [
+            pytest.param({"GITHUB_TOKEN": "ghp_acct_a_pat"}, "$GITHUB_TOKEN", id="GITHUB_TOKEN"),
+            pytest.param({"GH_TOKEN": "ghp_acct_a_pat"}, "$GH_TOKEN", id="GH_TOKEN"),
+            pytest.param(
+                {"GITHUB_TOKEN": "ghp_acct_a_pat", "GH_TOKEN": "ghp_acct_a_other"},
+                "$GITHUB_TOKEN",
+                id="both-GITHUB_TOKEN-wins",
+            ),
+        ],
+    )
     def test_errors_name_the_env_token(self, run, src, env, label):
         p = dataclasses.replace(P9, env=env)
         o = run(p, "push", str(src), "acct-b/dst")
         assert _error_line(o) == (
-            f"Error: {label} for acct-a cannot create acct-b/dst. Nothing was created.")
+            f"Error: {label} for acct-a cannot create acct-b/dst. Nothing was created."
+        )
         o = run(p, "audit", "acct-b/private-proj")
-        assert _error_line(o) == (
-            f"Error: {label} for acct-a cannot access acct-b/private-proj.")
+        assert _error_line(o) == (f"Error: {label} for acct-a cannot access acct-b/private-proj.")
         _tokens_absent(o, *p.tokens)
         _no_account_lookup(o)
 
@@ -484,8 +533,8 @@ class TestP9TwoAccounts:
         assert o.code == 1
         assert not o.created
         assert _error_line(o) == (
-            "Error: The SSH key for acct-b cannot push to acct-a/dst. "
-            "Nothing was created.")
+            "Error: The SSH key for acct-b cannot push to acct-a/dst. " "Nothing was created."
+        )
         assert [op.verb for op in o.world.net] == ["ssh-T"]
         _no_account_lookup(o)
 
@@ -495,8 +544,8 @@ class TestP9TwoAccounts:
         assert o.code == 1
         assert not o.created
         assert _error_line(o) == (
-            "Error: The SSH key for acct-b cannot push to acct-a/dst. "
-            "Nothing was created.")
+            "Error: The SSH key for acct-b cannot push to acct-a/dst. " "Nothing was created."
+        )
         assert [op.verb for op in o.world.net] == ["clone", "ssh-T"]
 
     def test_includeif_key_for_the_token_account_succeeds(self, run, scoped):
@@ -517,11 +566,11 @@ class TestP9TwoAccounts:
         assert not o.created
         assert _error_line(o) == (
             "Error: The SSH key is a deploy key for acct-a/other-repo, so it "
-            "cannot push to acct-a/dst. Nothing was created.")
+            "cannot push to acct-a/dst. Nothing was created."
+        )
 
     def test_key_account_casing_is_ignored(self, run, src):
-        p = dataclasses.replace(P9, login="AcctA", ssh_account="accta",
-                                repos={})
+        p = dataclasses.replace(P9, login="AcctA", ssh_account="accta", repos={})
         o = run(p, "push", str(src), "AcctA/dst")
         assert o.code == 0, o.err
 
@@ -529,10 +578,12 @@ class TestP9TwoAccounts:
         p = dataclasses.replace(P9, script=("garbled",))
         o = run(p, "push", str(src), "acct-a/dst")
         assert o.code == 0, o.err
-        assert ("Warning: could not tell which GitHub account your SSH key "
-                "authenticates as (exit 255, ssh said: Connection closed by "
-                "140.82.112.3 port 22). Falling back to a plain access check; "
-                "make sure the key belongs to 'acct-a'.") in " ".join(o.err.split())
+        assert (
+            "Warning: could not tell which GitHub account your SSH key "
+            "authenticates as (exit 255, ssh said: Connection closed by "
+            "140.82.112.3 port 22). Falling back to a plain access check; "
+            "make sure the key belongs to 'acct-a'."
+        ) in " ".join(o.err.split())
         assert [op.verb for op in o.world.net] == ["ssh-T", "ls-remote", "push"]
 
     def test_git_ssh_program_skips_probe_with_warning(self, run, src):
@@ -545,8 +596,12 @@ class TestP9TwoAccounts:
 
     def test_https_has_no_identity_probe(self, run, src):
         """gh's credential helper follows the API token; HTTPS is not probed."""
-        p = dataclasses.replace(P9, gh_protocol="https", ssh_account="acct-b",
-                                credential_helpers=("!/usr/bin/gh auth git-credential",))
+        p = dataclasses.replace(
+            P9,
+            gh_protocol="https",
+            ssh_account="acct-b",
+            credential_helpers=("!/usr/bin/gh auth git-credential",),
+        )
         o = run(p, "push", str(src), "acct-a/dst")
         assert o.code == 0, o.err
         assert [op.verb for op in o.world.net] == ["ls-remote", "push"]
@@ -554,6 +609,7 @@ class TestP9TwoAccounts:
 
 
 # ---------------------------------------------------------------- P12
+
 
 class TestP12Gcm:
     def test_push_succeeds_without_prompts(self, run, src):
@@ -574,6 +630,7 @@ class TestP12Gcm:
 
 
 # ---------------------------------------------------------------- matrix-wide
+
 
 def _success_cases(tmp_path):
     scope = tmp_path / "home" / "alt-account"
@@ -607,8 +664,7 @@ class TestInvariants:
         ssh = push.url.startswith("git@")
         assert (pre.verb, push.verb) == ("ssh-T" if ssh else "ls-remote", "push")
         assert pre.url.split("github.com")[0] == push.url.split("github.com")[0]
-        for var in ("GIT_SSH_COMMAND", "GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE",
-                    "GCM_GUI_PROMPT"):
+        for var in ("GIT_SSH_COMMAND", "GIT_TERMINAL_PROMPT", "GCM_INTERACTIVE", "GCM_GUI_PROMPT"):
             assert pre.env.get(var) == push.env.get(var), var
 
     def test_no_token_in_output_or_git_config(self, run, tmp_path, key):
@@ -620,13 +676,16 @@ class TestInvariants:
 
 # ---------------------------------------------------------------- findings
 
-@pytest.mark.parametrize("login,source", [
-    pytest.param("alice", "bob/src", id="other-owner"),
-    pytest.param("AliceDev", "alicedev/src", id="owner-casing"),
-])
+
+@pytest.mark.parametrize(
+    "login,source",
+    [
+        pytest.param("alice", "bob/src", id="other-owner"),
+        pytest.param("AliceDev", "alicedev/src", id="owner-casing"),
+    ],
+)
 def test_copy_pushes_to_destination_owner(run, login, source):
-    p = dataclasses.replace(P2, login=login, gh_token="gho_x",
-                            repos={source: {}})
+    p = dataclasses.replace(P2, login=login, gh_token="gho_x", repos={source: {}})
     o = run(p, "copy", source, f"{login}/dst")
     assert o.code == 0, o.err
     assert o.world.ops("push")[0].url == f"git@github.com:{login}/dst.git"

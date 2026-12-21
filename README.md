@@ -315,6 +315,24 @@ then reported as `SKIP` (`GitHub Actions is disabled for this repository`),
 because writing either one would switch Actions back on. Workflow
 permissions and fork PR approval are still checked.
 
+A fork's workflows are not enabled yet until someone enables them on the
+fork's **Actions** tab ("I understand my workflows, go ahead and enable
+them"). The API does not show this: it still reports Actions as enabled,
+and writing any Actions policy enables every workflow the fork inherited
+(#186). So on a fork with workflow files on its default branch and no
+workflow records, every `[actions]` row is reported as `SKIP` (`Workflows
+on this fork are not enabled yet; changing the Actions policy would enable
+them`, prefixed `fork_workflows_not_enabled:`) and nothing is written. A
+fork whose workflows are not enabled runs none of them, which is stricter
+than any policy, so this is not drift. This is a different state from
+Actions turned off in settings (above). Once you enable the workflows
+yourself, `fix` applies the policy as usual.
+
+After any Actions write, gh-safe-repo compares the repo's workflow records
+with what it read just before the write. If workflows became active, it
+prints a warning that names them (`actions_workflows_activated` in
+`--json`), so you can disable them on the Actions tab.
+
 A ruleset counts as protection only when its enforcement is `active`. If the
 gh-safe-repo branch or tag ruleset has been set to `disabled` (or
 `evaluate`), `audit` reports its rules as off and `fix` re-enables the
@@ -541,7 +559,9 @@ or the exit code. `kind` is one of `whitelist_pattern_removed` (`pattern`),
 `reusable_workflow` / `docker`, `workflow`, `file` (differs from `workflow`
 for a step inside a local composite action), `line`, `reasons[]`, optional
 `pin`), or `actions_scan_skipped` (`reason`: `copy --dry-run`, or the
-workflows could not be read). Under `--json --yes` the warnings are also
+workflows could not be read). A real run can add
+`actions_workflows_activated` (`workflows`): the Actions writes made those
+workflows active (#186). Under `--json --yes` the warnings are also
 printed on stderr.
 
 `summary` only lists types present in the plan; use `.get("delete", 0)`

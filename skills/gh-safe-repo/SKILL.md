@@ -167,6 +167,11 @@ though the run would succeed:
 - `actions_scan_skipped`: the workflows were not checked (`reason`: `copy
   --dry-run` makes no API calls, or the read failed). For `copy`, the real
   run checks them before its prompt.
+- `actions_workflows_activated` (`workflows`): added after a real run when
+  the Actions writes made those workflows active that were not before
+  (e.g. a fork's workflows that were not enabled yet). They may now run on
+  their triggers. Tell the user right away; they can disable them on the
+  repo's Actions tab.
 
 `--yes` does not stop on warnings: the change is applied with them.
 
@@ -308,6 +313,13 @@ settings when the current value is *stricter* than the desired one (e.g.
   (on `allowed_actions` and `sha_pinning_required`) means Actions is off
   entirely. `fix` will not turn it back on. Do not suggest enabling Actions
   just to clear the row.
+- A `SKIP` row whose `reason` starts with `fork_workflows_not_enabled:`
+  (on every `actions` row) means the repo is a fork whose workflows GitHub
+  has not enabled yet, although the API reports Actions as enabled. Any
+  Actions write would enable every workflow the fork inherited, so `fix`
+  writes none. It is not drift (`audit` exit `0`). Match on the prefix,
+  not the rest of the text. Do not suggest enabling the fork's workflows to
+  clear the row; that is the user's call, made on the fork's Actions tab.
 
 ## Failure modes
 

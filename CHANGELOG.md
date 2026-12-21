@@ -10,6 +10,20 @@ since the initial release.
 ## [Unreleased]
 
 ### Fixed
+- `fix` no longer enables a fork's workflows by tightening its Actions
+  policy (#186). GitHub does not run a fresh fork's workflows until someone
+  enables them on the fork's Actions tab, but the API still reads `enabled:
+  true`, and the `PUT actions/permissions` that `fix` sent to change
+  `allowed_actions` enabled every upstream workflow. On a fork with workflow
+  files on its default branch and no workflow records, `fix`/`audit` now
+  report every `[actions]` row as `SKIP` with a reason starting
+  `fork_workflows_not_enabled:` and write nothing. That is not drift:
+  `audit` exits `0` for those rows.
+- Every Actions apply (`fix`, `new`, `push`, `copy`) now counts the repo's
+  workflow records before and after its writes. If the count rises, it
+  warns, naming the workflows that became active, and adds an
+  `actions_workflows_activated` entry (`workflows`) to `--json`
+  `warnings` (#186).
 - `fix`/`audit` no longer mark a row `⚠ weakened from default` (`"weakened":
   true` in `--json`) when the repo's value is stricter than GitHub's default
   but weaker than the configured one, e.g. `fork_pr_approval_policy =

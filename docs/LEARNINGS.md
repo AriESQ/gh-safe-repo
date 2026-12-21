@@ -1516,3 +1516,20 @@ repo's Actions policy, the artifact round trip, `gh release view`'s
   (a one-way hash of the gh token, not a credential), `token_id`,
   `token_scopes` and `user_agent`, but no IPs. `request_id` ties together
   events from one API call.
+- The fix (2026-12-20) calls this state "workflows not enabled yet", GitHub's
+  own wording, to keep it apart from Actions turned off in settings
+  (`enabled: false`, #94). `ActionsPlugin.fork_workflows_not_enabled()`
+  applies the signature above; `fix` passes `is_fork`/`default_branch` from
+  the cached `GET /repos`, so non-forks pay no extra reads. Every Actions
+  row is SKIPped with a reason starting `fork_workflows_not_enabled:` (a
+  prefix, so the `--json` schema did not change). A failed read counts as
+  "not enabled": a false positive skips a policy change, a false negative
+  arms upstream's workflows.
+- The post-apply guard reads `GET actions/workflows?per_page=100` before and
+  after the Actions PUTs (the second read sits in a `finally`, so a PUT that
+  fails part-way is still checked). Names come from the first 100 records;
+  the count is `total_count`. In `create` the writes run before the code
+  push, so the guard sees 0 → 0 there today.
+- `[actions] enabled` exists in `SAFE_DEFAULTS` and the example INI, but no
+  plugin reads it: there is no `enabled` plan row, and `apply()` always
+  sends `"enabled": true`. Declaring `enabled = false` does nothing today.

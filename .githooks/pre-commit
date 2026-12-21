@@ -1,0 +1,19 @@
+#!/bin/sh
+# Blocks a commit whose staged Python isn't Black-formatted, using the Black
+# pinned in uv.lock. Enable once per clone:
+#   git config core.hooksPath .githooks
+set -eu
+
+git diff --cached --quiet --diff-filter=ACMR -- '*.py' && exit 0
+
+repo=$(git rev-parse --show-toplevel)
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+
+# Check the staged content, not the working tree.
+git archive "$(git write-tree)" pyproject.toml '*.py' | tar -x -C "$tmp"
+
+if ! uv run -q --project "$repo" black -q --check --diff "$tmp"; then
+    echo "pre-commit: Black would reformat the staged Python. Run 'uv run black .', then stage the changes." >&2
+    exit 1
+fi

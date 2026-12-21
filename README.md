@@ -1257,20 +1257,33 @@ needed in CI), otherwise `gh auth token`. It is passed to child processes as
 ```bash
 git clone https://github.com/AriESQ/gh-safe-repo
 cd gh-safe-repo
-uv sync                                        # creates .venv, installs pytest
+uv sync                                        # creates .venv, installs pytest and Black
 uv run pytest tests/ -v
+uv run black .                                 # format (settings in pyproject.toml)
 ./gh-safe-repo new <owner/repo> --dry-run   # run from source
 uv tool install .                              # install from current source
 ```
 
 There are no runtime dependencies; everything is standard library. Do not
-add third-party packages without discussion. `pytest` is the only dev
-dependency.
+add third-party packages without discussion. The dev dependencies are
+`pytest` and Black (Black needs Python 3.11+, so it isn't installed on
+3.10).
+
+Code is formatted with Black, line length 100, and CI fails if it isn't.
+Two optional settings, once per clone:
+
+```bash
+git config core.hooksPath .githooks                   # check staged Python with Black before each commit
+git config blame.ignoreRevsFile .git-blame-ignore-revs  # skip formatting-only commits in git blame
+```
+
+GitHub's blame view reads `.git-blame-ignore-revs` on its own.
 
 CI runs the test suite on every push to `master` and every pull request, on
 Python 3.10 and 3.14, with read-only permissions and no token, so the
 authenticated and live tiers skip. It sets `trufflehog_mode = off` so scan
-tests use the regex engine. Every action is pinned to a commit SHA, as this
+tests use the regex engine. The 3.14 job also runs `black --check`. Every
+action is pinned to a commit SHA, as this
 repo's own Actions policy requires. A weekly `API drift` workflow checks the
 REST endpoints the tool calls against GitHub's latest published REST
 description (see [`tools/README.md`](tools/README.md#api_drift)). Pushing a

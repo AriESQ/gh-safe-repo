@@ -8,10 +8,9 @@ import re
 import sys
 import tempfile
 from dataclasses import dataclass
-from typing import Optional
 
 from ..config_manager import ConfigManager
-from ..diff import Change, ChangeCategory, ChangeType, Plan
+from ..diff import ChangeType
 from ..display import display_width, pad, safe_display
 from ..errors import APIError, AuthError, ConfigError
 from ..github_client import GitHubClient
@@ -650,11 +649,11 @@ def print_success(
         lines = ["Repository created, but failed verification:"]
         lines += [f"  {_MARKS['mismatch']} {c.name}" for c in failed]
         lines += _problem_lines(rest) + [url]
-        _print_banner("Failed", "\n".join(f"  {l}  " for l in lines), _RED, file=file)
+        _print_banner("Failed", "\n".join(f"  {line}  " for line in lines), _RED, file=file)
         return
     problems = _problem_lines(verification)
     headline = (
-        "".join(f"  {l}  \n" for l in ["Repository created."] + problems)
+        "".join(f"  {line}  \n" for line in ["Repository created."] + problems)
         if problems
         else "  Repository created successfully!  \n"
     )
@@ -670,7 +669,7 @@ def print_success(
             "Clone it:",
             f"git clone {ordered[0][1]}",
         ]
-        next_step = "\n".join(f"  {l}  " for l in steps)
+        next_step = "\n".join(f"  {line}  " for line in steps)
         inner = headline + f"  {url}  \n" f"  \n" + next_step
     else:
         inner = (
@@ -706,7 +705,7 @@ def print_success_fix(owner, repo, verification=None, file=None):
         _print_banner("Done", inner, _GREEN, file=file)
         return
     lines = _problem_lines(verification)
-    inner = "\n".join(f"  {l}  " for l in lines + [url])
+    inner = "\n".join(f"  {line}  " for line in lines + [url])
     _print_banner("Done with problems", inner, _YELLOW, file=file)
 
 

@@ -170,10 +170,14 @@ def run(args, audit=False):
     config = ctx.config
     client = ctx.client
     is_paid_plan = ctx.is_paid_plan
-    policy = lambda plan: apply_merge_policy(plan, config, all_=args.all)
+
+    def policy(plan):
+        return apply_merge_policy(plan, config, all_=args.all)
 
     json_mode = args.json
-    _info = lambda msg: info(msg, json_mode=json_mode)
+
+    def _info(msg):
+        info(msg, json_mode=json_mode)
 
     # Verify repo exists and fetch its data
     try:

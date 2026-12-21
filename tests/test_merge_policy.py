@@ -5,7 +5,6 @@ function (commands/fix.py:apply_merge_policy) and the plugins' part of the
 contract (annotated rows, PRESERVE values carried into composite writes).
 """
 
-from dataclasses import replace
 from unittest.mock import MagicMock
 
 import pytest

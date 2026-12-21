@@ -38,8 +38,8 @@ a list dash, with quotes and trailing comments stripped. Expressions
 import base64
 import re
 import subprocess
-from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional
+from dataclasses import dataclass
+from typing import Dict, List, Optional
 from urllib.parse import quote
 
 from .diff import ChangeCategory, PlanWarning

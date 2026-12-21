@@ -1,6 +1,5 @@
 """Tests for diff.py — Change and Plan."""
 
-import pytest
 from gh_safe_repo.diff import Change, ChangeCategory, ChangeType, Plan
 
 

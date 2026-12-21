@@ -189,7 +189,7 @@ class TestFindingsReport:
         f = finding(
             Severity.CRITICAL,
             file_path=f"x{FORGED}\n  No issues found.",
-            match=f"hint\rNo issues found.\u2028No issues found.",
+            match="hint\rNo issues found.\u2028No issues found.",
         )
         _print_findings([f], make_config())
         out = capsys.readouterr().out
@@ -288,7 +288,7 @@ class TestScanCommand:
         assert "dir\\x1b[1A\\x0a  No issues found./CLAUDE.md" in out
         assert "scrub-ai-context.sh dir\\x1b[1A\\x0a" in out  # remediation hint
         assert "dir\\x1b[1A\\x0a  No issues found./node_modules/" in out  # skipped dir
-        assert not any(l.strip() == "No issues found." for l in out.splitlines())
+        assert not any(line.strip() == "No issues found." for line in out.splitlines())
 
     def test_git_tracked_names_are_escaped(self, tmp_path, capsys):
         self._populate(tmp_path)
@@ -542,9 +542,9 @@ class TestBannerBorders:
     ANSI = __import__("re").compile(r"\x1b\[[0-9;]*m")
 
     def _widths(self, out):
-        lines = [self.ANSI.sub("", l) for l in out.splitlines() if l.strip()]
+        lines = [self.ANSI.sub("", line) for line in out.splitlines() if line.strip()]
         assert lines[0].startswith("╭") and lines[-1].startswith("╰")
-        return {display_width(l) for l in lines}
+        return {display_width(line) for line in lines}
 
     @pytest.mark.parametrize("coloured", [False, True])
     @pytest.mark.parametrize(

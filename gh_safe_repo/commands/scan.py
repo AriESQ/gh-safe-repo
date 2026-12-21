@@ -11,7 +11,6 @@ from ..security_scanner import SecurityScanner, Severity
 from ._common import (
     _BOLD,
     _DIM,
-    _GREEN,
     _YELLOW,
     _c,
     _print_findings,
@@ -57,7 +56,9 @@ def run(args):
         print(f"[debug] config: {config.config_source}", file=sys.stderr)
 
     json_mode = args.json
-    _info = lambda msg: info(msg, json_mode=json_mode)
+
+    def _info(msg):
+        info(msg, json_mode=json_mode)
 
     scanner = SecurityScanner(config, debug=args.debug, progress=not json_mode)
     _info(f"\n{_c(_BOLD, 'Scanning')} {safe_display(scan_path)}...")

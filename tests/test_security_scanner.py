@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 import threading
-from unittest.mock import MagicMock, PropertyMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -17,7 +17,6 @@ from gh_safe_repo.security_scanner import (
     SecurityScanner,
     Severity,
     format_findings,
-    _ai_context_hint,
     _trufflehog_scan_error,
 )
 
@@ -1489,7 +1488,7 @@ class TestFormatFindings:
             )
         ]
         output = format_findings(findings)
-        hint_line = [l for l in output.splitlines() if "View with:" in l][0]
+        hint_line = [line for line in output.splitlines() if "View with:" in line][0]
         # The hint must not contain an unquoted single quote that would break shell parsing
         assert "it's a file.txt" not in hint_line
         # shlex.quote wraps the path so the quote is escaped
@@ -1507,7 +1506,7 @@ class TestFormatFindings:
             )
         ]
         output = format_findings(findings)
-        hint_line = [l for l in output.splitlines() if "View with:" in l][0]
+        hint_line = [line for line in output.splitlines() if "View with:" in line][0]
         # The $() must be quoted so it won't execute
         assert "$(rm -rf /)" not in hint_line or "'$(rm -rf /).txt'" in hint_line
 

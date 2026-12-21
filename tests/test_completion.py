@@ -129,7 +129,7 @@ class TestFlag:
     def test_not_offered_by_the_scripts(self, shell):
         spec = describe(build_parser())
         assert not any("--completion" in o.flags for o in spec.options)
-        body = "\n".join(l for l in _script(shell).splitlines() if not l.startswith("#"))
+        body = "\n".join(line for line in _script(shell).splitlines() if not line.startswith("#"))
         assert "completion" not in body
 
     def test_run_as_a_program(self):

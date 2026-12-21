@@ -401,7 +401,9 @@ def run(args):
     is_public = not config.getbool("repo", "private", fallback=True)
 
     json_mode = args.json
-    _info = lambda msg: info(msg, json_mode=json_mode)
+
+    def _info(msg):
+        info(msg, json_mode=json_mode)
 
     _info(f"\nConfiguring {_BOLD}{owner}/{repo_name}{_RESET}...")
 
@@ -761,7 +763,7 @@ def run(args):
             )
             if source_default_branch:
                 bp_plugin.branches = [source_default_branch]
-            _info(_c(_GREEN, f"  Code copied successfully."))
+            _info(_c(_GREEN, "  Code copied successfully."))
         except APIError as e:
             src = client.transport.persistent_url(from_owner, from_repo)
             dest = client.transport.persistent_url(owner, repo_name)

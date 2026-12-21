@@ -54,6 +54,11 @@ jobs:
         if: matrix.python-version == '3.14'
         run: uv run black --check .
 
+      # Like formatting, the result doesn't depend on the interpreter.
+      - name: Lint
+        if: matrix.python-version == '3.14'
+        run: uv run ruff check --output-format github .
+
       # The runner has docker, so trufflehog_mode = auto would pull the
       # truffleHog image from ghcr.io. Pin the regex scanner so the e2e scan
       # tests are deterministic and need no network.

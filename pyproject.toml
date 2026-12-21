@@ -12,7 +12,11 @@ requires-python = ">=3.10"
 gh-safe-repo = "gh_safe_repo.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=9.0.3", "black==26.12.0; python_version >= '3.11'"]
+dev = [
+    "pytest>=9.0.3",
+    "black==26.12.0; python_version >= '3.11'",
+    "ruff==0.17.8",
+]
 
 [tool.hatch.build.targets.wheel]
 packages = ["gh_safe_repo"]
@@ -26,3 +30,13 @@ markers = [
 line-length = 100
 target-version = ["py310"]
 extend-exclude = "/\\.claude/"
+
+# Errors only: pyflakes plus the pycodestyle rules Black doesn't cover (#194).
+# Listed explicitly because ruff's own defaults are much broader and can change.
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = [".claude"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

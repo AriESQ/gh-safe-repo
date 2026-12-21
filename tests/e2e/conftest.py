@@ -1,6 +1,5 @@
 """Shared fixtures and helpers for E2E tests."""
 
-import json
 import os
 import shutil
 import subprocess

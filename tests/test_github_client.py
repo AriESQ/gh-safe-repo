@@ -3,7 +3,7 @@
 import json
 import os
 import subprocess
-from unittest.mock import MagicMock, call, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from gh_safe_repo.errors import APIError, AuthError

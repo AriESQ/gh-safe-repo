@@ -1580,7 +1580,7 @@ class TestCreateAbortsOnScan:
         with (
             patch("sys.argv", argv),
             patch("gh_safe_repo.commands.create.build_context") as mock_ctx,
-            patch("gh_safe_repo.commands.create.discover_transport") as mock_discover,
+            patch("gh_safe_repo.commands.create.discover_transport"),
             patch(
                 "gh_safe_repo.commands.create.check_repo_exists",
                 side_effect=lambda c, o, r: r == "src",
@@ -2445,8 +2445,8 @@ class TestPrintPlanMerge:
         )
         print_plan(plan)
         lines = capsys.readouterr().out.splitlines()
-        weak = next(l for l in lines if "verified_allowed" in l)
-        plain = next(l for l in lines if "sha_pinning_required" in l)
+        weak = next(line for line in lines if "verified_allowed" in line)
+        plain = next(line for line in lines if "sha_pinning_required" in line)
         assert weak.endswith("True → False  ⚠ weakened from default")
         assert "⚠" not in plain
 

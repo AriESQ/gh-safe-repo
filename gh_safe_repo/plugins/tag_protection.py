@@ -7,7 +7,6 @@ cannot use rulesets (same restriction as branch protection).
 """
 
 import json
-import sys
 
 from ..diff import Change, ChangeCategory, ChangeType, Plan
 from ..errors import APIError

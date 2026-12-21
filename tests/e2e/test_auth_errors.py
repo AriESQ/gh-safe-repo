@@ -10,8 +10,6 @@ import json
 import os
 import tempfile
 
-import pytest
-
 from .conftest import requires_auth, run
 
 pytestmark = requires_auth
@@ -166,10 +164,6 @@ class TestPlanLevelGating:
         )
         assert r.returncode == 0
         data = json.loads(r.stdout)
-
-        # Collect SKIP changes by category
-        skips = [c for c in data["changes"] if c["type"] == "skip"]
-        skip_categories = {c["category"] for c in skips}
 
         # On free plan + private: branch_protection and security should be skipped
         # On paid plan: they might not be skipped — so we only assert that

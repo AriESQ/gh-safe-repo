@@ -320,12 +320,14 @@ class TestCreateProbes:
         client.call_api.assert_called_with("GET", "/repos/alice/demo/contents/README.md")
 
     def test_readme_status_mapping(self):
-        pairs = lambda c: [
-            (
-                owned(MagicMock(), c),
-                plan_of(add(ChangeCategory.FILE, "readme", type_=ChangeType.DELETE)),
-            )
-        ]
+        def pairs(c):
+            return [
+                (
+                    owned(MagicMock(), c),
+                    plan_of(add(ChangeCategory.FILE, "readme", type_=ChangeType.DELETE)),
+                )
+            ]
+
         v = verify_create(pairs(make_client(readme_status=200)), private=True, sleep=MagicMock())
         assert [(c.status, c.actual) for c in v.checks] == [(MISMATCH, "present")]
         v = verify_create(pairs(make_client(readme_status=403)), private=True, sleep=MagicMock())

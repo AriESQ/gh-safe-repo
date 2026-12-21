@@ -2,7 +2,6 @@
 
 import tempfile
 import textwrap
-from pathlib import Path
 
 import pytest
 from gh_safe_repo.config_manager import ConfigManager

@@ -1,6 +1,5 @@
 """Tests for the AI context file catalog: validation, loading and matching (#124)."""
 
-import copy
 import json
 from datetime import date
 

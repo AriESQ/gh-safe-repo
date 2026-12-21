@@ -1,6 +1,6 @@
 #!/bin/sh
-# Blocks a commit whose staged Python isn't Black-formatted, using the Black
-# pinned in uv.lock. Enable once per clone:
+# Blocks a commit whose staged Python isn't Black-formatted or fails ruff's
+# lint, using the versions pinned in uv.lock. Enable once per clone:
 #   git config core.hooksPath .githooks
 set -eu
 
@@ -15,5 +15,11 @@ git archive "$(git write-tree)" pyproject.toml '*.py' | tar -x -C "$tmp"
 
 if ! uv run -q --project "$repo" black -q --check --diff "$tmp"; then
     echo "pre-commit: Black would reformat the staged Python. Run 'uv run black .', then stage the changes." >&2
+    exit 1
+fi
+
+# Run from the export, so findings show repo-relative paths.
+if ! (cd "$tmp" && uv run -q --project "$repo" ruff check -q --no-cache .); then
+    echo "pre-commit: ruff found problems in the staged Python. Run 'uv run ruff check --fix .', fix the rest by hand, then stage the changes." >&2
     exit 1
 fi

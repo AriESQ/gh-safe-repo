@@ -181,7 +181,7 @@ Type `y` at the prompt.
 - Go to `https://github.com/YOUR_USERNAME/gsr-test-private-01`
 - Settings → General: confirm Wiki disabled, Projects disabled, Squash merge ON, Merge commits OFF
 - Settings → Branches (paid plan): confirm branch protection rule exists on `main`
-- Settings → Actions → General: confirm "Allow select actions and reusable workflows" is selected with "Allow actions created by GitHub" and "Allow actions by Marketplace verified creators" checked, "Read repository contents and packages" selected, and "Require SHA pinning" is checked
+- Settings → Actions → General: confirm "Allow <owner>, and select non-<owner>, actions and reusable workflows" is selected with "Allow actions created by GitHub" and "Allow actions by Marketplace verified creators" checked, "Read repository contents and packages permissions" selected, and "Require actions to be pinned to a full-length commit SHA" is checked
 
 ### 1.2 Attempt to create the same repo again
 

@@ -218,7 +218,7 @@ class TestResolveBranches:
         assert result == ["main"]
 
     def test_falls_back_to_config(self):
-        config = make_config({("branch_protection", "protected_branch"): "trunk"})
+        config = make_config({("branch_protection", "protected_branches"): "trunk"})
         result = _resolve_branches(config)
         assert result == ["trunk"]
 
@@ -228,12 +228,12 @@ class TestResolveBranches:
         assert result == ["master", "main"]
 
     def test_config_single_branch_returned_as_list(self):
-        config = make_config({("branch_protection", "protected_branch"): "main"})
+        config = make_config({("branch_protection", "protected_branches"): "main"})
         result = _resolve_branches(config)
         assert result == ["main"]
 
     def test_config_comma_separated_branches_parsed(self):
-        config = make_config({("branch_protection", "protected_branch"): "master, main, develop"})
+        config = make_config({("branch_protection", "protected_branches"): "master, main, develop"})
         result = _resolve_branches(config)
         assert result == ["master", "main", "develop"]
 

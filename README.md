@@ -1123,7 +1123,7 @@ sha_pinning_required = true
 fork_pr_approval_policy = all_external_contributors
 
 [branch_protection]
-protected_branch = master, main           # branches that don't exist are ignored
+protected_branches = master, main         # branches that don't exist are ignored
 require_pull_request = true
 required_approving_review_count = 1
 dismiss_stale_reviews = true

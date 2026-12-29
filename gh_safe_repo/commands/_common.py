@@ -934,11 +934,11 @@ def _resolve_branches(config, post_default_branch=None, source_default_branch=No
     Determine the list of branches to protect, in priority order:
       1. POST /user/repos response default_branch (new repo, non-dry-run)
       2. GET /repos/{owner}/{source} default_branch (`copy`, non-dry-run)
-      3. protected_branch from config (may be "master, main" from SAFE_DEFAULTS)
+      3. protected_branches from config (may be "master, main" from SAFE_DEFAULTS)
     """
     if post_default_branch:
         return [post_default_branch]
     if source_default_branch:
         return [source_default_branch]
-    raw = config.get("branch_protection", "protected_branch", fallback="master, main")
+    raw = config.get("branch_protection", "protected_branches", fallback="master, main")
     return [b.strip() for b in raw.split(",") if b.strip()]

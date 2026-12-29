@@ -25,6 +25,7 @@ since the initial release.
   | `required_approving_reviews` (config and plan row) | `required_approving_review_count` |
   | `require_conversation_resolution` (config and plan row) | `required_conversation_resolution` |
   | `immutable` in `[releases]` (config and plan row) | `immutable_releases` |
+  | `protected_branch` (config) | `protected_branches` |
 
   Plan row names are also the `key` values in `--json` output.
 

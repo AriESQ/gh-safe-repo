@@ -61,7 +61,7 @@ fork_pr_approval_policy = all_external_contributors
 # Only applied to public repos (free plan) or any repo on a paid plan.
 # Branch(es) to protect — comma-separated. The tool auto-detects your default
 # branch at runtime; this is only used as a fallback when detection is unavailable.
-protected_branch = master, main
+protected_branches = master, main
 
 # Require a pull request before merging to the protected branch
 require_pull_request = true

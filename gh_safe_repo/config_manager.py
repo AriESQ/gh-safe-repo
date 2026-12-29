@@ -37,7 +37,7 @@ SAFE_DEFAULTS = {
         "fork_pr_approval_policy": "all_external_contributors",
     },
     "branch_protection": {
-        "protected_branch": "master, main",
+        "protected_branches": "master, main",
         "require_pull_request": "true",
         "required_approving_review_count": "1",
         "dismiss_stale_reviews": "true",
@@ -141,7 +141,7 @@ SETTING_TIERS = {
     ("actions", "fork_pr_approval_policy"): SECURITY,
     # [branch_protection] — structural protection is security; policy knobs
     # (who it applies to, which API) are preference.
-    ("branch_protection", "protected_branch"): PREFERENCE,
+    ("branch_protection", "protected_branches"): PREFERENCE,
     ("branch_protection", "require_pull_request"): SECURITY,
     ("branch_protection", "required_approving_review_count"): SECURITY,
     ("branch_protection", "dismiss_stale_reviews"): SECURITY,

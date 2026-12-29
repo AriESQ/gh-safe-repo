@@ -161,6 +161,10 @@ attempt (the `copy` source refs).
 5. Update the appropriate plugin's `plan()` (wrap per-key rows in `self.annotate(...)`)
    and `apply()` methods.
 6. Add tests in `tests/test_plugins.py` — all `subprocess` calls must be mocked.
+   `tests/test_settings.py` fails if changing the setting's value changes
+   nothing the plugin plans or writes.
+7. Update the user docs in the same commit: `README.md` (CLI reference table and
+   the relevant section), `CHANGELOG.md` and `skills/gh-safe-repo/SKILL.md`.
 
 ## Maintaining the AI assistant file catalog
 

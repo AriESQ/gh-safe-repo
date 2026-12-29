@@ -94,6 +94,9 @@ def build_context(args, expected_owner, require_owner_match=True, target=None):
         error(str(e))
         sys.exit(1)
 
+    for entry in config.unknown_entries:
+        warn(entry)
+
     if args.debug:
         print(f"[debug] config: {config.config_source}", file=sys.stderr)
 

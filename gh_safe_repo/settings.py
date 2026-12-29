@@ -386,6 +386,15 @@ def safe_defaults() -> dict:
     return tables
 
 
+def config_keys() -> dict:
+    """``{section: {key, ...}}``: everything a config file may set."""
+    tables = {}
+    for s in SETTINGS:
+        if s.config_key:
+            tables.setdefault(s.section, set()).add(s.name)
+    return tables
+
+
 def github_defaults(section) -> dict:
     return {
         s.name: s.github_default

@@ -9,9 +9,14 @@ since the initial release.
 
 ## [Unreleased]
 
+### Added
+- A warning on stderr for each section or key in the config file that the tool
+  does not read, naming the file and the entry. The command carries on, and
+  stdout (including `--json`) is unchanged (#199).
+
 ### Changed
 - **Breaking:** several config keys and plan row names now match GitHub's
-  names. Old keys are ignored without a warning (#199), so rename them in your
+  names. Old keys are ignored, with a warning (#199), so rename them in your
   config: a stricter value or a disabled feature written under an old name
   falls back to the default.
 

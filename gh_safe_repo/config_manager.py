@@ -110,6 +110,25 @@ def _default_config_path():
     return xdg_path
 
 
+def _unknown_entries(user) -> tuple:
+    """Describe what a parsed config file holds that is not a setting (#199)."""
+    known = settings.config_keys()
+    defaults = user.defaults()
+    found = []
+    if defaults:
+        found.append("[DEFAULT] is not supported; put each key in its own section")
+    for section in user.sections():
+        if section not in known:
+            found.append(f"unknown section [{section}], ignored")
+            continue
+        found.extend(
+            f"unknown key '{key}' in [{section}], ignored"
+            for key in user[section]
+            if key not in known[section] and key not in defaults
+        )
+    return tuple(found)
+
+
 class ConfigManager:
     def __init__(self, config_path=None, *, require_exists=False):
         self._require_exists = require_exists
@@ -132,6 +151,7 @@ class ConfigManager:
         # fix/audit enforces a declared section even where a human changed
         # the repo away from GitHub's default.
         self._declared_sections = frozenset()
+        self._unknown_entries = ()
 
         # Override with user config if it exists
         if self._path.exists():
@@ -139,6 +159,7 @@ class ConfigManager:
                 user = configparser.ConfigParser()
                 user.read(self._path)
                 self._declared_sections = frozenset(user.sections())
+                self._unknown_entries = _unknown_entries(user)
                 self._config.read(self._path)
                 self._config_source = str(self._path)
             except configparser.Error as e:
@@ -147,6 +168,11 @@ class ConfigManager:
             raise ConfigError(f"Config file not found: {self._path}")
         else:
             self._config_source = "built-in defaults"
+
+    @property
+    def unknown_entries(self) -> tuple:
+        """One message per section or key in the file that nothing reads."""
+        return tuple(f"{self._path}: {entry}" for entry in self._unknown_entries)
 
     @property
     def declared_sections(self) -> frozenset:

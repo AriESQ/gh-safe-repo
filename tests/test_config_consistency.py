@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from gh_safe_repo.config_manager import SAFE_DEFAULTS, ConfigManager
+from gh_safe_repo.settings import config_keys
 
 ROOT = Path(__file__).resolve().parent.parent
 EXAMPLE_INI = ROOT / "gh-safe-repo.ini.example"
@@ -230,3 +231,18 @@ class TestAllConsumedKeysHaveDefaults:
         assert (
             not missing
         ), "Config keys read without SAFE_DEFAULTS entry or fallback=:\n" + "\n".join(missing)
+
+    def test_every_consumed_key_is_known(self):
+        """A key the code reads must not be reported to the user as unknown."""
+        known = config_keys()
+        unknown = [(s, k) for s, k, _ in _all_config_reads() if k not in known.get(s, ())]
+        assert not unknown
+
+
+@pytest.mark.parametrize(
+    "path",
+    [EXAMPLE_INI, ROOT / ".github" / "gh-safe-repo.ini", *sorted(ROOT.glob("examples/*.ini"))],
+    ids=lambda p: p.name,
+)
+def test_shipped_config_files_have_no_unknown_entries(path):
+    assert ConfigManager(config_path=str(path), require_exists=True).unknown_entries == ()

@@ -22,18 +22,11 @@ import sys
 from ..diff import Change, ChangeCategory, ChangeType, Plan
 from ..display import safe_display
 from ..errors import APIError
+from ..settings import github_defaults
 from .base import BasePlugin, ruleset_enforced
 
 # GitHub's defaults for a newly created repo — no branch protection at all
-GITHUB_DEFAULTS = {
-    "require_pull_request": False,
-    "required_approving_review_count": 0,
-    "dismiss_stale_reviews": False,
-    "required_conversation_resolution": False,
-    "enforce_admins": False,
-    "allow_force_pushes": True,
-    "allow_deletions": True,
-}
+GITHUB_DEFAULTS = github_defaults("branch_protection")
 
 RULESET_NAME = "gh-safe-repo defaults"
 

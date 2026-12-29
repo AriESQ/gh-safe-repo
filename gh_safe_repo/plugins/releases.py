@@ -35,12 +35,11 @@ import json
 
 from ..diff import Change, ChangeCategory, ChangeType, Plan
 from ..errors import APIError
+from ..settings import github_defaults
 from .base import BasePlugin
 
 # A new repository has immutable releases off.
-GITHUB_DEFAULTS = {
-    "immutable_releases": False,
-}
+GITHUB_DEFAULTS = github_defaults("releases")
 
 ENDPOINT = "immutable-releases"
 

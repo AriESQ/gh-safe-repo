@@ -7,19 +7,11 @@ import time
 
 from ..diff import Change, ChangeCategory, ChangeType, Plan
 from ..errors import APIError, RepoExistsError
+from ..settings import github_defaults
 from .base import BasePlugin
 
 # GitHub's own defaults for a newly created repo
-GITHUB_DEFAULTS = {
-    "private": False,
-    "has_wiki": True,
-    "has_issues": True,
-    "has_projects": True,
-    "delete_branch_on_merge": False,
-    "allow_squash_merge": True,
-    "allow_merge_commit": True,
-    "allow_rebase_merge": True,
-}
+GITHUB_DEFAULTS = github_defaults("repo")
 
 # Fields that must go in the POST /user/repos body (create-time only)
 CREATE_FIELDS = {"private", "auto_init"}

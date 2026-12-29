@@ -127,7 +127,7 @@ secret_scanning_push_protection = true
 # reused (even after the release or the repo is deleted). Title and notes stay
 # editable; drafts are not locked. Publish as draft -> attach assets -> publish.
 # false leaves the repo's setting as it is (gh-safe-repo never turns it off).
-immutable = true
+immutable_releases = true
 
 [pre_flight_scan]
 # Runs automatically for push and copy, or standalone via `scan`.

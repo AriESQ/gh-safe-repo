@@ -258,13 +258,13 @@ combination. Explain them; never loop trying to force them.
 | Dependabot alerts + security updates | ✅ | ❌ | ✅ |
 | Secret scanning + push protection | ✅ | ❌ | ✅ |
 | Private vulnerability reporting | ✅ | ❌ | ❌ (public only) |
-| Immutable releases (`releases/immutable`) | ✅ | ✅ (confirmed live 2026-11-26) | ✅ |
+| Immutable releases (`releases/immutable_releases`) | ✅ | ✅ (confirmed live 2026-11-26) | ✅ |
 
-`releases/immutable` is never skipped by plan. Its only `SKIP` besides
+`releases/immutable_releases` is never skipped by plan. Its only `SKIP` besides
 "already at desired value" is `Enforced by the repository owner's
 organization policy`: compliant, and the tool never writes it. If GitHub
 refuses the write, the run warns `Immutable releases setting failed: ...` and
-verification reports `releases/immutable` as a mismatch (exit `3`). Report
+verification reports `releases/immutable_releases` as a mismatch (exit `3`). Report
 that to the user; do not retry in a loop.
 
 Once immutable releases are on, a **published** release's assets and tag are
@@ -273,7 +273,7 @@ the release or the repo. Title and notes stay editable; drafts are not
 locked. When you cut a release on such a repo, create it as a draft, attach
 every asset, then publish (`gh release create TAG FILES...` does this when
 given files). Never delete and recreate a published release to "fix" it:
-the tag name is gone. `[releases] immutable = false` stops gh-safe-repo from
+the tag name is gone. `[releases] immutable_releases = false` stops gh-safe-repo from
 turning it on; nothing in the tool turns it off.
 
 A `SKIP` can also simply mean the setting is already correct. `audit` prints

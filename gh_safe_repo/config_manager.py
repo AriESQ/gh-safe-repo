@@ -61,7 +61,7 @@ SAFE_DEFAULTS = {
         "secret_scanning_push_protection": "true",
     },
     "releases": {
-        "immutable": "true",
+        "immutable_releases": "true",
     },
     "pre_flight_scan": {
         "scan_for_secrets": "true",
@@ -162,7 +162,7 @@ SETTING_TIERS = {
     ("security", "secret_scanning"): SECURITY,
     ("security", "dependency_graph"): SECURITY,
     # [releases] — immutable releases lock published assets and tags.
-    ("releases", "immutable"): SECURITY,
+    ("releases", "immutable_releases"): SECURITY,
 }
 
 # Which way is "stricter", for every security-tier setting that can appear
@@ -200,7 +200,7 @@ SAFE_DIRECTIONS = {
     ("security", "secret_scanning_push_protection"): True,
     ("security", "secret_scanning"): True,
     ("security", "dependency_graph"): True,
-    ("releases", "immutable"): True,
+    ("releases", "immutable_releases"): True,
 }
 
 

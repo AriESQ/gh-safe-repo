@@ -162,7 +162,7 @@ SKIP    security           private_vulnerability_reporting   Requires a public r
 SKIP    security           dependency_graph                  Requires a public repo or paid GitHub plan
 SKIP    security           secret_scanning_push_protection   Requires a public repo or paid GitHub plan
 SKIP    tag_protection     tag_protection                    Tag protection rulesets require a public repo or paid GitHub plan
-ADD     releases           immutable                         True
+ADD     releases           immutable_releases                True
 
 8 change(s) to apply, 8 skipped
 
@@ -723,7 +723,7 @@ admins are on the bypass list, matching `enforce_admins = false`.
 
 ### Immutable releases
 
-Every repo, on every plan (`[releases] immutable = true`). Once a release
+Every repo, on every plan (`[releases] immutable_releases = true`). Once a release
 is **published**, GitHub locks it:
 
 - its assets cannot be added, replaced or deleted;
@@ -745,7 +745,7 @@ belong to a published release, has no bypass, and locks the assets too.
 
 When an organization policy enforces immutable releases
 (`enforced_by_owner`), the row is `SKIP` and the setting is never written.
-`immutable = false` leaves the repo's setting as it is; gh-safe-repo never
+`immutable_releases = false` leaves the repo's setting as it is; gh-safe-repo never
 turns immutability off.
 
 ### Security
@@ -1145,7 +1145,7 @@ private_vulnerability_reporting = true
 secret_scanning_push_protection = true
 
 [releases]
-immutable = true                          # false = leave the repo's setting alone
+immutable_releases = true                 # false = leave the repo's setting alone
 
 [pre_flight_scan]
 scan_for_secrets = true

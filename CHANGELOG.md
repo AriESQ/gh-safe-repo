@@ -24,6 +24,7 @@ since the initial release.
   | `enable_dependency_graph` (plan row) | `dependency_graph` |
   | `required_approving_reviews` (config and plan row) | `required_approving_review_count` |
   | `require_conversation_resolution` (config and plan row) | `required_conversation_resolution` |
+  | `immutable` in `[releases]` (config and plan row) | `immutable_releases` |
 
   Plan row names are also the `key` values in `--json` output.
 

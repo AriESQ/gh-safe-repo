@@ -39,7 +39,7 @@ from .base import BasePlugin
 
 # A new repository has immutable releases off.
 GITHUB_DEFAULTS = {
-    "immutable": False,
+    "immutable_releases": False,
 }
 
 ENDPOINT = "immutable-releases"
@@ -50,7 +50,7 @@ class ReleasesPlugin(BasePlugin):
     github_defaults = GITHUB_DEFAULTS
 
     def fetch_current_state(self, strict: bool = False) -> dict:
-        """``{"immutable": bool, "enforced_by_owner": bool}``.
+        """``{"immutable_releases": bool, "enforced_by_owner": bool}``.
 
         2xx: read ``enabled`` from the body; live GitHub answers 200 for
         both on and off (a 2xx with no parseable body counts as on). 404:
@@ -69,16 +69,16 @@ class ReleasesPlugin(BasePlugin):
                 body = {}
             enabled = body.get("enabled")
             return {
-                "immutable": enabled if isinstance(enabled, bool) else True,
+                "immutable_releases": enabled if isinstance(enabled, bool) else True,
                 "enforced_by_owner": body.get("enforced_by_owner") is True,
             }
         if status == 404 or not strict:
-            return {"immutable": False, "enforced_by_owner": False}
+            return {"immutable_releases": False, "enforced_by_owner": False}
         raise APIError(f"GET {path} returned {status}", status_code=status)
 
     def plan(self, current_state=None) -> Plan:
         plan = Plan()
-        if not self.config.getbool("releases", "immutable", fallback=True):
+        if not self.config.getbool("releases", "immutable_releases", fallback=True):
             return plan  # turned off in config: leave the repo as it is
 
         if current_state is None:
@@ -86,7 +86,7 @@ class ReleasesPlugin(BasePlugin):
                 Change(
                     type=ChangeType.ADD,
                     category=ChangeCategory.RELEASES,
-                    key="immutable",
+                    key="immutable_releases",
                     new=True,
                 )
             )
@@ -97,17 +97,17 @@ class ReleasesPlugin(BasePlugin):
                 Change(
                     type=ChangeType.SKIP,
                     category=ChangeCategory.RELEASES,
-                    key="immutable",
+                    key="immutable_releases",
                     reason="Enforced by the repository owner's organization policy",
                 )
             )
-        elif current_state.get("immutable"):
+        elif current_state.get("immutable_releases"):
             plan.add(
                 self.annotate(
                     Change(
                         type=ChangeType.SKIP,
                         category=ChangeCategory.RELEASES,
-                        key="immutable",
+                        key="immutable_releases",
                         reason="Already at desired value",
                     )
                 )
@@ -118,7 +118,7 @@ class ReleasesPlugin(BasePlugin):
                     Change(
                         type=ChangeType.UPDATE,
                         category=ChangeCategory.RELEASES,
-                        key="immutable",
+                        key="immutable_releases",
                         old=False,
                         new=True,
                     )
@@ -128,6 +128,6 @@ class ReleasesPlugin(BasePlugin):
 
     def apply(self, plan: Plan) -> None:
         for change in plan.actionable_changes:
-            if change.category == ChangeCategory.RELEASES and change.key == "immutable":
+            if change.category == ChangeCategory.RELEASES and change.key == "immutable_releases":
                 path = self.client.repo_path(self.owner, self.repo, ENDPOINT)
                 self.client.call_json("PUT", path)

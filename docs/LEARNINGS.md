@@ -1322,7 +1322,7 @@ uses (see `tests/README.md`).
 
 ## Immutable Releases (#127)
 
-`plugins/releases.py`, config `[releases] immutable = true`. Sources, all from
+`plugins/releases.py`, config `[releases] immutable_releases = true`. Sources, all from
 the local mirror of GitHub's docs and REST description (not yet live-tested):
 
 - REST description `api.github.com.2022-11-28.json`, operations
@@ -1353,7 +1353,7 @@ Design decisions:
   never an error, even under `strict=True`, in case GitHub starts following
   the spec. A 2xx without a body counts as on.
 - **`enforced_by_owner: true` → `SKIP`**, compliant, never written.
-- **`immutable = false` never DELETEs.** Same as the `[security]` toggles:
+- **`immutable_releases = false` never DELETEs.** Same as the `[security]` toggles:
   false means "leave it alone". The tool has no reason to weaken it.
 - **Order in `create`:** applied right after the security settings, before
   the code push. Immutability only locks *published releases*; a freshly
@@ -1366,7 +1366,7 @@ Design decisions:
   early PUT did not race. If it ever 404s, the apply warns and verification
   reports a mismatch (exit 3), and `fix` repairs it.
 - **Tier: security, direction True.** GitHub's default is off, so an `audit`
-  of an untouched repo shows `UPDATE releases/immutable False → True`, never
+  of an untouched repo shows `UPDATE releases/immutable_releases False → True`, never
   `PRESERVE` or ⚠ weakened.
 
 Checked live 2026-11-26 on a public and a Free private repo (evidence doc

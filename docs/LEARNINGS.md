@@ -706,11 +706,12 @@ its own wording (`f889147`, #121).
 Implements the design in `docs/2026-03-28-user-stories.md` ("Architectural
 Vision") and section 8 of `docs/2026-10-16_cli-interface-review.md`. The
 policy is one function, `commands/fix.py:apply_merge_policy()`; the metadata
-is two dicts in `config_manager.py` (`SETTING_TIERS`, `SAFE_DIRECTIONS`);
+is two dicts in `config_manager.py` (`SETTING_TIERS`, `SAFE_DIRECTIONS`),
+generated from the registry in `settings.py` since #203;
 plugins only annotate rows (`BasePlugin.annotate()`).
 
 **Decisions on the doc's open questions.** (1) Tier and direction are data
-in `config_manager.py`, keyed by `(section, key)` where the key is the *plan
+(in `settings.py`), keyed by `(section, key)` where the key is the *plan
 row* a plugin emits. Config keys and plan keys now share one name (GitHub's,
 unless it would be ambiguous in our config); the security keys once had an
 `enable_` prefix in config only, which needed both spellings. A test checks

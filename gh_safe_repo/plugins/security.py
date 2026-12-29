@@ -20,6 +20,7 @@ import json
 
 from ..diff import Change, ChangeCategory, ChangeType, Plan
 from ..errors import APIError
+from ..settings import github_defaults
 from .base import BasePlugin
 
 # What a brand-new repo holds, as far as this plugin can tell. GitHub turns
@@ -28,14 +29,7 @@ from .base import BasePlugin
 # the API cannot distinguish from a human turning them on, so the base is
 # "off" for all of them: a disabled toggle is never reported as ⚠ weakened,
 # it is simply enabled.
-GITHUB_DEFAULTS = {
-    "dependabot_alerts": False,
-    "secret_scanning": False,
-    "dependabot_security_updates": False,
-    "private_vulnerability_reporting": False,
-    "secret_scanning_push_protection": False,
-    "dependency_graph": False,
-}
+GITHUB_DEFAULTS = github_defaults("security")
 
 # Settings managed via PATCH /repos with a security_and_analysis body, under
 # the same name.

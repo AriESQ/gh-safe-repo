@@ -10,22 +10,11 @@ Four API calls:
 
 from ..diff import Change, ChangeCategory, ChangeType, Plan
 from ..errors import APIError
+from ..settings import github_defaults
 from .base import BasePlugin
 
 # GitHub defaults for Actions on a new repo
-GITHUB_DEFAULTS = {
-    "enabled": True,
-    "allowed_actions": "all",
-    "sha_pinning_required": False,
-    "default_workflow_permissions": "write",
-    "can_approve_pull_request_reviews": True,
-    # selected-actions sub-settings (only relevant when allowed_actions == "selected")
-    "github_owned_allowed": True,
-    "verified_allowed": False,
-    "patterns_allowed": "",
-    # fork PR contributor approval
-    "fork_pr_approval_policy": "first_time_contributors_new_to_github",
-}
+GITHUB_DEFAULTS = github_defaults("actions")
 
 VALID_ALLOWED_ACTIONS = {"all", "local_only", "selected"}
 VALID_FORK_PR_POLICIES = {

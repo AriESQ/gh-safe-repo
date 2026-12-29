@@ -10,13 +10,11 @@ import json
 
 from ..diff import Change, ChangeCategory, ChangeType, Plan
 from ..errors import APIError
+from ..settings import github_defaults
 from .base import BasePlugin, ruleset_enforced
 
 # GitHub defaults: no tag protection at all
-GITHUB_DEFAULTS = {
-    "prevent_tag_deletion": False,
-    "prevent_tag_update": False,
-}
+GITHUB_DEFAULTS = github_defaults("tag_protection")
 
 RULESET_NAME = "gh-safe-repo tag defaults"
 

@@ -145,24 +145,24 @@ $ gh-safe-repo new AriESQ/demo-repo --dry-run
 Configuring AriESQ/demo-repo...
 
 Planned Changes
-Type    Category           Setting                                 Value / Note
-------  -----------------  --------------------------------------  ----------------------------------------------------------------
-ADD     repo               repository                              AriESQ/demo-repo
-DELETE  file               readme                                  README.md
-UPDATE  actions            allowed_actions                         'all' → 'selected'
-UPDATE  actions            verified_allowed                        False → True
-UPDATE  actions            sha_pinning_required                    False → True
-UPDATE  actions            default_workflow_permissions            'write' → 'read'
-UPDATE  actions            can_approve_pull_request_reviews        True → False
-SKIP    branch_protection  branch_protection                       Branch protection requires a public repo or paid GitHub plan
-SKIP    security           dependabot_alerts                       Requires a public repo or paid GitHub plan
-SKIP    security           secret_scanning                         Requires a public repo or paid GitHub plan
-SKIP    security           dependabot_security_updates             Requires a public repo or paid GitHub plan
-SKIP    security           private_vulnerability_reporting         Requires a public repo or paid GitHub plan
-SKIP    security           enable_dependency_graph                 Requires a public repo or paid GitHub plan
-SKIP    security           enable_secret_scanning_push_protection  Requires a public repo or paid GitHub plan
-SKIP    tag_protection     tag_protection                          Tag protection rulesets require a public repo or paid GitHub plan
-ADD     releases           immutable                               True
+Type    Category           Setting                           Value / Note
+------  -----------------  --------------------------------  ----------------------------------------------------------------
+ADD     repo               repository                        AriESQ/demo-repo
+DELETE  file               readme                            README.md
+UPDATE  actions            allowed_actions                   'all' → 'selected'
+UPDATE  actions            verified_allowed                  False → True
+UPDATE  actions            sha_pinning_required              False → True
+UPDATE  actions            default_workflow_permissions      'write' → 'read'
+UPDATE  actions            can_approve_pull_request_reviews  True → False
+SKIP    branch_protection  branch_protection                 Branch protection requires a public repo or paid GitHub plan
+SKIP    security           dependabot_alerts                 Requires a public repo or paid GitHub plan
+SKIP    security           secret_scanning                   Requires a public repo or paid GitHub plan
+SKIP    security           dependabot_security_updates       Requires a public repo or paid GitHub plan
+SKIP    security           private_vulnerability_reporting   Requires a public repo or paid GitHub plan
+SKIP    security           dependency_graph                  Requires a public repo or paid GitHub plan
+SKIP    security           secret_scanning_push_protection   Requires a public repo or paid GitHub plan
+SKIP    tag_protection     tag_protection                    Tag protection rulesets require a public repo or paid GitHub plan
+ADD     releases           immutable_releases                True
 
 8 change(s) to apply, 8 skipped
 
@@ -300,7 +300,7 @@ approval), everything under `[security]` and immutable releases
 (`[releases]`). Preference-tier settings are
 everything under `[repo]` (wiki, merge strategies, ...), whether Actions is
 enabled at all, and the branch-protection policy knobs (`enforce_admins`,
-`require_conversation_resolution`, `use_rulesets`).
+`required_conversation_resolution`, `use_rulesets`).
 
 A setting that only takes effect under a particular parent value is tied
 to that parent. The selected-actions sub-settings (`github_owned_allowed`,
@@ -723,7 +723,7 @@ admins are on the bypass list, matching `enforce_admins = false`.
 
 ### Immutable releases
 
-Every repo, on every plan (`[releases] immutable = true`). Once a release
+Every repo, on every plan (`[releases] immutable_releases = true`). Once a release
 is **published**, GitHub locks it:
 
 - its assets cannot be added, replaced or deleted;
@@ -745,7 +745,7 @@ belong to a published release, has no bypass, and locks the assets too.
 
 When an organization policy enforces immutable releases
 (`enforced_by_owner`), the row is `SKIP` and the setting is never written.
-`immutable = false` leaves the repo's setting as it is; gh-safe-repo never
+`immutable_releases = false` leaves the repo's setting as it is; gh-safe-repo never
 turns immutability off.
 
 ### Security
@@ -1123,11 +1123,11 @@ sha_pinning_required = true
 fork_pr_approval_policy = all_external_contributors
 
 [branch_protection]
-protected_branch = master, main           # branches that don't exist are ignored
+protected_branches = master, main         # branches that don't exist are ignored
 require_pull_request = true
-required_approving_reviews = 1
+required_approving_review_count = 1
 dismiss_stale_reviews = true
-require_conversation_resolution = true
+required_conversation_resolution = true
 allow_force_pushes = false
 allow_deletions = false
 enforce_admins = false
@@ -1139,13 +1139,13 @@ prevent_tag_deletion = true
 prevent_tag_update = true
 
 [security]
-enable_dependabot_alerts = true
-enable_dependabot_security_updates = true
-enable_private_vulnerability_reporting = true
-enable_secret_scanning_push_protection = true
+dependabot_alerts = true
+dependabot_security_updates = true
+private_vulnerability_reporting = true
+secret_scanning_push_protection = true
 
 [releases]
-immutable = true                          # false = leave the repo's setting alone
+immutable_releases = true                 # false = leave the repo's setting alone
 
 [pre_flight_scan]
 scan_for_secrets = true

@@ -125,7 +125,7 @@ class TestCustomConfig:
             "has_wiki = true\n"
             "\n"
             "[branch_protection]\n"
-            "required_approving_reviews = 2\n"
+            "required_approving_review_count = 2\n"
         )
         with tempfile.NamedTemporaryFile(mode="w", suffix=".ini", delete=False) as f:
             f.write(config_content)

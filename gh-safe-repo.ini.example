@@ -61,19 +61,19 @@ fork_pr_approval_policy = all_external_contributors
 # Only applied to public repos (free plan) or any repo on a paid plan.
 # Branch(es) to protect — comma-separated. The tool auto-detects your default
 # branch at runtime; this is only used as a fallback when detection is unavailable.
-protected_branch = master, main
+protected_branches = master, main
 
 # Require a pull request before merging to the protected branch
 require_pull_request = true
 
 # Number of approving reviews required
-required_approving_reviews = 1
+required_approving_review_count = 1
 
 # Dismiss existing approvals when new commits are pushed
 dismiss_stale_reviews = true
 
 # Require all conversations to be resolved before merging
-require_conversation_resolution = true
+required_conversation_resolution = true
 
 # Do not enforce these rules on administrators (allows admin pushes, e.g. for mirroring)
 enforce_admins = false
@@ -105,16 +105,16 @@ prevent_tag_update = true
 
 [security]
 # Enable Dependabot vulnerability alerts (public repos only on free plan)
-enable_dependabot_alerts = true
+dependabot_alerts = true
 
 # Auto-open PRs to fix vulnerable dependencies
-enable_dependabot_security_updates = true
+dependabot_security_updates = true
 
 # Let security researchers report vulnerabilities privately
-enable_private_vulnerability_reporting = true
+private_vulnerability_reporting = true
 
 # Block commits that contain supported secrets
-enable_secret_scanning_push_protection = true
+secret_scanning_push_protection = true
 
 # Note: The following features have no REST API and must be configured via UI or dependabot.yml:
 #   - Grouped security updates: use dependabot.yml groups with applies-to: security-updates
@@ -127,7 +127,7 @@ enable_secret_scanning_push_protection = true
 # reused (even after the release or the repo is deleted). Title and notes stay
 # editable; drafts are not locked. Publish as draft -> attach assets -> publish.
 # false leaves the repo's setting as it is (gh-safe-repo never turns it off).
-immutable = true
+immutable_releases = true
 
 [pre_flight_scan]
 # Runs automatically for push and copy, or standalone via `scan`.

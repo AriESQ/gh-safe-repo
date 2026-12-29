@@ -128,7 +128,7 @@ class TestTierCoverage:
         assert setting_tier("actions", "enabled") == PREFERENCE
         assert setting_tier("actions", "allowed_actions") == SECURITY
         assert setting_tier("branch_protection", "enforce_admins") == PREFERENCE
-        assert setting_tier("branch_protection", "require_conversation_resolution") == PREFERENCE
+        assert setting_tier("branch_protection", "required_conversation_resolution") == PREFERENCE
         assert setting_tier("branch_protection", "use_rulesets") == PREFERENCE
         assert setting_tier("branch_protection", "allow_force_pushes") == SECURITY
         assert setting_tier("tag_protection", "prevent_tag_update") == SECURITY
@@ -168,7 +168,8 @@ class TestIsStricter:
     )
     def test_numeric_higher_is_stricter(self, value, than, expected):
         assert (
-            is_stricter("branch_protection", "required_approving_reviews", value, than) is expected
+            is_stricter("branch_protection", "required_approving_review_count", value, than)
+            is expected
         )
 
     @pytest.mark.parametrize(
@@ -368,7 +369,7 @@ class TestMergeTable:
         c = self._one(
             update(
                 ChangeCategory.BRANCH_PROTECTION,
-                "required_approving_reviews",
+                "required_approving_review_count",
                 3,
                 1,
                 tier=SECURITY,
@@ -468,11 +469,11 @@ class TestMergeTable:
         assert c.type == ChangeType.UPDATE and c.weakened is False
 
     def test_declared_section_overrides_stricter_security_preserve(self, tmp_path):
-        config = make_config("[branch_protection]\nrequired_approving_reviews = 1\n", tmp_path)
+        config = make_config("[branch_protection]\nrequired_approving_review_count = 1\n", tmp_path)
         c = self._one(
             update(
                 ChangeCategory.BRANCH_PROTECTION,
-                "required_approving_reviews",
+                "required_approving_review_count",
                 3,
                 1,
                 tier=SECURITY,
@@ -513,7 +514,7 @@ class TestMergeTable:
         plan.add(
             update(
                 ChangeCategory.BRANCH_PROTECTION,
-                "required_approving_reviews",
+                "required_approving_review_count",
                 3,
                 1,
                 tier=SECURITY,
@@ -634,8 +635,8 @@ class TestPluginAnnotations:
         plugin = BranchProtectionPlugin(make_client(), "a", "r", make_config(), is_public=True)
         plan = plugin.plan(current_state=dict(branch_protection.GITHUB_DEFAULTS))
         rows = by_key(plan)
-        assert rows["required_approving_reviews"].tier == SECURITY
-        assert rows["required_approving_reviews"].github_default == 0
+        assert rows["required_approving_review_count"].tier == SECURITY
+        assert rows["required_approving_review_count"].github_default == 0
         assert rows["enforce_admins"].tier == PREFERENCE
 
     def test_tag_protection_rows_carry_tier_and_default(self):
@@ -652,7 +653,7 @@ class TestPluginAnnotations:
                 "dependabot_alerts": False,
                 "dependabot_security_updates": True,
                 "private_vulnerability_reporting": False,
-                "enable_secret_scanning_push_protection": False,
+                "secret_scanning_push_protection": False,
             }
         )
         rows = by_key(plan)
@@ -674,9 +675,9 @@ class TestCompositeWrites:
 
     BP_STATE = {
         "require_pull_request": True,
-        "required_approving_reviews": 3,
+        "required_approving_review_count": 3,
         "dismiss_stale_reviews": True,
-        "require_conversation_resolution": True,
+        "required_conversation_resolution": True,
         "enforce_admins": True,
         "allow_force_pushes": True,
         "allow_deletions": False,
@@ -693,7 +694,7 @@ class TestCompositeWrites:
     def test_policy_outcome(self):
         _, _, plan = self._merged_bp()
         rows = by_key(plan)
-        assert rows["required_approving_reviews"].type == ChangeType.PRESERVE
+        assert rows["required_approving_review_count"].type == ChangeType.PRESERVE
         assert rows["enforce_admins"].type == ChangeType.PRESERVE
         assert rows["allow_force_pushes"].type == ChangeType.UPDATE  # at GH default
         assert rows["allow_force_pushes"].weakened is False

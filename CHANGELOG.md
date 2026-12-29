@@ -9,6 +9,26 @@ since the initial release.
 
 ## [Unreleased]
 
+### Changed
+- **Breaking:** several config keys and plan row names now match GitHub's
+  names. Old keys are ignored without a warning (#199), so rename them in your
+  config: a stricter value or a disabled feature written under an old name
+  falls back to the default.
+
+  | Old | New |
+  |---|---|
+  | `enable_dependabot_alerts` (config) | `dependabot_alerts` |
+  | `enable_dependabot_security_updates` (config) | `dependabot_security_updates` |
+  | `enable_private_vulnerability_reporting` (config) | `private_vulnerability_reporting` |
+  | `enable_secret_scanning_push_protection` (config and plan row) | `secret_scanning_push_protection` |
+  | `enable_dependency_graph` (plan row) | `dependency_graph` |
+  | `required_approving_reviews` (config and plan row) | `required_approving_review_count` |
+  | `require_conversation_resolution` (config and plan row) | `required_conversation_resolution` |
+  | `immutable` in `[releases]` (config and plan row) | `immutable_releases` |
+  | `protected_branch` (config) | `protected_branches` |
+
+  Plan row names are also the `key` values in `--json` output.
+
 ## [0.16.3] - 2026-12-21
 
 ### Changed

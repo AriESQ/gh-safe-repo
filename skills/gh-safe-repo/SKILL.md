@@ -351,3 +351,8 @@ from XDG / the current directory). Do not invent keys — the full annotated lis
 lives in `gh-safe-repo.ini.example` at the repo root, and the rendered table is
 under "Safe defaults" in `README.md`. `--no-config` ignores config files and
 uses built-in defaults only; it cannot be combined with `--config`.
+
+`Warning: <file>: unknown key ...` (or `unknown section ...`) on stderr means
+that entry had no effect; the run carries on and the exit code is unchanged.
+Tell the user, since a setting they expect is not applied. Do not edit their
+config yourself.

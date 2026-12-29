@@ -1084,6 +1084,15 @@ is:
 
 `--no-config` skips the lookup and uses built-in defaults only.
 
+A section or key in the file that the tool does not read (a typo, a renamed
+option, or one from a newer release) is reported on stderr and ignored:
+
+```
+Warning: /path/to/gh-safe-repo.ini: unknown key 'verified_alowed' in [actions], ignored
+```
+
+Section names are case-sensitive; key names are not.
+
 [`gh-safe-repo.ini.example`](gh-safe-repo.ini.example) is the canonical,
 fully annotated reference, and a test fails if it drifts from the code. Copy
 it to get started:

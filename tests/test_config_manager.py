@@ -87,3 +87,58 @@ class TestConfigManagerSettings:
         config = ConfigManager(config_path=str(ini))
         with pytest.raises(ConfigError, match="merge strateg"):
             config.repo_settings()
+
+
+class TestUnknownEntries:
+    """Sections and keys nothing reads are reported, not fatal (#199)."""
+
+    def _load(self, tmp_path, text):
+        path = tmp_path / "gh-safe-repo.ini"
+        path.write_text(textwrap.dedent(text))
+        return path, ConfigManager(config_path=str(path))
+
+    def test_typo_and_unknown_section_are_named_with_the_file(self, tmp_path):
+        path, config = self._load(
+            tmp_path,
+            """
+            [actions]
+            verified_alowed = false
+
+            [nonsense]
+            x = 1
+            """,
+        )
+        assert config.unknown_entries == (
+            f"{path}: unknown key 'verified_alowed' in [actions], ignored",
+            f"{path}: unknown section [nonsense], ignored",
+        )
+        assert config.getbool("actions", "verified_allowed") is True
+
+    def test_section_names_are_case_sensitive(self, tmp_path):
+        _, config = self._load(tmp_path, "[Repo]\nprivate = false\n")
+        assert len(config.unknown_entries) == 1
+
+    def test_plan_row_without_a_config_key_is_reported(self, tmp_path):
+        _, config = self._load(tmp_path, "[security]\nsecret_scanning = false\n")
+        assert len(config.unknown_entries) == 1
+
+    def test_keys_without_a_default_are_known(self, tmp_path):
+        _, config = self._load(
+            tmp_path,
+            """
+            [repo]
+            has_wiki = false
+            [pre_flight_scan]
+            use_trufflehog = false
+            """,
+        )
+        assert config.unknown_entries == ()
+
+    def test_default_section_is_reported_once(self, tmp_path):
+        _, config = self._load(tmp_path, "[DEFAULT]\nfoo = 1\n[repo]\n[actions]\n")
+        assert len(config.unknown_entries) == 1
+        assert "[DEFAULT]" in config.unknown_entries[0]
+
+    def test_no_file_reports_nothing(self, tmp_path):
+        config = ConfigManager(config_path=str(tmp_path / "missing.ini"))
+        assert config.unknown_entries == ()

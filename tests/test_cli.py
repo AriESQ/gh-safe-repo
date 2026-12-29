@@ -123,6 +123,21 @@ class TestBuildContext:
         return args
 
     @patch("gh_safe_repo.commands._common.GitHubClient")
+    def test_unknown_config_entries_are_warned(self, MockClient, tmp_path, capsys):
+        MockClient.return_value.get_owner.return_value = "alice"
+        MockClient.return_value.get_plan_name.return_value = "free"
+        ini = tmp_path / "gh-safe-repo.ini"
+        ini.write_text("[repo]\nprivte = true\n")
+        args = self._make_args()
+        args.config = str(ini)
+
+        build_context(args, expected_owner="alice")
+
+        captured = capsys.readouterr()
+        assert "unknown key 'privte' in [repo], ignored" in captured.err
+        assert captured.out == ""
+
+    @patch("gh_safe_repo.commands._common.GitHubClient")
     @patch("gh_safe_repo.commands._common.ConfigManager")
     def test_owner_case_insensitive(self, MockConfig, MockClient):
         """Owner comparison should be case-insensitive (GitHub usernames are)."""
@@ -1269,6 +1284,23 @@ class TestScanJson:
         # Human-facing progress must not pollute stdout.
         assert "Scanning" not in captured.out
         assert "Scanning" in captured.err
+
+    def test_unknown_config_entry_warns_on_stderr_only(self, tmp_path, capsys):
+        ini = tmp_path / "custom.ini"
+        ini.write_text("[nonsense\x1b]\n")
+        source = tmp_path / "src"
+        source.mkdir()
+
+        argv = ["gh-safe-repo", "--config", str(ini), "scan", str(source), "--json"]
+        with patch("sys.argv", argv):
+            with pytest.raises(SystemExit) as exc_info:
+                main()
+
+        assert exc_info.value.code == 0
+        captured = capsys.readouterr()
+        assert json.loads(captured.out)["findings"] == []
+        assert "unknown section [nonsense\\x1b], ignored" in captured.err
+        assert "\x1b]" not in captured.err
 
     def test_critical_finding_is_serialised_and_exits_one(self, tmp_path, capsys):
         (tmp_path / "CLAUDE.md").write_text("internal notes")

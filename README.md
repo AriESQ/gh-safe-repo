@@ -50,7 +50,7 @@ the plan before it touches anything:
   [Immutable releases](#immutable-releases) for how this changes cutting a
   release.
 - **Actions locked down.** Read-only token, no self-approving PRs, SHA-pinned
-  actions, GitHub-owned and verified publishers only.
+  actions, GitHub-owned and verified creators only.
 - **Dependabot on.** Vulnerability alerts plus automatic fix PRs.
 - **Secret scanning with push protection.** Commits containing supported
   secrets are blocked.
@@ -675,11 +675,13 @@ declines (exit `0`).
 
 | Setting | GitHub default | Safe default |
 |---|---|---|
-| Allowed actions | All | **Selected**: GitHub-owned and verified creators |
-| Default workflow permissions | Read/write | **Read-only** |
-| Actions can approve PRs | Yes | **No** |
-| Require SHA pinning | No | **Yes** |
-| Fork PR approval policy | New GitHub accounts only | **All external contributors** need approval before fork PR workflows run |
+| Actions permissions | Allow all actions and reusable workflows | **Selected**, with *Allow actions created by GitHub* and *Allow actions by Marketplace verified creators* |
+| Workflow permissions | Read repository contents and packages permissions | **Read repository contents and packages permissions** |
+| Allow GitHub Actions to create and approve pull requests | No | **No** |
+| Require actions to be pinned to a full-length commit SHA | No | **Yes** |
+| Approval for running fork pull request workflows from contributors | Require approval for first-time contributors | **Require approval for all external contributors** |
+
+GitHub defaults are those of a new repository in a personal account. A repository in an organization inherits the organization's settings.
 
 ### Branch protection
 

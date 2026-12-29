@@ -34,6 +34,12 @@ since the initial release.
 
   Plan row names are also the `key` values in `--json` output.
 
+### Fixed
+- Docs name the Actions settings with the GitHub UI's own labels, and the
+  README's "GitHub default" column is corrected: a new personal-account repo has
+  a read-only token, cannot create or approve pull requests, and requires
+  approval for first-time contributors.
+
 ## [0.16.3] - 2026-12-21
 
 ### Changed

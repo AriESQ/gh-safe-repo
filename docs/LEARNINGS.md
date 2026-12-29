@@ -711,8 +711,9 @@ plugins only annotate rows (`BasePlugin.annotate()`).
 
 **Decisions on the doc's open questions.** (1) Tier and direction are data
 in `config_manager.py`, keyed by `(section, key)` where the key is the *plan
-row* a plugin emits — for the security plugin that is `dependabot_alerts`,
-not `enable_dependabot_alerts`, so both spellings are listed. A test checks
+row* a plugin emits. Config keys and plan keys now share one name (GitHub's,
+unless it would be ambiguous in our config); the security keys once had an
+`enable_` prefix in config only, which needed both spellings. A test checks
 every `SAFE_DEFAULTS` key in a merge section has an explicit tier and every
 security key a direction. (2) `PRESERVE` rows are always shown, in the table
 and in JSON. (3) `--all` means "apply everything in the config regardless of
@@ -725,7 +726,7 @@ default section and cannot tell them apart.
 
 **Composite settings: per-key rows, overlay on write.** Branch and tag
 protection plugins already emit one row per key (`require_pull_request`,
-`required_approving_reviews`, ...) and the policy works per key, so a hand
+`required_approving_review_count`, ...) and the policy works per key, so a hand
 tuned ruleset can be partially preserved (reviews=3 kept, force-push rule
 added). The catch is `apply()`: both plugins write one ruleset body built from
 `_desired()`, not from the rows, so without care "fix allow_force_pushes"
@@ -737,7 +738,7 @@ from actionable rows only, so a preserved key is simply absent there.
 
 **Verification must run the policy too.** `verify_plugins()` re-runs each
 plugin's audit after apply and treats any non-`SKIP` row as a mismatch. A
-preserved `required_approving_reviews = 3` would re-audit as `UPDATE 3 → 1`
+preserved `required_approving_review_count = 3` would re-audit as `UPDATE 3 → 1`
 and fail the run with exit 3. `verify()` / `verify_plugins()` take
 `policy=`, and `fix` passes the same `apply_merge_policy` closure, so the
 re-read is judged exactly as the plan was. `create` passes nothing.
@@ -749,7 +750,7 @@ current value with *ours*, so a value tightened part of the way (e.g.
 `fork_pr_approval_policy = first_time_contributors`, between the default
 `first_time_contributors_new_to_github` and ours) was labelled weakened. For
 most security settings GitHub's default is already the weakest state
-(`allow_force_pushes = true`, `required_approving_reviews = 0`,
+(`allow_force_pushes = true`, `required_approving_review_count = 0`,
 `allowed_actions = all`, `default_workflow_permissions = write`), so a weak
 current value equals the default and is a plain `UPDATE` ("nobody chose
 it"). The marker appears where the default is not the weakest value:

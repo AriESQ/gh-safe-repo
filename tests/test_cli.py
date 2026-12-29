@@ -2149,7 +2149,7 @@ class TestMergePolicyCli:
         return Change(
             type=ChangeType.UPDATE,
             category=ChangeCategory.BRANCH_PROTECTION,
-            key="required_approving_reviews",
+            key="required_approving_review_count",
             old=3,
             new=1,
             tier="security",
@@ -2343,10 +2343,10 @@ class TestMergePolicyCli:
         assert code == 0
         applied = sec.apply.call_args.args[0]
         assert [c.key for c in applied.actionable_changes] == ["dependabot_alerts"]
-        assert [c.key for c in applied.preserved_changes] == ["required_approving_reviews"]
+        assert [c.key for c in applied.preserved_changes] == ["required_approving_review_count"]
         out = capsys.readouterr().out
         assert "✓ security/dependabot_alerts" in out
-        assert "required_approving_reviews" not in out.split("Verified", 1)[1]
+        assert "required_approving_review_count" not in out.split("Verified", 1)[1]
         assert "Done" in out and "Done with problems" not in out
 
     def test_fix_all_applies_and_verifies_preserved_row(self, capsys):
@@ -2354,7 +2354,7 @@ class TestMergePolicyCli:
             Change(
                 type=ChangeType.SKIP,
                 category=ChangeCategory.BRANCH_PROTECTION,
-                key="required_approving_reviews",
+                key="required_approving_review_count",
                 reason="Already at desired value",
             )
         )
@@ -2366,8 +2366,8 @@ class TestMergePolicyCli:
         )
         assert code == 0
         applied = sec.apply.call_args.args[0]
-        assert [c.key for c in applied.actionable_changes] == ["required_approving_reviews"]
-        assert "✓ branch_protection/required_approving_reviews" in capsys.readouterr().out
+        assert [c.key for c in applied.actionable_changes] == ["required_approving_review_count"]
+        assert "✓ branch_protection/required_approving_review_count" in capsys.readouterr().out
 
     def test_fix_json_has_merge_fields_and_preserve_summary(self, capsys):
         post = self._plan(
@@ -2409,7 +2409,7 @@ class TestPrintPlanMerge:
             Change(
                 type=ChangeType.PRESERVE,
                 category=ChangeCategory.BRANCH_PROTECTION,
-                key="required_approving_reviews",
+                key="required_approving_review_count",
                 old=3,
                 new=1,
                 reason="stricter than 1",

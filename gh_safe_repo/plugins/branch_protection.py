@@ -27,9 +27,9 @@ from .base import BasePlugin, ruleset_enforced
 # GitHub's defaults for a newly created repo — no branch protection at all
 GITHUB_DEFAULTS = {
     "require_pull_request": False,
-    "required_approving_reviews": 0,
+    "required_approving_review_count": 0,
     "dismiss_stale_reviews": False,
-    "require_conversation_resolution": False,
+    "required_conversation_resolution": False,
     "enforce_admins": False,
     "allow_force_pushes": True,
     "allow_deletions": True,
@@ -170,18 +170,20 @@ class BranchProtectionPlugin(BasePlugin):
         rpr = data.get("required_pull_request_reviews")
         if rpr is not None:
             result["require_pull_request"] = True
-            result["required_approving_reviews"] = rpr.get("required_approving_review_count", 0)
+            result["required_approving_review_count"] = rpr.get(
+                "required_approving_review_count", 0
+            )
             result["dismiss_stale_reviews"] = rpr.get("dismiss_stale_reviews", False)
         else:
             result["require_pull_request"] = False
-            result["required_approving_reviews"] = 0
+            result["required_approving_review_count"] = 0
             result["dismiss_stale_reviews"] = False
 
         rcr = data.get("required_conversation_resolution")
         if isinstance(rcr, dict):
-            result["require_conversation_resolution"] = rcr.get("enabled", False)
+            result["required_conversation_resolution"] = rcr.get("enabled", False)
         else:
-            result["require_conversation_resolution"] = bool(rcr) if rcr is not None else False
+            result["required_conversation_resolution"] = bool(rcr) if rcr is not None else False
 
         return result
 
@@ -210,16 +212,18 @@ class BranchProtectionPlugin(BasePlugin):
         if pr is not None:
             params = pr.get("parameters", {})
             result["require_pull_request"] = True
-            result["required_approving_reviews"] = params.get("required_approving_review_count", 0)
+            result["required_approving_review_count"] = params.get(
+                "required_approving_review_count", 0
+            )
             result["dismiss_stale_reviews"] = params.get("dismiss_stale_reviews_on_push", False)
-            result["require_conversation_resolution"] = params.get(
+            result["required_conversation_resolution"] = params.get(
                 "required_review_thread_resolution", False
             )
         else:
             result["require_pull_request"] = False
-            result["required_approving_reviews"] = 0
+            result["required_approving_review_count"] = 0
             result["dismiss_stale_reviews"] = False
-            result["require_conversation_resolution"] = False
+            result["required_conversation_resolution"] = False
 
         # enforce_admins=False is expressed as a RepositoryRole(Admin, id=5) bypass.
         bypass = detail.get("bypass_actors", [])
@@ -357,7 +361,7 @@ class BranchProtectionPlugin(BasePlugin):
         # The ruleset (or classic protection) is written as one body, so a
         # key the merge policy PRESERVEd must be written with the human's
         # current value, not ours — otherwise fixing allow_force_pushes would
-        # silently reset required_approving_reviews from 3 back to 1.
+        # silently reset required_approving_review_count from 3 back to 1.
         desired = self._desired()
         desired.update(self.preserved_values(plan))
 
@@ -398,12 +402,12 @@ class BranchProtectionPlugin(BasePlugin):
             "required_pull_request_reviews": {
                 "dismiss_stale_reviews": desired["dismiss_stale_reviews"],
                 "require_code_owner_reviews": False,
-                "required_approving_review_count": desired["required_approving_reviews"],
+                "required_approving_review_count": desired["required_approving_review_count"],
             },
             "restrictions": None,
             "allow_force_pushes": desired["allow_force_pushes"],
             "allow_deletions": desired["allow_deletions"],
-            "required_conversation_resolution": desired["require_conversation_resolution"],
+            "required_conversation_resolution": desired["required_conversation_resolution"],
         }
         for branch in self.branches:
             path = self.client.repo_path(self.owner, self.repo, f"branches/{branch}/protection")
@@ -429,12 +433,14 @@ class BranchProtectionPlugin(BasePlugin):
                 {
                     "type": "pull_request",
                     "parameters": {
-                        "required_approving_review_count": desired["required_approving_reviews"],
+                        "required_approving_review_count": desired[
+                            "required_approving_review_count"
+                        ],
                         "dismiss_stale_reviews_on_push": desired["dismiss_stale_reviews"],
                         "require_code_owner_review": False,
                         "require_last_push_approval": False,
                         "required_review_thread_resolution": desired[
-                            "require_conversation_resolution"
+                            "required_conversation_resolution"
                         ],
                     },
                 }
@@ -469,14 +475,14 @@ class BranchProtectionPlugin(BasePlugin):
             "require_pull_request": c.getbool(
                 "branch_protection", "require_pull_request", fallback=True
             ),
-            "required_approving_reviews": int(
-                c.get("branch_protection", "required_approving_reviews", fallback="1")
+            "required_approving_review_count": int(
+                c.get("branch_protection", "required_approving_review_count", fallback="1")
             ),
             "dismiss_stale_reviews": c.getbool(
                 "branch_protection", "dismiss_stale_reviews", fallback=True
             ),
-            "require_conversation_resolution": c.getbool(
-                "branch_protection", "require_conversation_resolution", fallback=True
+            "required_conversation_resolution": c.getbool(
+                "branch_protection", "required_conversation_resolution", fallback=True
             ),
             "enforce_admins": c.getbool("branch_protection", "enforce_admins", fallback=False),
             "allow_force_pushes": c.getbool(

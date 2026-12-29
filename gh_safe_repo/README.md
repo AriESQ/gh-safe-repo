@@ -91,7 +91,7 @@ run on an existing repo (`commands/fix.py:apply_merge_policy`) sits between
   written as one ruleset body built from `_desired()`, not from the rows. Their
   `apply()` overlays `self.preserved_values(plan)` on the desired dict first, so
   fixing `allow_force_pushes` does not reset a preserved
-  `required_approving_reviews = 3` to `1`. Any new plugin that writes a body
+  `required_approving_review_count = 3` to `1`. Any new plugin that writes a body
   wider than its actionable rows must do the same.
 - `create` never calls the policy.
 

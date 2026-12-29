@@ -412,14 +412,14 @@ class TestMessages:
         plugin.branches = [f"feat{BIDI}\x9b0m"]
         plugin._apply_classic(
             {
-                "required_approving_reviews": 1,
+                "required_approving_review_count": 1,
                 "dismiss_stale_reviews": True,
                 "require_code_owner_reviews": False,
                 "required_status_checks": None,
                 "enforce_admins": False,
                 "allow_force_pushes": False,
                 "allow_deletions": False,
-                "require_conversation_resolution": True,
+                "required_conversation_resolution": True,
             }
         )
         err = capsys.readouterr().err

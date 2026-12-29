@@ -480,13 +480,13 @@ gh-safe-repo fix   YOUR_USERNAME/gsr-test-fix-target-01 --yes; echo "exit=$?"
 
 **Expected:** the first `audit` shows `UPDATE repo has_wiki False → True`
 (the section is declared in the config, so explicit config wins) and
-`PRESERVE branch_protection required_approving_reviews 3 (stricter than 1)`.
+`PRESERVE branch_protection required_approving_review_count 3 (stricter than 1)`.
 Without the config, `has_wiki` is not managed at all. The summary line reads
 `N change(s) to apply, 1 preserved, M skipped` followed by the hint about
 declaring the section or passing `--all`. With `--all` the same row is
 `UPDATE 3 → 1` and there is no `PRESERVE` anywhere. `fix --yes` without
 `--all` applies whatever else drifted, the `Verified` block has no row for
-`required_approving_reviews`, and afterwards the ruleset still requires 3
+`required_approving_review_count`, and afterwards the ruleset still requires 3
 reviews (`gh api repos/.../rulesets/<ID>`): writing the other branch rules
 did not reset the preserved one. A repo whose only differences are
 `PRESERVE` rows prints the table (not `All settings compliant.`) and
@@ -800,7 +800,7 @@ has_issues = false
 has_wiki = true
 
 [branch_protection]
-required_approving_reviews = 2
+required_approving_review_count = 2
 EOF
 gh-safe-repo new YOUR_USERNAME/gsr-test-config-01 --config /tmp/gsr-config-test/gh-safe-repo.ini --dry-run
 ```
@@ -808,7 +808,7 @@ gh-safe-repo new YOUR_USERNAME/gsr-test-config-01 --config /tmp/gsr-config-test/
 **Expected plan differences vs. defaults:**
 - `has_issues` shows ADD false (or UPDATE true → false in fix mode)
 - `has_wiki` shows SKIP (desired=true matches GitHub default=true, no change needed)
-- `required_approving_reviews` shows 2 instead of 1 in branch protection
+- `required_approving_review_count` shows 2 instead of 1 in branch protection
 
 ### 9.2 Config file that doesn't exist
 

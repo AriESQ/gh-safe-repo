@@ -39,9 +39,9 @@ SAFE_DEFAULTS = {
     "branch_protection": {
         "protected_branch": "master, main",
         "require_pull_request": "true",
-        "required_approving_reviews": "1",
+        "required_approving_review_count": "1",
         "dismiss_stale_reviews": "true",
-        "require_conversation_resolution": "true",
+        "required_conversation_resolution": "true",
         "enforce_admins": "false",
         "allow_force_pushes": "false",
         "allow_deletions": "false",
@@ -55,10 +55,10 @@ SAFE_DEFAULTS = {
         "prevent_tag_update": "true",
     },
     "security": {
-        "enable_dependabot_alerts": "true",
-        "enable_dependabot_security_updates": "true",
-        "enable_private_vulnerability_reporting": "true",
-        "enable_secret_scanning_push_protection": "true",
+        "dependabot_alerts": "true",
+        "dependabot_security_updates": "true",
+        "private_vulnerability_reporting": "true",
+        "secret_scanning_push_protection": "true",
     },
     "releases": {
         "immutable": "true",
@@ -115,9 +115,8 @@ _SECTION_TIERS = {
 }
 
 # (section, key) → tier. Keyed by the *plan row* a plugin emits, i.e. the
-# Change.category value and Change.key; for the security plugin those are its
-# plan keys (dependabot_alerts, ...) rather than the enable_* config keys, so
-# both spellings are listed. Keys a plugin emits that are absent here fall
+# Change.category value and Change.key, which match the config key wherever one
+# exists. Keys a plugin emits that are absent here fall
 # back to the section tier (`setting_tier()`).
 SETTING_TIERS = {
     # [repo] — all preference: visibility, wiki, merge strategy are choices.
@@ -144,9 +143,9 @@ SETTING_TIERS = {
     # (who it applies to, which API) are preference.
     ("branch_protection", "protected_branch"): PREFERENCE,
     ("branch_protection", "require_pull_request"): SECURITY,
-    ("branch_protection", "required_approving_reviews"): SECURITY,
+    ("branch_protection", "required_approving_review_count"): SECURITY,
     ("branch_protection", "dismiss_stale_reviews"): SECURITY,
-    ("branch_protection", "require_conversation_resolution"): PREFERENCE,
+    ("branch_protection", "required_conversation_resolution"): PREFERENCE,
     ("branch_protection", "enforce_admins"): PREFERENCE,
     ("branch_protection", "allow_force_pushes"): SECURITY,
     ("branch_protection", "allow_deletions"): SECURITY,
@@ -155,16 +154,13 @@ SETTING_TIERS = {
     ("tag_protection", "protected_tags"): SECURITY,
     ("tag_protection", "prevent_tag_deletion"): SECURITY,
     ("tag_protection", "prevent_tag_update"): SECURITY,
-    # [security] — all security (config keys, then the plugin's plan keys).
-    ("security", "enable_dependabot_alerts"): SECURITY,
-    ("security", "enable_dependabot_security_updates"): SECURITY,
-    ("security", "enable_private_vulnerability_reporting"): SECURITY,
-    ("security", "enable_secret_scanning_push_protection"): SECURITY,
+    # [security] — all security (secret_scanning is a plan row with no config key).
     ("security", "dependabot_alerts"): SECURITY,
     ("security", "dependabot_security_updates"): SECURITY,
     ("security", "private_vulnerability_reporting"): SECURITY,
+    ("security", "secret_scanning_push_protection"): SECURITY,
     ("security", "secret_scanning"): SECURITY,
-    ("security", "enable_dependency_graph"): SECURITY,
+    ("security", "dependency_graph"): SECURITY,
     # [releases] — immutable releases lock published assets and tags.
     ("releases", "immutable"): SECURITY,
 }
@@ -192,21 +188,18 @@ SAFE_DIRECTIONS = {
         "all_external_contributors",
     ),
     ("branch_protection", "require_pull_request"): True,
-    ("branch_protection", "required_approving_reviews"): "higher",
+    ("branch_protection", "required_approving_review_count"): "higher",
     ("branch_protection", "dismiss_stale_reviews"): True,
     ("branch_protection", "allow_force_pushes"): False,
     ("branch_protection", "allow_deletions"): False,
     ("tag_protection", "prevent_tag_deletion"): True,
     ("tag_protection", "prevent_tag_update"): True,
-    ("security", "enable_dependabot_alerts"): True,
-    ("security", "enable_dependabot_security_updates"): True,
-    ("security", "enable_private_vulnerability_reporting"): True,
-    ("security", "enable_secret_scanning_push_protection"): True,
     ("security", "dependabot_alerts"): True,
     ("security", "dependabot_security_updates"): True,
     ("security", "private_vulnerability_reporting"): True,
+    ("security", "secret_scanning_push_protection"): True,
     ("security", "secret_scanning"): True,
-    ("security", "enable_dependency_graph"): True,
+    ("security", "dependency_graph"): True,
     ("releases", "immutable"): True,
 }
 

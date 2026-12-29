@@ -725,7 +725,7 @@ class TestSecurityPlugin:
         plugin = SecurityPlugin(client, "alice", "my-repo", make_config(), is_public=True)
         plan = plugin.plan()
         skips = [c for c in plan.changes if c.type == ChangeType.SKIP]
-        dg = next((c for c in skips if c.key == "enable_dependency_graph"), None)
+        dg = next((c for c in skips if c.key == "dependency_graph"), None)
         assert dg is not None
         assert "automatic" in dg.reason.lower()
 
@@ -737,7 +737,7 @@ class TestSecurityPlugin:
         )
         plan = plugin.plan()
         skips = [c for c in plan.changes if c.type == ChangeType.SKIP]
-        dg = next((c for c in skips if c.key == "enable_dependency_graph"), None)
+        dg = next((c for c in skips if c.key == "dependency_graph"), None)
         assert dg is not None
         assert "no rest api" in dg.reason.lower()
 
@@ -754,7 +754,7 @@ class TestSecurityPlugin:
 
     def test_plan_public_repo_no_dependabot_when_disabled(self):
         client = make_mock_client()
-        config = make_config({("security", "enable_dependabot_alerts"): "false"})
+        config = make_config({("security", "dependabot_alerts"): "false"})
         plugin = SecurityPlugin(client, "alice", "my-repo", config, is_public=True)
         plan = plugin.plan()
         adds = [c for c in plan.changes if c.type == ChangeType.ADD]
@@ -796,7 +796,7 @@ class TestSecurityPlugin:
         plugin = SecurityPlugin(client, "alice", "my-repo", make_config(), is_public=True)
         plan = plugin.plan()
         adds = [c for c in plan.changes if c.type == ChangeType.ADD]
-        pp = next((c for c in adds if c.key == "enable_secret_scanning_push_protection"), None)
+        pp = next((c for c in adds if c.key == "secret_scanning_push_protection"), None)
         assert pp is not None
         assert pp.new is True
 
@@ -826,7 +826,7 @@ class TestSecurityPlugin:
 
     def test_plan_public_repo_no_security_updates_when_disabled(self):
         client = make_mock_client()
-        config = make_config({("security", "enable_dependabot_security_updates"): "false"})
+        config = make_config({("security", "dependabot_security_updates"): "false"})
         plugin = SecurityPlugin(client, "alice", "my-repo", config, is_public=True)
         plan = plugin.plan()
         adds = [c for c in plan.changes if c.type == ChangeType.ADD]
@@ -865,12 +865,12 @@ class TestSecurityPlugin:
         adds = [c for c in plan.changes if c.type == ChangeType.ADD]
         add_keys = {c.key for c in adds}
         assert "dependabot_security_updates" in add_keys
-        assert "enable_secret_scanning_push_protection" in add_keys
+        assert "secret_scanning_push_protection" in add_keys
         # private vulnerability reporting is public-only, even on paid plans
         assert "private_vulnerability_reporting" not in add_keys
         # dependency_graph should be SKIP (no REST API)
         skips = [c for c in plan.changes if c.type == ChangeType.SKIP]
-        assert any(c.key == "enable_dependency_graph" for c in skips)
+        assert any(c.key == "dependency_graph" for c in skips)
 
     def test_apply_private_paid_repo_batches_security_analysis(self):
         client = make_mock_client()
@@ -1158,20 +1158,20 @@ class TestBranchProtectionPluginAudit:
         plugin = BranchProtectionPlugin(client, "alice", "my-repo", config, is_public=True)
         state = plugin.fetch_current_state()
         assert state["require_pull_request"] is True
-        assert state["required_approving_reviews"] == 1
+        assert state["required_approving_review_count"] == 1
         assert state["dismiss_stale_reviews"] is True
         assert state["allow_force_pushes"] is False
         assert state["allow_deletions"] is False
-        assert state["require_conversation_resolution"] is True
+        assert state["required_conversation_resolution"] is True
 
     def test_plan_audit_emits_skip_when_already_protected(self):
         client = make_mock_client()
         # current already matches safe defaults
         current_state = {
             "require_pull_request": True,
-            "required_approving_reviews": 1,
+            "required_approving_review_count": 1,
             "dismiss_stale_reviews": True,
-            "require_conversation_resolution": True,
+            "required_conversation_resolution": True,
             "enforce_admins": False,
             "allow_force_pushes": False,
             "allow_deletions": False,
@@ -1185,9 +1185,9 @@ class TestBranchProtectionPluginAudit:
         # force pushes still allowed → should become UPDATE
         current_state = {
             "require_pull_request": True,
-            "required_approving_reviews": 1,
+            "required_approving_review_count": 1,
             "dismiss_stale_reviews": True,
-            "require_conversation_resolution": True,
+            "required_conversation_resolution": True,
             "enforce_admins": False,
             "allow_force_pushes": True,  # differs from desired (False)
             "allow_deletions": False,
@@ -1204,9 +1204,9 @@ class TestBranchProtectionPluginAudit:
         client = make_mock_client()
         current_state = dict(
             require_pull_request=False,
-            required_approving_reviews=0,
+            required_approving_review_count=0,
             dismiss_stale_reviews=False,
-            require_conversation_resolution=False,
+            required_conversation_resolution=False,
             enforce_admins=False,
             allow_force_pushes=True,
             allow_deletions=True,
@@ -1269,9 +1269,9 @@ class TestBranchProtectionRulesetAudit:
         )
         state = plugin.fetch_current_state()
         assert state["require_pull_request"] is True
-        assert state["required_approving_reviews"] == 1
+        assert state["required_approving_review_count"] == 1
         assert state["dismiss_stale_reviews"] is True
-        assert state["require_conversation_resolution"] is True
+        assert state["required_conversation_resolution"] is True
         assert state["allow_force_pushes"] is False
         assert state["allow_deletions"] is False
         assert state["enforce_admins"] is False  # admin bypass present
@@ -1390,8 +1390,8 @@ class TestSecurityPluginAudit:
             "secret_scanning": True,
             "dependabot_security_updates": True,
             "private_vulnerability_reporting": True,
-            "enable_dependency_graph": True,
-            "enable_secret_scanning_push_protection": True,
+            "dependency_graph": True,
+            "secret_scanning_push_protection": True,
         }
         state.update(overrides)
         return state
@@ -1438,7 +1438,7 @@ class TestSecurityPluginAudit:
         state = plugin.fetch_current_state()
         assert state["dependabot_alerts"] is True
         assert state["secret_scanning"] is True
-        assert state["enable_secret_scanning_push_protection"] is True
+        assert state["secret_scanning_push_protection"] is True
         assert state["private_vulnerability_reporting"] is False
 
     def test_plan_audit_emits_skip_when_already_enabled(self):
@@ -1478,11 +1478,11 @@ class TestSecurityPluginAudit:
 
     def test_plan_audit_emits_update_for_push_protection(self):
         client = make_mock_client()
-        current_state = self._full_current_state(enable_secret_scanning_push_protection=False)
+        current_state = self._full_current_state(secret_scanning_push_protection=False)
         plugin = SecurityPlugin(client, "alice", "my-repo", make_config(), is_public=True)
         plan = plugin.plan(current_state=current_state)
         updates = [c for c in plan.changes if c.type == ChangeType.UPDATE]
-        pp = next((c for c in updates if c.key == "enable_secret_scanning_push_protection"), None)
+        pp = next((c for c in updates if c.key == "secret_scanning_push_protection"), None)
         assert pp is not None
         assert pp.old is False
         assert pp.new is True
@@ -1514,7 +1514,7 @@ class TestSecurityPluginAudit:
         assert state["dependabot_alerts"] is False
         assert state["dependabot_security_updates"] is False
         assert state["private_vulnerability_reporting"] is False
-        assert state["enable_secret_scanning_push_protection"] is False
+        assert state["secret_scanning_push_protection"] is False
 
     @pytest.mark.parametrize("status", [403, 500, None])
     def test_strict_ambiguous_status_raises(self, status):

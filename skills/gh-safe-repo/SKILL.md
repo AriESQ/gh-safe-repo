@@ -285,9 +285,9 @@ A `SKIP` can also simply mean the setting is already correct. `audit` prints
 the desired value. A setting that differs from the desired value **and** was
 changed from GitHub's default by a person is reported as `PRESERVE` and left
 alone: preference settings (`[repo]`, `enforce_admins`,
-`require_conversation_resolution`, Actions `enabled`) always, security
+`required_conversation_resolution`, Actions `enabled`) always, security
 settings when the current value is *stricter* than the desired one (e.g.
-`required_approving_reviews` 3 kept over 1). The row's note says which:
+`required_approving_review_count` 3 kept over 1). The row's note says which:
 `(changed from default)` or `(stricter than 1)`.
 
 - Re-running `fix` will never change a `PRESERVE` row. Do not retry or

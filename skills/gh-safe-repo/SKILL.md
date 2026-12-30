@@ -138,7 +138,7 @@ though the run would succeed:
 
 ```json
 "warnings": [
-  {"kind": "whitelist_pattern_removed", "message": "removes whitelisted action astral-sh/setup-uv",
+  {"kind": "allow_pattern_removed", "message": "removes allow pattern astral-sh/setup-uv",
    "pattern": "astral-sh/setup-uv"},
   {"kind": "actions_blocked", "message": "would block 1 action in 1 workflow",
    "branch": "main", "source": "alice/demo", "workflows_scanned": 2,
@@ -149,8 +149,11 @@ though the run would succeed:
 ]
 ```
 
-- `whitelist_pattern_removed`: the new `patterns_allowed` drops `pattern`
-  (the whitelist is replaced, not merged).
+- `allow_pattern_removed`: the new `patterns_allowed` drops `pattern`
+  (the allow patterns are replaced, not merged).
+- `block_pattern_removed`: the new list drops a `!` block pattern, so what it
+  blocked can run again. Only happens with `--all`; otherwise `fix` keeps the
+  repo's block patterns. Tell the user before applying.
 - `actions_blocked`: `uses:` references on the default branch's workflows
   (`source`/`branch`) that run today and would be blocked after the change.
   `reasons` says why; `pin`, when present, is the reference pinned to the
@@ -161,7 +164,7 @@ though the run would succeed:
 - `actions_unknown`: allowed only if the creator is verified (no API can
   tell). Mention them; do not treat as blocked. (`docker://` images are
   `actions_blocked`: GitHub runs them only under `allowed_actions = all`.)
-- An whitelist pattern must include an `@` part to match anything:
+- An allow pattern must include an `@` part to match anything:
   `owner/action@*`, not `owner/action`. When suggesting a
   `patterns_allowed` entry, always write the `@*` form.
 - `actions_scan_skipped`: the workflows were not checked (`reason`: `copy

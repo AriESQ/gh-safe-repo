@@ -220,6 +220,20 @@ class TestIsStricter:
             "first_time_contributors",
         )
 
+    @pytest.mark.parametrize(
+        "value,than,stricter",
+        [
+            (["!a/b"], [], True),
+            ([], ["!a/b"], False),
+            (["x/y", "!a/b"], ["x/y"], True),
+            (["!a/b"], ["x/y"], True),
+            # one more allowed and one more blocked: neither way
+            (["x/y", "!a/b"], [], False),
+        ],
+    )
+    def test_block_patterns_count_the_other_way(self, value, than, stricter):
+        assert is_stricter("actions", "patterns_allowed", value, than) is stricter
+
     def test_patterns_subset_is_stricter(self):
         assert is_stricter("actions", "patterns_allowed", [], ["a/*"])
         assert is_stricter("actions", "patterns_allowed", ["a/*"], ["a/*", "b/*"])
@@ -396,7 +410,7 @@ class TestMergeTable:
         assert c.weakened is True
 
     def test_security_weaker_than_default_list_is_flagged(self):
-        # Default: no patterns. A human whitelisted one; ours says none.
+        # Default: no patterns. A human allowed one; ours says none.
         c = self._one(
             update(
                 ChangeCategory.ACTIONS,
@@ -771,3 +785,35 @@ class TestCompositeWrites:
         plugin.apply(plan)
         body = client.call_json.call_args.args[2]
         assert body == {"has_wiki": False}
+
+
+# ---------------------------------------------------------------------------
+# "!" block patterns in patterns_allowed (#212)
+# ---------------------------------------------------------------------------
+
+
+def patterns_row(old, new):
+    return Plan(
+        [update(ChangeCategory.ACTIONS, "patterns_allowed", old, new, tier=SECURITY, default=[])]
+    )
+
+
+class TestBlockPatternsKept:
+    def test_only_difference_is_a_block_pattern(self):
+        out = apply_merge_policy(patterns_row(["!a/b"], []), make_config())
+        assert by_key(out)["patterns_allowed"].type == ChangeType.SKIP
+
+    def test_kept_when_the_allow_patterns_are_rewritten(self):
+        out = apply_merge_policy(patterns_row(["!a/b", "evil/x"], []), make_config())
+        row = by_key(out)["patterns_allowed"]
+        assert (row.type, row.new, row.weakened) == (ChangeType.UPDATE, ["!a/b"], True)
+
+    def test_kept_alongside_configured_patterns(self, tmp_path):
+        config = make_config("[actions]\n", tmp_path)
+        out = apply_merge_policy(patterns_row(["!a/b"], ["x/y"]), config)
+        row = by_key(out)["patterns_allowed"]
+        assert (row.type, row.new, row.weakened) == (ChangeType.UPDATE, ["!a/b", "x/y"], False)
+
+    def test_all_replaces_the_list(self):
+        out = apply_merge_policy(patterns_row(["!a/b"], []), make_config(), all_=True)
+        assert by_key(out)["patterns_allowed"].new == []

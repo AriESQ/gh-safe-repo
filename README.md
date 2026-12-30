@@ -320,18 +320,27 @@ gh-safe-repo branch or tag ruleset has been set to `disabled` (or
 `evaluate`), `audit` reports its rules as off and `fix` re-enables the
 existing ruleset. It does not create a second one.
 
+**Block patterns are kept.** A `patterns_allowed` entry with the `!` prefix
+blocks what it matches, which can be a whole organization (`!octo-org/*`) or
+repository. `fix` adds the repo's block patterns to the list it writes,
+and `audit` does not report them as drift. Only `--all` replaces the list with
+exactly what your config says, with a
+`⚠ removes block pattern <pattern>` warning. A block pattern wins over an allow
+pattern, so one kept from the repo also blocks anything your config allows
+that it matches.
+
 **Actions in use.** When the plan changes which actions may run
 (`allowed_actions`, `patterns_allowed`, `verified_allowed`,
 `github_owned_allowed` or `sha_pinning_required`), the plan gets a
 `Warnings` block before the confirmation prompt:
 
-- `⚠ removes whitelisted action <pattern>` for each entry the new
+- `⚠ removes allow pattern <pattern>` for each entry the new
   `patterns_allowed` drops.
 - `⚠ would block N actions in M workflows`: the `uses:` references in
   `.github/workflows/*.yml` / `*.yaml` on the default branch (read through the
   contents API, read-only; local composite actions are followed) that run
   today and would not under the new policy. Each one names the file and line
-  and why: not GitHub-owned or whitelisted, `allowed_actions = local_only`,
+  and why: not GitHub-owned or matched by an allow pattern, `allowed_actions = local_only`,
   or not pinned to a full-length commit SHA. For an unpinned reference the
   SHA its tag resolves to now is printed (`→ pin: owner/action@<sha>  # v4`)
   so pinning is copy-paste.
@@ -342,12 +351,12 @@ existing ruleset. It does not create a second one.
 
 `docker://` references run only under `allowed_actions = all`; GitHub
 blocks them under `selected` (even with verified creators allowed) and
-`local_only`, so they are reported as blocked. Whitelist patterns are
+`local_only`, so they are reported as blocked. Allow and block patterns are
 matched against the full `owner/repo@ref`: `astral-sh/setup-uv` with no
 `@` part matches no version at all, so write `astral-sh/setup-uv@*`.
 
-These are warnings only. The change is still applied as planned (the
-whitelist is replaced, not merged), including under `--yes`, and the exit
+These are warnings only. The change is still applied as planned (allow
+patterns are replaced, not merged), including under `--yes`, and the exit
 code is unchanged. To keep an action, add it to `patterns_allowed` in your
 config, pin it, or leave the section undeclared so a stricter or
 hand-tuned value is preserved. Only the default branch is scanned;
@@ -485,7 +494,7 @@ break (see [Actions in use](#what-fix-leaves-alone)):
 
 ```
 Warnings
-  ⚠ removes whitelisted action astral-sh/setup-uv
+  ⚠ removes allow pattern astral-sh/setup-uv
   ⚠ would block 2 actions in 1 workflow (branch main):
       actions/checkout@v4  .github/workflows/ci.yml:12
         - not pinned to a full-length commit SHA
@@ -520,7 +529,7 @@ prompts and the banner go to stderr.
   ],
   "summary": { "update": 1, "preserve": 1, "skip": 1 },
   "warnings": [
-    { "kind": "whitelist_pattern_removed", "message": "removes whitelisted action astral-sh/setup-uv",
+    { "kind": "allow_pattern_removed", "message": "removes allow pattern astral-sh/setup-uv",
       "pattern": "astral-sh/setup-uv" },
     { "kind": "actions_blocked", "message": "would block 1 action in 1 workflow",
       "branch": "main", "source": "alice/demo", "workflows_scanned": 2,
@@ -535,7 +544,7 @@ prompts and the banner go to stderr.
 ```
 
 `warnings` is always present (often `[]`) and never changes what is applied
-or the exit code. `kind` is one of `whitelist_pattern_removed` (`pattern`),
+or the exit code. `kind` is one of `allow_pattern_removed` (`pattern`),
 `actions_blocked` and `actions_unknown` (`branch`, `source`,
 `workflows_scanned`, `actions[]`: `uses`, `kind` = `action` /
 `reusable_workflow` / `docker`, `workflow`, `file` (differs from `workflow`

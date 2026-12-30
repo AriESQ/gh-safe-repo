@@ -9,12 +9,20 @@ since the initial release.
 
 ## [Unreleased]
 
+### Fixed
+- `fix` no longer removes `!` block patterns from a repo's
+  `patterns_allowed`, and `audit` no longer reports them as drift. `--all`
+  still replaces the list, and now warns for each block pattern it removes (#212).
+
 ### Added
 - A warning on stderr for each section or key in the config file that the tool
   does not read, naming the file and the entry. The command carries on, and
   stdout (including `--json`) is unchanged (#199).
 
 ### Changed
+- The `whitelist_pattern_removed` warning kind is now `allow_pattern_removed`,
+  and its message reads `removes allow pattern <pattern>`, following GitHub's
+  "allow or block" wording.
 - **Breaking:** several config keys and plan row names now match GitHub's
   names. Old keys are ignored, with a warning (#199), so rename them in your
   config: a stricter value or a disabled feature written under an old name

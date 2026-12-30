@@ -254,7 +254,7 @@ class TestPolicyAfter:
 # ── warnings ────────────────────────────────────────────────────────────
 
 
-class TestWhitelistWarnings:
+class TestPatternWarnings:
     def test_each_dropped_pattern(self):
         p = plan_of(
             update(
@@ -263,20 +263,28 @@ class TestWhitelistWarnings:
                 ["keep/me"],
             )
         )
-        ws = au.whitelist_warnings(p)
+        ws = au.pattern_warnings(p)
         assert [w.message for w in ws] == [
-            "removes whitelisted action astral-sh/setup-uv",
-            "removes whitelisted action zizmorcore/zizmor-action@*",
+            "removes allow pattern astral-sh/setup-uv",
+            "removes allow pattern zizmorcore/zizmor-action@*",
         ]
         assert ws[0].to_dict() == {
-            "kind": "whitelist_pattern_removed",
-            "message": "removes whitelisted action astral-sh/setup-uv",
+            "kind": "allow_pattern_removed",
+            "message": "removes allow pattern astral-sh/setup-uv",
             "pattern": "astral-sh/setup-uv",
         }
 
+    def test_removed_block_pattern_is_named_as_one(self):
+        p = plan_of(update("patterns_allowed", ["!x/y"], []))
+        [w] = au.pattern_warnings(p)
+        assert (w.kind, w.message) == (
+            "block_pattern_removed",
+            "removes block pattern !x/y",
+        )
+
     def test_preserved_row_is_not_a_removal(self):
         p = plan_of(update("patterns_allowed", ["x/y"], [], ChangeType.PRESERVE))
-        assert au.whitelist_warnings(p) == []
+        assert au.pattern_warnings(p) == []
 
 
 def usages(*pairs):
@@ -325,7 +333,7 @@ class TestUsageWarnings:
 
     def test_already_blocked_is_not_reported(self):
         us = usages(("rando/thing@v1", "w.yml"))
-        before = policy()  # already blocked: not whitelisted
+        before = policy()  # already blocked: not allowed
         after = policy(sha_pinning_required=True)
         assert au.usage_warnings(us, 1, before, after, "alice") == []
 
@@ -350,7 +358,7 @@ class TestUsageWarnings:
         acts = ws[0].to_dict()["actions"]
         assert acts[0]["pin"] == f"actions/checkout@{SHA2}"
         assert acts[1]["pin"] == f"actions/checkout@{SHA2}"
-        assert "pin" not in acts[2]  # pinned, but not whitelisted
+        assert "pin" not in acts[2]  # pinned, but not allowed
         client.get_json.assert_called_once_with("/repos/actions/checkout/commits/v4")
 
     def test_pin_lookup_failure_is_silent(self):
@@ -660,13 +668,13 @@ class TestFixIntegration:
             {"allowed_actions": "selected", "patterns_allowed": ["astral-sh/setup-uv@*"]},
             WF,
         )
-        # Declared [actions]: the config wins, so the weaker whitelist is replaced.
+        # Declared [actions]: the config wins, so the weaker allow patterns are replaced.
         config = make_config()
         config._declared_sections = frozenset({"actions"})
         code = run_fix(["audit", "alice/demo"], client, config)
         assert code == 3
         out = capsys.readouterr().out
-        assert "⚠ removes whitelisted action astral-sh/setup-uv@*" in out
+        assert "⚠ removes allow pattern astral-sh/setup-uv@*" in out
         assert "⚠ would block 2 actions in 1 workflow (branch main):" in out
         assert f"→ pin: actions/checkout@{SHA2}" in out
         # Reads only.

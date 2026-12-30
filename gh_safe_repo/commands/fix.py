@@ -4,7 +4,13 @@ import sys
 from dataclasses import replace
 
 from .. import actions_usage
-from ..config_manager import DEPENDENT_SETTINGS, PREFERENCE, SECURITY, is_stricter
+from ..config_manager import (
+    DEPENDENT_SETTINGS,
+    PREFERENCE,
+    SECURITY,
+    is_stricter,
+    split_patterns,
+)
 from ..diff import ChangeType, Plan
 from ..display import safe_display
 from ..errors import APIError, SafeRepoError
@@ -109,6 +115,9 @@ def apply_merge_policy(plan, config, all_=False):
     value where it has no effect becomes SKIP: it is not drift, and writing it
     would do nothing.
 
+    The repo's ``!`` block patterns in ``patterns_allowed`` are kept: they are
+    added to the desired list, and the row is SKIP if nothing else differs.
+
     ``all_`` skips the policy: every row is returned as the plugin emitted it.
     Rows without merge context (no ``tier``: SKIP rows, create-only rows,
     mock plans) pass through. Returns a new Plan; ``plan`` is not modified.
@@ -117,11 +126,23 @@ def apply_merge_policy(plan, config, all_=False):
         return plan
     resolved = []
     for c in plan.changes:
+        base = c.github_default
+        if c.type == ChangeType.UPDATE and c.key == "patterns_allowed":
+            _, blocks = split_patterns(c.old)
+            new = sorted(set(c.new) | blocks)
+            if new == c.old:
+                c = replace(
+                    c, type=ChangeType.SKIP, old=None, new=None, reason="Already at desired value"
+                )
+            else:
+                c = replace(c, new=new)
+                # Judge "weakened" on the allow patterns alone.
+                base = sorted(set(base or ()) | blocks)
         if c.type != ChangeType.UPDATE or c.tier is None or c.old == c.github_default:
             resolved.append(c)
             continue
         section = c.category.value
-        weaker = c.tier == SECURITY and is_stricter(section, c.key, c.github_default, c.old)
+        weaker = c.tier == SECURITY and is_stricter(section, c.key, base, c.old)
         if config.is_declared(section):
             resolved.append(replace(c, weakened=weaker))
         elif c.tier == PREFERENCE:

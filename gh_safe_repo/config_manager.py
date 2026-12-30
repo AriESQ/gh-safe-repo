@@ -62,6 +62,13 @@ def _as_bool(value):
     return str(value).strip().lower() in ("true", "1", "yes")
 
 
+def split_patterns(patterns):
+    """(allow patterns, ``!`` block patterns) of an actions pattern list."""
+    entries = set(patterns or ())
+    blocks = {p for p in entries if p.startswith("!")}
+    return entries - blocks, blocks
+
+
 def is_stricter(section, key, value, than):
     """True if ``value`` is a stricter posture than ``than`` for this setting.
 
@@ -79,8 +86,11 @@ def is_stricter(section, key, value, than):
         except (TypeError, ValueError):
             return False
     if direction == "subset":
-        a, b = set(value or ()), set(than or ())
-        return a < b
+        # A "!" entry blocks, so for those a longer list is the stricter one.
+        allows, blocks = split_patterns(value)
+        than_allows, than_blocks = split_patterns(than)
+        no_weaker = allows <= than_allows and blocks >= than_blocks
+        return no_weaker and (allows, blocks) != (than_allows, than_blocks)
     if isinstance(direction, tuple):
         try:
             return direction.index(value) > direction.index(than)

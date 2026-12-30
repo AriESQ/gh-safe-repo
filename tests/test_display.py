@@ -482,7 +482,7 @@ class TestPlanAndBanners:
                             "workflow": f".github/workflows/ci{CSI_ERASE}.yml",
                             "file": f".github/actions/x{FORGED}/action.yml",
                             "line": 3,
-                            "reasons": [f"not whitelisted{C1_CSI}"],
+                            "reasons": [f"not allowed{C1_CSI}"],
                             "pin": f"evil/action@abc{ESC}[0m",
                         }
                     ],

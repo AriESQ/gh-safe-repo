@@ -16,7 +16,7 @@ workflows to run"):
 - `selected`: local actions (`./`, `$/`), actions owned by the repo owner,
   GitHub-owned actions (`actions/*`, `github/*`) when `github_owned_allowed`,
   Marketplace actions by verified creators when `verified_allowed`, and
-  anything matched by `patterns_allowed`. A `!pattern` blacklists.
+  anything matched by `patterns_allowed`. A `!pattern` blocks.
 - `local_only`: local actions and actions owned by the repo owner only.
 - `sha_pinning_required`: every action (GitHub-owned included) must be
   pinned to a full 40-hex commit SHA. Reusable workflows may still use tags.
@@ -25,7 +25,7 @@ Verified-creator status has no REST endpoint, so an action that is only
 allowed if its creator is verified is reported as "unknown", never as
 blocked. `docker://` references run only under `all`: GitHub blocks them
 under `selected` (even with verified creators allowed) and `local_only`.
-Whitelist patterns are matched against `owner/repo[/path]@ref`, so a
+Allow and block patterns are matched against `owner/repo[/path]@ref`, so a
 pattern needs an `@` part (`astral-sh/setup-uv@*`) to match any ref.
 Verified live on 2026-10-26; see docs/2026-10-26_actions-whitelist-probe.md.
 
@@ -142,11 +142,11 @@ def _glob_re(pattern: str):
 
 
 def pattern_matches(pattern: str, ref: ActionRef) -> bool:
-    """Does one whitelist pattern (without a leading `!`) match `ref`?
+    """Does one pattern (without a leading `!`) match `ref`?
 
     GitHub matches every pattern against the full `name@ref`, so a pattern
     without `@` (e.g. `astral-sh/setup-uv`) matches no ref at all: GitHub
-    blocked `astral-sh/setup-uv@v5` under exactly that whitelist (verified
+    blocked `astral-sh/setup-uv@v5` with exactly that allow pattern (verified
     live). `gradle/*` does match `gradle/actions/setup-gradle@v4`.
     """
     pattern = pattern.strip()
@@ -191,7 +191,7 @@ def evaluate(ref: ActionRef, policy: dict, repo_owner: str):
         own = ref.owner.lower() == (repo_owner or "").lower()
         if any(pattern_matches(p, ref) for p in blocks):
             status = BLOCKED
-            reasons.append("blacklisted by a ! pattern in patterns_allowed")
+            reasons.append("blocked by a ! pattern in patterns_allowed")
         elif own:
             pass
         elif allowed == "local_only":
@@ -350,19 +350,19 @@ def _plural(n, word):
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
-def whitelist_warnings(plan) -> List[PlanWarning]:
-    """`⚠ removes whitelisted action X` for each pattern an UPDATE drops."""
+def pattern_warnings(plan) -> List[PlanWarning]:
+    """A warning for each allow or ``!`` block pattern an UPDATE drops."""
     out = []
     for c in plan.actionable_changes:
         if c.category == ChangeCategory.ACTIONS and c.key == "patterns_allowed":
             dropped = sorted(set(_parse_patterns(c.old)) - set(_parse_patterns(c.new)))
             for p in dropped:
+                if p.startswith("!"):
+                    kind, what = "block_pattern_removed", "block pattern"
+                else:
+                    kind, what = "allow_pattern_removed", "allow pattern"
                 out.append(
-                    PlanWarning(
-                        kind="whitelist_pattern_removed",
-                        message=f"removes whitelisted action {p}",
-                        details={"pattern": p},
-                    )
+                    PlanWarning(kind=kind, message=f"removes {what} {p}", details={"pattern": p})
                 )
     return out
 
@@ -462,7 +462,7 @@ def plan_warnings(
     current state for `fix`, GitHub's defaults for a new repo). `source` is an
     ApiSource / GitSource for the workflows, or None (`skip_reason` says why).
     """
-    warnings = whitelist_warnings(plan)
+    warnings = pattern_warnings(plan)
     after = policy_after(baseline, plan)
     if after is None:
         return warnings

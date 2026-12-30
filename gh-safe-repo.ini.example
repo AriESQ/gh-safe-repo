@@ -41,6 +41,7 @@ github_owned_allowed = true
 verified_allowed = true
 # "Allow or block specified actions and reusable workflows": comma-separated,
 # wildcards allowed, ! prefix to block.
+# Entire organization or repository: octo-org/*, octo-org/octo-repo/*
 # Example: myorg/*, actions/setup-node@*
 patterns_allowed =
 

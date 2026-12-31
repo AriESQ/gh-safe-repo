@@ -10,6 +10,9 @@ since the initial release.
 ## [Unreleased]
 
 ### Fixed
+- `--no-config` now ignores config files. It was loading `./gh-safe-repo.ini`,
+  or the file under `$XDG_CONFIG_HOME`, as if the flag had not been given, so
+  `fix` could apply settings the flag was meant to exclude.
 - `[actions] enabled` is now applied and audited; it did nothing before.
   `enabled = false` disables Actions, with an `actions_disabled` warning. `fix`
   turns a disabled repo back on only if your config file sets `enabled = true`

@@ -88,8 +88,8 @@ def build_context(args, expected_owner, require_owner_match=True, target=None):
     """
     # Load config
     try:
-        config_path = args.config or None  # "" (from --no-config) → defaults only
-        config = ConfigManager(config_path=config_path, require_exists=config_path is not None)
+        # "" (from --no-config) loads no file; None looks for one.
+        config = ConfigManager(config_path=args.config, require_exists=bool(args.config))
     except ConfigError as e:
         error(str(e))
         sys.exit(1)

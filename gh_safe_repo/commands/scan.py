@@ -46,8 +46,8 @@ def run(args):
         sys.exit(2)
 
     try:
-        config_path = resolve_config_arg(args) or None  # "" → defaults only
-        config = ConfigManager(config_path=config_path, require_exists=config_path is not None)
+        config_path = resolve_config_arg(args)  # "" → defaults only
+        config = ConfigManager(config_path=config_path, require_exists=bool(config_path))
     except ConfigError as e:
         error(str(e))
         sys.exit(1)

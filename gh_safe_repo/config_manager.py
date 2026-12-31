@@ -141,8 +141,12 @@ def _unknown_entries(user) -> tuple:
 
 class ConfigManager:
     def __init__(self, config_path=None, *, require_exists=False):
+        """``config_path``: None looks for a file, "" loads none (--no-config)."""
         self._require_exists = require_exists
-        self._path = Path(config_path) if config_path else _default_config_path()
+        if config_path == "":
+            self._path = None
+        else:
+            self._path = Path(config_path) if config_path else _default_config_path()
         self._config = configparser.ConfigParser()
         self._load()
 
@@ -164,7 +168,7 @@ class ConfigManager:
         self._unknown_entries = ()
 
         # Override with user config if it exists
-        if self._path.exists():
+        if self._path is not None and self._path.exists():
             try:
                 user = configparser.ConfigParser()
                 user.read(self._path)

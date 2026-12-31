@@ -108,6 +108,14 @@ _gh_safe_repo() {
                     _gh_safe_repo_values 'file' "$cur"; return 0 ;;
             esac
             ;;
+        config)
+            opts='-h --help --diff --debug --config --no-config --json'
+            valopts=' --config '
+            case "$prev" in
+                --config)
+                    _gh_safe_repo_values 'file' "$cur"; return 0 ;;
+            esac
+            ;;
         *) return 0 ;;
     esac
 
@@ -116,7 +124,7 @@ _gh_safe_repo() {
         return 0
     fi
     if [[ -z "$cmd" ]]; then
-        COMPREPLY=( $(compgen -W 'new push copy audit fix scan' -- "$cur") )
+        COMPREPLY=( $(compgen -W 'new push copy audit fix scan config' -- "$cur") )
         return 0
     fi
 

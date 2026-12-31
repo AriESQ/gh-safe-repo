@@ -31,6 +31,10 @@ since the initial release.
   still replaces the list, and now warns for each block pattern it removes (#212).
 
 ### Added
+- `gh-safe-repo config [--diff] [--json]`: shows the settings in effect, which
+  file was loaded and where it looks, and checks values. Offline; its output
+  can be saved as a config file (#202).
+- `--help` says where the config file is read from.
 - A warning on stderr for each section or key in the config file that the tool
   does not read, naming the file and the entry. The command carries on, and
   stdout (including `--json`) is unchanged (#199).

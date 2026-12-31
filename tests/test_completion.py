@@ -274,7 +274,7 @@ class TestBashCompletion:
 
     def test_command_prefix(self):
         assert bash_complete("gh-safe-repo fi") == ["fix"]
-        assert bash_complete("gh-safe-repo c") == ["copy"]
+        assert bash_complete("gh-safe-repo c") == ["config", "copy"]
 
     def test_global_options_before_command(self):
         assert bash_complete("gh-safe-repo --") == sorted(

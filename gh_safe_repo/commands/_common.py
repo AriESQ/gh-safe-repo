@@ -185,7 +185,7 @@ def add_common_args(parser, *, json_flag=True, json_help=None, global_defaults=F
     parser.add_argument(
         "--config",
         metavar="PATH",
-        help="Config file to use (default: discovered from XDG dirs or the current directory)",
+        help="Config file to use (default: ./gh-safe-repo.ini, then the XDG config directory)",
         **default,
     )
     parser.add_argument(

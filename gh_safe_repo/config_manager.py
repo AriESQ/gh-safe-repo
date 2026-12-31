@@ -104,20 +104,18 @@ def has_direction(section, key):
     return (section, key) in SAFE_DIRECTIONS
 
 
-def _default_config_path():
-    """Return the first existing config file, or the XDG path as fallback."""
-    # Check current working directory first
-    cwd_path = Path.cwd() / CONFIG_FILENAME
-    if cwd_path.is_file():
-        return cwd_path
-
+def config_lookup_paths() -> tuple:
+    """Where a config file is looked for without --config, first match wins."""
     # XDG_CONFIG_HOME (defaults to ~/.config)
     xdg_home = os.environ.get("XDG_CONFIG_HOME", "")
-    if xdg_home:
-        xdg_path = Path(xdg_home) / "gh-safe-repo" / CONFIG_FILENAME
-    else:
-        xdg_path = Path.home() / ".config" / "gh-safe-repo" / CONFIG_FILENAME
-    return xdg_path
+    base = Path(xdg_home) if xdg_home else Path.home() / ".config"
+    return (Path.cwd() / CONFIG_FILENAME, base / "gh-safe-repo" / CONFIG_FILENAME)
+
+
+def _default_config_path():
+    """Return the first existing config file, or the XDG path as fallback."""
+    cwd_path, xdg_path = config_lookup_paths()
+    return cwd_path if cwd_path.is_file() else xdg_path
 
 
 def _unknown_entries(user) -> tuple:
@@ -186,6 +184,13 @@ class ConfigManager:
             self._config_source = "built-in defaults"
 
     @property
+    def config_path(self):
+        """The file that was loaded, or None."""
+        if self._config_source == "built-in defaults":
+            return None
+        return self._config_source
+
+    @property
     def unknown_entries(self) -> tuple:
         """One message per section or key in the file that nothing reads."""
         return tuple(f"{self._path}: {entry}" for entry in self._unknown_entries)
@@ -196,6 +201,10 @@ class ConfigManager:
 
     def get(self, section, key, fallback=None):
         return self._config.get(section, key, fallback=fallback)
+
+    def get_raw(self, section, key):
+        """The value as written, without % interpolation."""
+        return self._config.get(section, key, raw=True)
 
     def getbool(self, section, key, fallback=False):
         try:

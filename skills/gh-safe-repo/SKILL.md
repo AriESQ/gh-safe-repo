@@ -15,11 +15,12 @@ A CLI that applies safe defaults to GitHub repos. Six commands:
 | `audit <owner/repo>` | an **existing** repo, read-only | **no** | **admin** on the repo (org repos OK) |
 | `fix <owner/repo>` | an **existing** repo | yes | **admin** on the repo (org repos OK) |
 | `scan [path]` | a local directory (default `.`) | **no** | nothing — no GitHub calls at all |
+| `config` | the settings in effect and the config file | **no** | nothing — no GitHub calls at all |
 
 Options are uniform by class. `new`, `push` and `copy` take
 `--public`, `--dry-run`, `--yes`, `--json`. `fix` takes `--all`, `--dry-run`,
 `--yes`, `--json`, `--migrate-branch-protection`. `audit` takes `--all` and
-`--json`; `scan` takes only `--json`. Global, on either side of the command:
+`--json`; `scan` takes only `--json`; `config` takes `--diff`, `--json`. Global, on either side of the command:
 `--config PATH`, `--no-config`, `--debug`. There is no `--local`, no
 `--from`, and `--config` always needs a value.
 
@@ -46,7 +47,7 @@ and `copy` always run a pre-flight secret scan first.
    Do not pipe `y` in instead; it works, but `--yes` is the contract.
 3. **Never target a repo the user did not name.** Do not guess the owner, do
    not "fix" neighbouring repos.
-4. `audit` and `scan` are read-only and safe to run unprompted; the other
+4. `audit`, `scan` and `config` are read-only and safe to run unprompted; the other
    four are not.
 
 ```bash
@@ -359,6 +360,11 @@ from XDG / the current directory). Do not invent keys — the full annotated lis
 lives in `gh-safe-repo.ini.example` at the repo root, and the rendered table is
 under "Safe defaults" in `README.md`. `--no-config` ignores config files and
 uses built-in defaults only; it cannot be combined with `--config`.
+
+Run `gh-safe-repo config --json` to see which file is loaded (`file`,
+`lookup`) and what it sets (`settings[].from_file`). It is offline and safe to
+run unprompted. Exit `1` means `errors` is not empty: an invalid value or an
+unparseable file. Report it rather than editing the user's config.
 
 `Warning: <file>: unknown key ...` (or `unknown section ...`) on stderr means
 that entry had no effect; the run carries on and the exit code is unchanged.

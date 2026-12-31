@@ -38,10 +38,11 @@ complete -c gh-safe-repo -n '__gh_safe_repo_using ""' -a copy -d 'Create a repo 
 complete -c gh-safe-repo -n '__gh_safe_repo_using ""' -a audit -d 'Report settings drift on an existing repo without changing anything'
 complete -c gh-safe-repo -n '__gh_safe_repo_using ""' -a fix -d 'Audit an existing repo and apply safe defaults'
 complete -c gh-safe-repo -n '__gh_safe_repo_using ""' -a scan -d 'Scan a local directory for secrets (no GitHub interaction)'
+complete -c gh-safe-repo -n '__gh_safe_repo_using ""' -a config -d 'Show the settings in effect and check the config file (offline)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using ""' -s h -l help -d 'show this help message and exit'
 complete -c gh-safe-repo -n '__gh_safe_repo_using ""' -s v -l version -d 'Show the version and exit'
 complete -c gh-safe-repo -n '__gh_safe_repo_using ""' -l debug -d 'Show every API call made'
-complete -c gh-safe-repo -n '__gh_safe_repo_using ""' -l config -r -F -d 'Config file to use (default: discovered from XDG dirs or the current directory)'
+complete -c gh-safe-repo -n '__gh_safe_repo_using ""' -l config -r -F -d 'Config file to use (default: ./gh-safe-repo.ini, then the XDG config directory)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using ""' -l no-config -d 'Ignore config files; use built-in defaults only'
 
 # new
@@ -50,7 +51,7 @@ complete -c gh-safe-repo -n '__gh_safe_repo_using new' -l public -d 'Create a pu
 complete -c gh-safe-repo -n '__gh_safe_repo_using new' -l dry-run -d 'Print the plan and make no API calls'
 complete -c gh-safe-repo -n '__gh_safe_repo_using new' -l yes -s y -d 'Skip the confirmation prompt (required when stdin is not a terminal)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using new' -l debug -d 'Show every API call made'
-complete -c gh-safe-repo -n '__gh_safe_repo_using new' -l config -r -F -d 'Config file to use (default: discovered from XDG dirs or the current directory)'
+complete -c gh-safe-repo -n '__gh_safe_repo_using new' -l config -r -F -d 'Config file to use (default: ./gh-safe-repo.ini, then the XDG config directory)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using new' -l no-config -d 'Ignore config files; use built-in defaults only'
 complete -c gh-safe-repo -n '__gh_safe_repo_using new' -l json -d 'Emit the plan as JSON instead of the ANSI table'
 
@@ -60,7 +61,7 @@ complete -c gh-safe-repo -n '__gh_safe_repo_using push' -l public -d 'Create a p
 complete -c gh-safe-repo -n '__gh_safe_repo_using push' -l dry-run -d 'Print the plan and make no API calls'
 complete -c gh-safe-repo -n '__gh_safe_repo_using push' -l yes -s y -d 'Skip the confirmation prompt (required when stdin is not a terminal)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using push' -l debug -d 'Show every API call made'
-complete -c gh-safe-repo -n '__gh_safe_repo_using push' -l config -r -F -d 'Config file to use (default: discovered from XDG dirs or the current directory)'
+complete -c gh-safe-repo -n '__gh_safe_repo_using push' -l config -r -F -d 'Config file to use (default: ./gh-safe-repo.ini, then the XDG config directory)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using push' -l no-config -d 'Ignore config files; use built-in defaults only'
 complete -c gh-safe-repo -n '__gh_safe_repo_using push' -l json -d 'Emit the plan as JSON instead of the ANSI table'
 complete -c gh-safe-repo -n '__gh_safe_repo_using push' -a '(__fish_complete_directories)'
@@ -71,7 +72,7 @@ complete -c gh-safe-repo -n '__gh_safe_repo_using copy' -l public -d 'Create a p
 complete -c gh-safe-repo -n '__gh_safe_repo_using copy' -l dry-run -d 'Print the plan and make no API calls'
 complete -c gh-safe-repo -n '__gh_safe_repo_using copy' -l yes -s y -d 'Skip the confirmation prompt (required when stdin is not a terminal)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using copy' -l debug -d 'Show every API call made'
-complete -c gh-safe-repo -n '__gh_safe_repo_using copy' -l config -r -F -d 'Config file to use (default: discovered from XDG dirs or the current directory)'
+complete -c gh-safe-repo -n '__gh_safe_repo_using copy' -l config -r -F -d 'Config file to use (default: ./gh-safe-repo.ini, then the XDG config directory)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using copy' -l no-config -d 'Ignore config files; use built-in defaults only'
 complete -c gh-safe-repo -n '__gh_safe_repo_using copy' -l json -d 'Emit the plan as JSON instead of the ANSI table'
 
@@ -79,7 +80,7 @@ complete -c gh-safe-repo -n '__gh_safe_repo_using copy' -l json -d 'Emit the pla
 complete -c gh-safe-repo -n '__gh_safe_repo_using audit' -s h -l help -d 'show this help message and exit'
 complete -c gh-safe-repo -n '__gh_safe_repo_using audit' -l all -d 'Treat every differing setting as a change to make, including ones a person deliberately changed from GitHub\'s default (no PRESERVE rows)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using audit' -l debug -d 'Show every API call made'
-complete -c gh-safe-repo -n '__gh_safe_repo_using audit' -l config -r -F -d 'Config file to use (default: discovered from XDG dirs or the current directory)'
+complete -c gh-safe-repo -n '__gh_safe_repo_using audit' -l config -r -F -d 'Config file to use (default: ./gh-safe-repo.ini, then the XDG config directory)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using audit' -l no-config -d 'Ignore config files; use built-in defaults only'
 complete -c gh-safe-repo -n '__gh_safe_repo_using audit' -l json -d 'Emit the plan as JSON instead of the ANSI table'
 
@@ -90,14 +91,22 @@ complete -c gh-safe-repo -n '__gh_safe_repo_using fix' -l yes -s y -d 'Skip the 
 complete -c gh-safe-repo -n '__gh_safe_repo_using fix' -l all -d 'Treat every differing setting as a change to make, including ones a person deliberately changed from GitHub\'s default (no PRESERVE rows)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using fix' -l migrate-branch-protection -d 'Migrate an existing classic branch protection to a ruleset'
 complete -c gh-safe-repo -n '__gh_safe_repo_using fix' -l debug -d 'Show every API call made'
-complete -c gh-safe-repo -n '__gh_safe_repo_using fix' -l config -r -F -d 'Config file to use (default: discovered from XDG dirs or the current directory)'
+complete -c gh-safe-repo -n '__gh_safe_repo_using fix' -l config -r -F -d 'Config file to use (default: ./gh-safe-repo.ini, then the XDG config directory)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using fix' -l no-config -d 'Ignore config files; use built-in defaults only'
 complete -c gh-safe-repo -n '__gh_safe_repo_using fix' -l json -d 'Emit the plan as JSON instead of the ANSI table'
 
 # scan
 complete -c gh-safe-repo -n '__gh_safe_repo_using scan' -s h -l help -d 'show this help message and exit'
 complete -c gh-safe-repo -n '__gh_safe_repo_using scan' -l debug -d 'Show every API call made'
-complete -c gh-safe-repo -n '__gh_safe_repo_using scan' -l config -r -F -d 'Config file to use (default: discovered from XDG dirs or the current directory)'
+complete -c gh-safe-repo -n '__gh_safe_repo_using scan' -l config -r -F -d 'Config file to use (default: ./gh-safe-repo.ini, then the XDG config directory)'
 complete -c gh-safe-repo -n '__gh_safe_repo_using scan' -l no-config -d 'Ignore config files; use built-in defaults only'
 complete -c gh-safe-repo -n '__gh_safe_repo_using scan' -l json -d 'Emit findings as JSON instead of the ANSI report'
 complete -c gh-safe-repo -n '__gh_safe_repo_using scan' -a '(__fish_complete_directories)'
+
+# config
+complete -c gh-safe-repo -n '__gh_safe_repo_using config' -s h -l help -d 'show this help message and exit'
+complete -c gh-safe-repo -n '__gh_safe_repo_using config' -l diff -d 'Show only values that differ from the built-in defaults'
+complete -c gh-safe-repo -n '__gh_safe_repo_using config' -l debug -d 'Show every API call made'
+complete -c gh-safe-repo -n '__gh_safe_repo_using config' -l config -r -F -d 'Config file to use (default: ./gh-safe-repo.ini, then the XDG config directory)'
+complete -c gh-safe-repo -n '__gh_safe_repo_using config' -l no-config -d 'Ignore config files; use built-in defaults only'
+complete -c gh-safe-repo -n '__gh_safe_repo_using config' -l json -d 'Emit the settings and any problems as JSON'

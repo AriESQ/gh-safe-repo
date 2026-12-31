@@ -4,6 +4,7 @@ import json
 from unittest.mock import MagicMock, patch
 
 import pytest
+from gh_safe_repo.commands.fix import apply_merge_policy
 from gh_safe_repo.config_manager import ConfigManager
 from gh_safe_repo.diff import ChangeCategory, ChangeType
 from gh_safe_repo.errors import APIError, RepoExistsError
@@ -2058,12 +2059,12 @@ class TestApiReadShapes:
             {"approval_policy": "first_time_contributors"},
         )
         plugin = ActionsPlugin(client, "alice", "my-repo", make_config())
-        plan = plugin.plan(current_state=state)
+        plan = apply_merge_policy(plugin.plan(current_state=state), plugin.config)
         by_key = {c.key: c for c in plan.changes}
-        for key in ("allowed_actions", "sha_pinning_required"):
+        assert by_key["enabled"].type == ChangeType.PRESERVE
+        for key in ("allowed_actions", "sha_pinning_required", "patterns_allowed"):
             assert by_key[key].type == ChangeType.SKIP
             assert "disabled" in by_key[key].reason
-        assert "patterns_allowed" not in by_key
         # Workflow permissions are still fixed.
         assert by_key["default_workflow_permissions"].type == ChangeType.UPDATE
         client.call_json.return_value = {}

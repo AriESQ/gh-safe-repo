@@ -25,7 +25,8 @@ allow_rebase_merge = true
 auto_init = false
 
 [actions]
-# Whether GitHub Actions are enabled for the repository
+# Whether GitHub Actions are enabled for the repository. `fix` turns a disabled
+# repo back on only if you write `enabled = true` yourself, or pass --all.
 enabled = true
 
 # Actions permissions. The options, as the GitHub UI names them (<owner> is you):

@@ -817,3 +817,74 @@ class TestBlockPatternsKept:
     def test_all_replaces_the_list(self):
         out = apply_merge_policy(patterns_row(["!a/b"], []), make_config(), all_=True)
         assert by_key(out)["patterns_allowed"].new == []
+
+
+# ---------------------------------------------------------------------------
+# [actions] enabled (#189)
+# ---------------------------------------------------------------------------
+
+_DISABLED_REPO = {
+    "enabled": False,
+    "allowed_actions": None,
+    "sha_pinning_required": None,
+    "default_workflow_permissions": "read",
+    "can_approve_pull_request_reviews": False,
+    "fork_pr_approval_policy": "all_external_contributors",
+}
+
+
+def _actions_run(ini, current, tmp_path, all_=False):
+    """(rows by key, API writes as (path suffix, body)) of one fix run."""
+    client = make_client()
+    client.get_json.return_value = {"patterns_allowed": ["!evil/x@*", "old/y@*"]}
+    plugin = ActionsPlugin(client, "a", "r", make_config(ini, tmp_path), is_public=True)
+    plan = apply_merge_policy(plugin.plan(current), plugin.config, all_=all_)
+    plugin.apply(plan)
+    writes = [(c.args[1].split("actions/")[1], c.args[2]) for c in client.call_json.call_args_list]
+    return by_key(plan), writes
+
+
+class TestActionsEnabled:
+    @pytest.mark.parametrize("ini", ["", "[actions]\nsha_pinning_required = true\n"])
+    def test_disabled_repo_stays_disabled_unless_asked(self, ini, tmp_path):
+        rows, writes = _actions_run(ini, _DISABLED_REPO, tmp_path)
+        assert rows["enabled"].type == ChangeType.PRESERVE
+        assert rows["allowed_actions"].type == ChangeType.SKIP
+        assert writes == []
+
+    @pytest.mark.parametrize("ini,all_", [("[actions]\nenabled = true\n", False), ("", True)])
+    def test_asked_to_enable_writes_the_policy_and_keeps_blocks(self, ini, all_, tmp_path):
+        rows, writes = _actions_run(ini, _DISABLED_REPO, tmp_path, all_=all_)
+        assert rows["enabled"].type == ChangeType.UPDATE
+        assert writes == [
+            (
+                "permissions",
+                {"enabled": True, "allowed_actions": "selected", "sha_pinning_required": True},
+            ),
+            (
+                "permissions/selected-actions",
+                {
+                    "github_owned_allowed": True,
+                    "verified_allowed": True,
+                    "patterns_allowed": ["!evil/x@*"],
+                },
+            ),
+        ]
+
+    def test_disabling_is_the_only_permissions_write_and_comes_last(self, tmp_path):
+        current = dict(actions.GITHUB_DEFAULTS, default_workflow_permissions="write")
+        rows, writes = _actions_run("[actions]\nenabled = false\n", current, tmp_path)
+        assert rows["enabled"].type == ChangeType.UPDATE
+        assert writes[-1] == ("permissions", {"enabled": False})
+        assert [path for path, _ in writes[:-1]] == [
+            "permissions/workflow",
+            "permissions/fork-pr-contributor-approval",
+        ]
+
+    def test_create_disabled(self, tmp_path):
+        client = make_client()
+        config = make_config("[actions]\nenabled = false\n", tmp_path)
+        plugin = ActionsPlugin(client, "a", "r", config, is_public=True)
+        plugin.apply(plugin.plan())
+        assert client.call_json.call_args_list[-1].args[2] == {"enabled": False}
+        assert not any("selected" in c.args[1] for c in client.call_json.call_args_list)

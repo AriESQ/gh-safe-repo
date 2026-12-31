@@ -300,17 +300,23 @@ settings when the current value is *stricter* than the desired one (e.g.
   (`"weakened": true`). Tell the user someone relaxed that control.
 - To enforce a preserved setting the user has two options, both their
   call, not yours: declare the section (e.g. `[repo]`) in their config
-  file, which enforces every setting in that section, or pass `--all` to
+  file, which enforces every setting in that section (Actions `enabled` is
+  the exception: the file must set `enabled = true`), or pass `--all` to
   `audit`/`fix`, which treats every difference as a change. Never add
   `--all` on your own to make a `PRESERVE` row go away.
 - A `SKIP` row reading `Not applicable while allowed_actions is 'local_only'
   (preserved)` is a sub-setting whose parent was preserved; it is inert, not
   drift. Do not try to apply it separately.
 - `new`, `push` and `copy` never produce `PRESERVE` rows.
-- A `SKIP` row reading `GitHub Actions is disabled for this repository`
-  (on `allowed_actions` and `sha_pinning_required`) means Actions is off
-  entirely. `fix` will not turn it back on. Do not suggest enabling Actions
-  just to clear the row.
+- A `SKIP` row reading `GitHub Actions is disabled for this repository` means
+  Actions is off, or the plan turns it off. A repo someone disabled shows
+  `PRESERVE` on `enabled`, and `fix` leaves it off unless the config file sets
+  `[actions] enabled = true` or you pass `--all`. Do not suggest enabling
+  Actions just to clear the rows.
+- An `actions_disabled` warning means the plan turns Actions off
+  (`enabled = false`). Turning it on again resets the two "Allow actions…"
+  checkboxes and SHA pinning; allow and block patterns are kept. Tell the user
+  before applying.
 
 ## Failure modes
 

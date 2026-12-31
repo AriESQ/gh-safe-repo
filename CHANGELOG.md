@@ -10,6 +10,10 @@ since the initial release.
 ## [Unreleased]
 
 ### Fixed
+- `[actions] enabled` is now applied and audited; it did nothing before.
+  `enabled = false` disables Actions, with an `actions_disabled` warning. `fix`
+  turns a disabled repo back on only if your config file sets `enabled = true`
+  or you pass `--all` (#189).
 - `new`, `push` and `copy` now write every configured Actions setting. A value
   such as `default_workflow_permissions = write` was silently not applied,
   because it matched a recorded GitHub default that was wrong. The plan shows

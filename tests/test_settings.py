@@ -103,7 +103,7 @@ def _effect(setting, value, mode):
     return sorted(map(repr, rows)), sorted(map(repr, client.call_json.call_args_list))
 
 
-_KNOWN_UNHANDLED = {("actions", "enabled"): "#189: never applied or audited"}
+_KNOWN_UNHANDLED = {}
 
 
 def _case(setting):

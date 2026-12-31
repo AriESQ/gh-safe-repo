@@ -354,6 +354,18 @@ def pattern_warnings(plan) -> List[PlanWarning]:
     """A warning for each allow or ``!`` block pattern an UPDATE drops."""
     out = []
     for c in plan.actionable_changes:
+        if c.category == ChangeCategory.ACTIONS and c.key == "enabled" and c.new is False:
+            out.append(
+                PlanWarning(
+                    kind="actions_disabled",
+                    message=(
+                        'disabling Actions: turning it back on resets "Allow actions created '
+                        'by GitHub", "Allow actions by Marketplace verified creators" and SHA '
+                        "pinning; allow and block patterns are kept"
+                    ),
+                    details={},
+                )
+            )
         if c.category == ChangeCategory.ACTIONS and c.key == "patterns_allowed":
             dropped = sorted(set(_parse_patterns(c.old)) - set(_parse_patterns(c.new)))
             for p in dropped:
@@ -464,7 +476,8 @@ def plan_warnings(
     """
     warnings = pattern_warnings(plan)
     after = policy_after(baseline, plan)
-    if after is None:
+    # A repo with Actions disabled runs nothing today, so nothing can be newly blocked.
+    if after is None or baseline.get("enabled") is False:
         return warnings
     if source is None:
         if skip_reason:

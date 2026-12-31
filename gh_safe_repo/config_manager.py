@@ -161,6 +161,7 @@ class ConfigManager:
         # fix/audit enforces a declared section even where a human changed
         # the repo away from GitHub's default.
         self._declared_sections = frozenset()
+        self._written_keys = frozenset()
         self._unknown_entries = ()
 
         # Override with user config if it exists
@@ -169,6 +170,9 @@ class ConfigManager:
                 user = configparser.ConfigParser()
                 user.read(self._path)
                 self._declared_sections = frozenset(user.sections())
+                self._written_keys = frozenset(
+                    (section, key) for section in user.sections() for key in user[section]
+                )
                 self._unknown_entries = _unknown_entries(user)
                 self._config.read(self._path)
                 self._config_source = str(self._path)
@@ -191,6 +195,10 @@ class ConfigManager:
 
     def is_declared(self, section) -> bool:
         return section in self._declared_sections
+
+    def is_written(self, section, key) -> bool:
+        """True if the user's own file sets this key."""
+        return (section, key) in self._written_keys
 
     def get(self, section, key, fallback=None):
         return self._config.get(section, key, fallback=fallback)

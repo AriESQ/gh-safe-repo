@@ -364,7 +364,8 @@ uses built-in defaults only; it cannot be combined with `--config`.
 Run `gh-safe-repo config --json` to see which file is loaded (`file`,
 `lookup`) and what it sets (`settings[].from_file`). It is offline and safe to
 run unprompted. Exit `1` means `errors` is not empty: an invalid value or an
-unparseable file. Report it rather than editing the user's config.
+unparseable file. Every other command exits `1` on the same errors before doing
+anything. Report it rather than editing the user's config.
 
 `Warning: <file>: unknown key ...` (or `unknown section ...`) on stderr means
 that entry had no effect; the run carries on and the exit code is unchanged.

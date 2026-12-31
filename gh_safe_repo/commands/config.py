@@ -5,9 +5,7 @@ config file in its own right. A key is uncommented only when the user's file
 writes it, so saving the output and using it enforces nothing new.
 """
 
-import configparser
 import json
-import re
 import sys
 
 from .. import settings
@@ -20,10 +18,6 @@ NAME = "config"
 HELP = "Show the settings in effect and check the config file (offline)"
 
 _NO_DEFAULT = "no default; set true or false to apply"
-# The plugins for these sections read a boolean as true only for true/yes/1, so
-# "on" would silently mean false there. Elsewhere configparser reads it.
-_STRICT_BOOL_SECTIONS = ("repo", "actions")
-_STRICT_BOOLS = ("true", "false", "yes", "no", "1", "0")
 
 
 def add_arguments(parser):
@@ -40,82 +34,26 @@ def _listed():
     return [s for s in settings.SETTINGS if s.config_key]
 
 
-def _is_bool(setting):
-    return setting.default in ("true", "false") or isinstance(setting.github_default, bool)
-
-
-def value_problem(setting, value):
-    """Why ``value`` cannot be used for this setting, or None."""
-    low = value.strip().lower()
-    if _is_bool(setting):
-        words = (
-            _STRICT_BOOLS
-            if setting.section in _STRICT_BOOL_SECTIONS
-            else tuple(configparser.ConfigParser.BOOLEAN_STATES)
-        )
-        return None if low in words else f"expected true or false, got {value!r}"
-    if setting.choices:  # read case-insensitively
-        choices, given = setting.choices, low
-    elif isinstance(setting.stricter, tuple):  # sent to GitHub as written
-        choices, given = setting.stricter, value
-    else:
-        choices = None
-    if choices:
-        return None if given in choices else f"expected one of {', '.join(choices)}, got {value!r}"
-    if setting.name == "required_approving_review_count":
-        if not (low.isdigit() and int(low) <= 6):
-            return f"expected a whole number from 0 to 6, got {value!r}"
-    elif setting.name == "max_file_size_mb":
-        try:
-            float(low)
-        except ValueError:
-            return f"expected a number, got {value!r}"
-    elif setting.name == "scan_exclude_paths":
-        for pattern in filter(None, (p.strip() for p in re.split(r"[\n,]", value))):
-            try:
-                re.compile(pattern)
-            except re.error as e:
-                return f"invalid regular expression {pattern!r}: {e}"
-    return None
-
-
 def collect(config):
-    """(rows, errors) for a loaded config.
-
-    A row is one setting: section, key, value (None if it has no default and
+    """One row per setting: section, key, value (None if it has no default and
     is not written), default and from_file.
     """
-    rows, errors = [], []
+    rows = []
     for s in _listed():
         written = config.is_written(s.section, s.name)
         # A key that is only there for old config files.
         if s.default is None and s.tier is None and not written:
             continue
-        value = config.get_raw(s.section, s.name) if written else s.default
-        if written:
-            problem = value_problem(s, value)
-            if problem is None:
-                try:
-                    config.get(s.section, s.name)
-                except configparser.InterpolationError:
-                    problem = "a literal % must be written as %%"
-            if problem:
-                errors.append(f"[{s.section}] {s.name}: {problem}")
         rows.append(
             {
                 "section": s.section,
                 "key": s.name,
-                "value": value,
+                "value": config.get_raw(s.section, s.name) if written else s.default,
                 "default": s.default,
                 "from_file": written,
             }
         )
-
-    merge_keys = ("allow_squash_merge", "allow_merge_commit", "allow_rebase_merge")
-    values = {r["key"]: str(r["value"]).lower() for r in rows if r["section"] == "repo"}
-    if all(values.get(k) in ("false", "no", "0") for k in merge_keys):
-        errors.append("[repo]: all merge strategies are disabled; GitHub requires at least one")
-    return rows, errors
+    return rows
 
 
 def _differs(row):
@@ -176,7 +114,8 @@ def run(args):
         config = ConfigManager(config_path=requested, require_exists=bool(requested))
         source = config.config_path
         warnings = list(config.unknown_entries)
-        rows, errors = collect(config)
+        rows = collect(config)
+        errors = list(config.invalid_values)
     except ConfigError as e:
         errors = [str(e)]
 

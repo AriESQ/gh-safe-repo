@@ -10,6 +10,9 @@ since the initial release.
 ## [Unreleased]
 
 ### Fixed
+- A config value that cannot be used now stops every command (exit 1). A
+  misspelling such as `sha_pinning_required = ture` was silently read as
+  `false`, and `on` was read as `false` in `[repo]` and `[actions]`.
 - `--no-config` now ignores config files. It was loading `./gh-safe-repo.ini`,
   or the file under `$XDG_CONFIG_HOME`, as if the flag had not been given, so
   `fix` could apply settings the flag was meant to exclude.

@@ -7,8 +7,7 @@ import pytest
 
 from gh_safe_repo import settings
 from gh_safe_repo.cli import main
-from gh_safe_repo.commands.config import value_problem
-from gh_safe_repo.config_manager import ConfigManager
+from gh_safe_repo.config_manager import ConfigManager, value_problem
 from gh_safe_repo.git_transport import TRANSPORT_MODES
 from gh_safe_repo.security_scanner import TRUFFLEHOG_MODES
 
@@ -160,3 +159,23 @@ def test_every_default_is_valid(setting):
 def test_tool_choices_match_the_code_that_reads_them():
     choices = {s.name: s.choices for s in settings.SETTINGS if s.choices}
     assert choices == {"trufflehog_mode": TRUFFLEHOG_MODES, "mode": TRANSPORT_MODES}
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["scan", "."],
+        ["new", "alice/app", "--dry-run"],
+        ["audit", "alice/app"],
+        ["fix", "alice/app", "--yes"],
+    ],
+    ids=lambda argv: argv[0],
+)
+def test_other_commands_stop_on_an_invalid_value(argv, tmp_path, capsys):
+    """`ture` read as false, so it silently loosened the setting."""
+    (tmp_path / "gh-safe-repo.ini").write_text("[actions]\nsha_pinning_required = ture\n")
+    with patch("gh_safe_repo.commands._common.GitHubClient") as client:
+        code, _, err = run(capsys, *argv)
+    assert code == 1
+    assert "[actions] sha_pinning_required: expected true or false" in err
+    client.assert_not_called()

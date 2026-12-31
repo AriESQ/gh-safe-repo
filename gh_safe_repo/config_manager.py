@@ -9,6 +9,7 @@ Config lookup order (first match wins):
 
 import configparser
 import os
+import re
 from pathlib import Path
 
 from . import settings
@@ -137,6 +138,51 @@ def _unknown_entries(user) -> tuple:
     return tuple(found)
 
 
+# The plugins for these sections read a boolean as true only for true/yes/1, so
+# "on" would silently mean false there. Elsewhere configparser reads it.
+_STRICT_BOOL_SECTIONS = ("repo", "actions")
+_STRICT_BOOLS = ("true", "false", "yes", "no", "1", "0")
+
+
+def _is_bool(setting):
+    return setting.default in ("true", "false") or isinstance(setting.github_default, bool)
+
+
+def value_problem(setting, value):
+    """Why ``value`` cannot be used for this setting, or None."""
+    low = value.strip().lower()
+    if _is_bool(setting):
+        words = (
+            _STRICT_BOOLS
+            if setting.section in _STRICT_BOOL_SECTIONS
+            else tuple(configparser.ConfigParser.BOOLEAN_STATES)
+        )
+        return None if low in words else f"expected true or false, got {value!r}"
+    if setting.choices:  # read case-insensitively
+        choices, given = setting.choices, low
+    elif isinstance(setting.stricter, tuple):  # sent to GitHub as written
+        choices, given = setting.stricter, value
+    else:
+        choices = None
+    if choices:
+        return None if given in choices else f"expected one of {', '.join(choices)}, got {value!r}"
+    if setting.name == "required_approving_review_count":
+        if not (low.isdigit() and int(low) <= 6):
+            return f"expected a whole number from 0 to 6, got {value!r}"
+    elif setting.name == "max_file_size_mb":
+        try:
+            float(low)
+        except ValueError:
+            return f"expected a number, got {value!r}"
+    elif setting.name == "scan_exclude_paths":
+        for pattern in filter(None, (p.strip() for p in re.split(r"[\n,]", value))):
+            try:
+                re.compile(pattern)
+            except re.error as e:
+                return f"invalid regular expression {pattern!r}: {e}"
+    return None
+
+
 class ConfigManager:
     def __init__(self, config_path=None, *, require_exists=False):
         """``config_path``: None looks for a file, "" loads none (--no-config)."""
@@ -194,6 +240,30 @@ class ConfigManager:
     def unknown_entries(self) -> tuple:
         """One message per section or key in the file that nothing reads."""
         return tuple(f"{self._path}: {entry}" for entry in self._unknown_entries)
+
+    @property
+    def invalid_values(self) -> tuple:
+        """One message per value in the user's file that cannot be used."""
+        found = []
+        for s in settings.SETTINGS:
+            if not (s.config_key and self.is_written(s.section, s.name)):
+                continue
+            problem = value_problem(s, self.get_raw(s.section, s.name))
+            if problem is None:
+                try:
+                    self.get(s.section, s.name)
+                except configparser.InterpolationError:
+                    problem = "a literal % must be written as %%"
+            if problem:
+                found.append(f"[{s.section}] {s.name}: {problem}")
+
+        merge_keys = ("allow_squash_merge", "allow_merge_commit", "allow_rebase_merge")
+        if all(
+            self._config.get("repo", k, raw=True).lower() in ("false", "no", "0")
+            for k in merge_keys
+        ):
+            found.append("[repo]: all merge strategies are disabled; GitHub requires at least one")
+        return tuple(found)
 
     def is_written(self, section, key) -> bool:
         """True if the user's own file sets this key."""

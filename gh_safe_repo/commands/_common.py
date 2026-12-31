@@ -77,6 +77,18 @@ def parse_repo_arg(arg):
     return owner, repo
 
 
+def reject_invalid_values(config):
+    """Stop before doing anything with a value that would be misread.
+
+    ``sha_pinning_required = ture`` would otherwise read as false.
+    """
+    problems = list(config.invalid_values)
+    for problem in problems:
+        error(f"{config.config_source}: {problem}")
+    if problems:
+        sys.exit(1)
+
+
 def build_context(args, expected_owner, require_owner_match=True, target=None):
     """Authenticate, load config, validate owner, detect plan. Returns CLIContext.
 
@@ -90,6 +102,7 @@ def build_context(args, expected_owner, require_owner_match=True, target=None):
     try:
         # "" (from --no-config) loads no file; None looks for one.
         config = ConfigManager(config_path=args.config, require_exists=bool(args.config))
+        reject_invalid_values(config)
     except ConfigError as e:
         error(str(e))
         sys.exit(1)

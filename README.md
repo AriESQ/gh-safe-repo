@@ -426,7 +426,8 @@ so do not use that output to replace your file.
 
 It also checks the file. Unknown sections and keys are warnings (exit `0`). A
 value that cannot be used, such as `sha_pinning_required = ture`, or a file
-that cannot be parsed, is an error (exit `1`). `--json` gives `file`,
+that cannot be parsed, is an error (exit `1`). Every other command that reads
+the file stops on the same errors, before doing anything. `--json` gives `file`,
 `lookup`, `errors`, `warnings` and `settings` (`section`, `key`, `value`,
 `default`, `from_file`).
 

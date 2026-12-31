@@ -18,6 +18,7 @@ from ._common import (
     error,
     format_findings_json,
     info,
+    reject_invalid_values,
     resolve_config_arg,
     warn,
 )
@@ -54,6 +55,7 @@ def run(args):
 
     for entry in config.unknown_entries:
         warn(entry)
+    reject_invalid_values(config)
 
     if args.debug:
         print(f"[debug] config: {config.config_source}", file=sys.stderr)

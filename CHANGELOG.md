@@ -10,6 +10,15 @@ since the initial release.
 ## [Unreleased]
 
 ### Fixed
+- `new`, `push` and `copy` now write every configured Actions setting. A value
+  such as `default_workflow_permissions = write` was silently not applied,
+  because it matched a recorded GitHub default that was wrong. The plan shows
+  these settings as `ADD` rows (#211).
+- The recorded GitHub defaults for `default_workflow_permissions` (`read`),
+  `can_approve_pull_request_reviews` (`false`) and `fork_pr_approval_policy`
+  (`first_time_contributors`) match a new repository. `fix` and `audit` now
+  treat a looser value on a repo as relaxed by someone, and mark it
+  `weakened from default` (#211).
 - `fix` no longer removes `!` block patterns from a repo's
   `patterns_allowed`, and `audit` no longer reports them as drift. `--all`
   still replaces the list, and now warns for each block pattern it removes (#212).

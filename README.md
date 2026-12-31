@@ -150,10 +150,12 @@ Type    Category           Setting                           Value / Note
 ADD     repo               repository                        AriESQ/demo-repo
 DELETE  file               readme                            README.md
 UPDATE  actions            allowed_actions                   'all' → 'selected'
+ADD     actions            github_owned_allowed              True
 UPDATE  actions            verified_allowed                  False → True
+ADD     actions            patterns_allowed                  []
 UPDATE  actions            sha_pinning_required              False → True
-UPDATE  actions            default_workflow_permissions      'write' → 'read'
-UPDATE  actions            can_approve_pull_request_reviews  True → False
+ADD     actions            default_workflow_permissions      read
+ADD     actions            can_approve_pull_request_reviews  False
 SKIP    branch_protection  branch_protection                 Branch protection requires a public repo or paid GitHub plan
 SKIP    security           dependabot_alerts                 Requires a public repo or paid GitHub plan
 SKIP    security           secret_scanning                   Requires a public repo or paid GitHub plan
@@ -164,10 +166,13 @@ SKIP    security           secret_scanning_push_protection   Requires a public r
 SKIP    tag_protection     tag_protection                    Tag protection rulesets require a public repo or paid GitHub plan
 ADD     releases           immutable_releases                True
 
-8 change(s) to apply, 8 skipped
+10 change(s) to apply, 8 skipped
 
 Dry run — no changes made.
 ```
+
+Every Actions setting is written to a new repo, including ones shown as `ADD`
+that usually match what GitHub would have set anyway.
 
 The `SKIP` rows are what a private repo on a free plan looks like. Those
 features need a public repo or a paid plan, and the tool says so rather than
@@ -521,7 +526,7 @@ prompts and the banner go to stderr.
 {
   "changes": [
     { "type": "update",   "category": "actions",           "key": "default_workflow_permissions", "old": "write", "new": "read", "reason": null,
-      "tier": "security",   "github_default": "write", "weakened": false },
+      "tier": "security",   "github_default": "read",  "weakened": true },
     { "type": "preserve", "category": "repo",              "key": "has_wiki",                     "old": false,   "new": true,   "reason": "changed from default",
       "tier": "preference", "github_default": true,    "weakened": false },
     { "type": "skip",     "category": "branch_protection", "key": "branch_protection",            "old": null,    "new": null,   "reason": "Branch protection requires a public repo or paid GitHub plan",

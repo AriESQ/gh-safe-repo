@@ -405,8 +405,6 @@ gh-safe-repo fix YOUR_USERNAME/gsr-test-fix-target-01
 - `has_wiki`: true → false
 - `has_projects`: true → false
 - `sha_pinning_required`: false → true
-- `default_workflow_permissions`: write → read
-- `can_approve_pull_request_reviews`: true → false
 - (Plus branch protection ADD if paid plan)
 
 ```

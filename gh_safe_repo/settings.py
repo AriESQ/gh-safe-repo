@@ -168,13 +168,13 @@ SETTINGS = (
     ),
     _actions("sha_pinning_required", "true", False, "actions", stricter=True),
     _actions(
-        "default_workflow_permissions", "read", "write", "workflow", stricter=("write", "read")
+        "default_workflow_permissions", "read", "read", "workflow", stricter=("write", "read")
     ),
-    _actions("can_approve_pull_request_reviews", "false", True, "workflow", stricter=False),
+    _actions("can_approve_pull_request_reviews", "false", False, "workflow", stricter=False),
     _actions(
         "fork_pr_approval_policy",
         "all_external_contributors",
-        "first_time_contributors_new_to_github",
+        "first_time_contributors",
         "fork_pr_approval",
         api_name="approval_policy",
         stricter=(

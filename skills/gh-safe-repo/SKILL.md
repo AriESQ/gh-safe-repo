@@ -115,7 +115,7 @@ stdout (all prose goes to stderr):
 ```json
 { "changes": [ {"type": "update", "category": "actions", "key": "default_workflow_permissions",
                 "old": "write", "new": "read", "reason": null,
-                "tier": "security", "github_default": "write", "weakened": false},
+                "tier": "security", "github_default": "read", "weakened": true},
                {"type": "preserve", "category": "repo", "key": "has_wiki",
                 "old": false, "new": true, "reason": "changed from default",
                 "tier": "preference", "github_default": true, "weakened": false} ],

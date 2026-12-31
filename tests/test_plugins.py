@@ -275,21 +275,15 @@ class TestActionsPlugin:
         client = make_mock_client()
         plugin = ActionsPlugin(client, "alice", "my-repo", make_config())
         plan = plugin.plan()
-        updates = [c for c in plan.changes if c.type == ChangeType.UPDATE]
-        wp = next((c for c in updates if c.key == "default_workflow_permissions"), None)
-        assert wp is not None
-        assert wp.old == "write"
-        assert wp.new == "read"
+        wp = next(c for c in plan.changes if c.key == "default_workflow_permissions")
+        assert (wp.type, wp.new) == (ChangeType.ADD, "read")
 
     def test_plan_includes_can_approve_update(self):
         client = make_mock_client()
         plugin = ActionsPlugin(client, "alice", "my-repo", make_config())
         plan = plugin.plan()
-        updates = [c for c in plan.changes if c.type == ChangeType.UPDATE]
-        cap = next((c for c in updates if c.key == "can_approve_pull_request_reviews"), None)
-        assert cap is not None
-        assert cap.old is True
-        assert cap.new is False
+        cap = next(c for c in plan.changes if c.key == "can_approve_pull_request_reviews")
+        assert (cap.type, cap.new) == (ChangeType.ADD, False)
 
     def test_plan_includes_sha_pinning_update(self):
         client = make_mock_client()
@@ -334,7 +328,7 @@ class TestActionsPlugin:
         updates = [c for c in plan.changes if c.type == ChangeType.UPDATE]
         fp = next((c for c in updates if c.key == "fork_pr_approval_policy"), None)
         assert fp is not None
-        assert fp.old == "first_time_contributors_new_to_github"
+        assert fp.old == "first_time_contributors"
         assert fp.new == "all_external_contributors"
 
     def test_apply_puts_fork_pr_approval_policy(self):
@@ -349,22 +343,42 @@ class TestActionsPlugin:
         body = fork_calls[0].args[2]
         assert body == {"approval_policy": "all_external_contributors"}
 
-    def test_no_apply_when_using_github_defaults(self):
+    @pytest.mark.parametrize(
+        "permissions,can_approve,fork_policy",
+        [
+            # the recorded defaults, and the looser values once recorded as such (#211)
+            ("read", "false", "first_time_contributors"),
+            ("write", "true", "first_time_contributors_new_to_github"),
+        ],
+    )
+    def test_create_writes_every_configured_value(self, permissions, can_approve, fork_policy):
         client = make_mock_client()
         config = make_config(
             {
                 ("actions", "allowed_actions"): "all",
-                ("actions", "default_workflow_permissions"): "write",
-                ("actions", "can_approve_pull_request_reviews"): "true",
                 ("actions", "sha_pinning_required"): "false",
-                ("actions", "fork_pr_approval_policy"): "first_time_contributors_new_to_github",
+                ("actions", "default_workflow_permissions"): permissions,
+                ("actions", "can_approve_pull_request_reviews"): can_approve,
+                ("actions", "fork_pr_approval_policy"): fork_policy,
             }
         )
         plugin = ActionsPlugin(client, "alice", "my-repo", config)
-        plan = plugin.plan()
-        plugin.apply(plan)
-        # No API calls since desired == GitHub default
-        assert not client.call_json.called
+        plugin.apply(plugin.plan())
+        bodies = {
+            c.args[1].split("actions/")[1]: c.args[2] for c in client.call_json.call_args_list
+        }
+        assert bodies == {
+            "permissions": {
+                "allowed_actions": "all",
+                "sha_pinning_required": False,
+                "enabled": True,
+            },
+            "permissions/workflow": {
+                "default_workflow_permissions": permissions,
+                "can_approve_pull_request_reviews": can_approve == "true",
+            },
+            "permissions/fork-pr-contributor-approval": {"approval_policy": fork_policy},
+        }
 
     def test_plan_includes_allowed_actions_update(self):
         client = make_mock_client()
@@ -2066,8 +2080,8 @@ class TestApiReadShapes:
             {"approval_policy": "first_time_contributors"},
         )
         assert state["sha_pinning_required"] is False
-        assert state["default_workflow_permissions"] == "write"
-        assert state["can_approve_pull_request_reviews"] is True
+        assert state["default_workflow_permissions"] == "read"
+        assert state["can_approve_pull_request_reviews"] is False
         assert state["github_owned_allowed"] is True
         assert state["verified_allowed"] is False
         assert state["patterns_allowed"] == []

@@ -156,11 +156,10 @@ class ConfigManager:
         for section, values in SAFE_DEFAULTS.items():
             self._config[section] = values
 
-        # Sections the user's own file names: explicit intent, as opposed to
-        # values that fell through from SAFE_DEFAULTS. The merge policy in
-        # fix/audit enforces a declared section even where a human changed
-        # the repo away from GitHub's default.
-        self._declared_sections = frozenset()
+        # Keys the user's own file sets: explicit intent, as opposed to values
+        # that fell through from SAFE_DEFAULTS. The merge policy in fix/audit
+        # enforces a written key even where a human changed the repo away from
+        # GitHub's default. Section headers only organize the file.
         self._written_keys = frozenset()
         self._unknown_entries = ()
 
@@ -169,7 +168,6 @@ class ConfigManager:
             try:
                 user = configparser.ConfigParser()
                 user.read(self._path)
-                self._declared_sections = frozenset(user.sections())
                 self._written_keys = frozenset(
                     (section, key) for section in user.sections() for key in user[section]
                 )
@@ -187,14 +185,6 @@ class ConfigManager:
     def unknown_entries(self) -> tuple:
         """One message per section or key in the file that nothing reads."""
         return tuple(f"{self._path}: {entry}" for entry in self._unknown_entries)
-
-    @property
-    def declared_sections(self) -> frozenset:
-        """Sections present in the user's INI file (empty with no file)."""
-        return self._declared_sections
-
-    def is_declared(self, section) -> bool:
-        return section in self._declared_sections
 
     def is_written(self, section, key) -> bool:
         """True if the user's own file sets this key."""

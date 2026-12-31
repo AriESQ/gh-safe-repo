@@ -5,6 +5,7 @@ function (commands/fix.py:apply_merge_policy) and the plugins' part of the
 contract (annotated rows, PRESERVE values carried into composite writes).
 """
 
+from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
@@ -245,22 +246,19 @@ class TestIsStricter:
         assert not is_stricter("tag_protection", "protected_tags", "v*", "*")
 
 
-class TestDeclaredSections:
-    def test_no_file_declares_nothing(self):
-        config = make_config()
-        assert config.declared_sections == frozenset()
-        assert not config.is_declared("repo")
+class TestWrittenKeys:
+    def test_no_file_writes_nothing(self):
+        assert not make_config().is_written("repo", "has_wiki")
 
-    def test_sections_in_the_user_file_are_declared(self, tmp_path):
+    def test_only_keys_in_the_user_file_are_written(self, tmp_path):
         config = make_config("[repo]\nhas_wiki = true\n\n[actions]\n", tmp_path)
-        assert config.declared_sections == {"repo", "actions"}
-        assert config.is_declared("repo")
-        assert config.is_declared("actions")
-        assert not config.is_declared("branch_protection")
+        assert config.is_written("repo", "has_wiki")
+        assert not config.is_written("repo", "has_issues")
+        assert not config.is_written("actions", "allowed_actions")
 
-    def test_cli_overrides_do_not_declare(self):
+    def test_cli_overrides_are_not_written_keys(self):
         config = make_config(overrides={("repo", "private"): "false"})
-        assert not config.is_declared("repo")
+        assert not config.is_written("repo", "private")
 
     def test_defaults_still_seeded_for_undeclared_sections(self, tmp_path):
         config = make_config("[repo]\nhas_wiki = true\n", tmp_path)
@@ -342,8 +340,10 @@ class TestDependentSettings:
         out = by_key(apply_merge_policy(plan, make_config()))
         assert out["verified_allowed"].type == ChangeType.UPDATE
 
-    def test_declared_section_keeps_parent_and_dependent_as_update(self, tmp_path):
-        config = make_config("[actions]\nallowed_actions = selected\n", tmp_path)
+    def test_written_parent_and_dependent_stay_updates(self, tmp_path):
+        config = make_config(
+            "[actions]\nallowed_actions = selected\nverified_allowed = true\n", tmp_path
+        )
         out = by_key(apply_merge_policy(self._actions_plan("local_only"), config))
         assert out["allowed_actions"].type == ChangeType.UPDATE
         assert out["verified_allowed"].type == ChangeType.UPDATE
@@ -444,7 +444,7 @@ class TestMergeTable:
         )
         assert c.type == ChangeType.UPDATE and c.weakened is False
 
-    def test_declared_section_between_default_and_ours_is_unflagged(self, tmp_path):
+    def test_written_key_between_default_and_ours_is_unflagged(self, tmp_path):
         config = make_config(
             "[actions]\nfork_pr_approval_policy = all_external_contributors\n", tmp_path
         )
@@ -474,7 +474,7 @@ class TestMergeTable:
         )
         assert c.type == ChangeType.UPDATE and c.weakened is False
 
-    def test_declared_section_overrides_preference_preserve(self, tmp_path):
+    def test_written_key_overrides_preference_preserve(self, tmp_path):
         config = make_config("[repo]\nhas_wiki = true\n", tmp_path)
         c = self._one(
             update(ChangeCategory.REPO, "has_wiki", False, True, tier=PREFERENCE, default=True),
@@ -482,7 +482,7 @@ class TestMergeTable:
         )
         assert c.type == ChangeType.UPDATE and c.weakened is False
 
-    def test_declared_section_overrides_stricter_security_preserve(self, tmp_path):
+    def test_written_key_overrides_stricter_security_preserve(self, tmp_path):
         config = make_config("[branch_protection]\nrequired_approving_review_count = 1\n", tmp_path)
         c = self._one(
             update(
@@ -497,7 +497,7 @@ class TestMergeTable:
         )
         assert c.type == ChangeType.UPDATE and c.weakened is False
 
-    def test_declared_section_keeps_weakened_flag(self, tmp_path):
+    def test_written_key_keeps_weakened_flag(self, tmp_path):
         config = make_config("[actions]\nverified_allowed = false\n", tmp_path)
         c = self._one(
             update(
@@ -512,11 +512,11 @@ class TestMergeTable:
         )
         assert c.type == ChangeType.UPDATE and c.weakened is True
 
-    def test_declaring_another_section_does_not_override(self, tmp_path):
-        config = make_config("[actions]\n", tmp_path)
+    @pytest.mark.parametrize("ini", ["[repo]\n", "[repo]\nhas_issues = true\n"])
+    def test_section_header_and_other_keys_do_not_override(self, ini, tmp_path):
         c = self._one(
             update(ChangeCategory.REPO, "has_wiki", False, True, tier=PREFERENCE, default=True),
-            config,
+            make_config(ini, tmp_path),
         )
         assert c.type == ChangeType.PRESERVE
 
@@ -809,7 +809,7 @@ class TestBlockPatternsKept:
         assert (row.type, row.new, row.weakened) == (ChangeType.UPDATE, ["!a/b"], True)
 
     def test_kept_alongside_configured_patterns(self, tmp_path):
-        config = make_config("[actions]\n", tmp_path)
+        config = make_config("[actions]\npatterns_allowed = x/y\n", tmp_path)
         out = apply_merge_policy(patterns_row(["!a/b"], ["x/y"]), config)
         row = by_key(out)["patterns_allowed"]
         assert (row.type, row.new, row.weakened) == (ChangeType.UPDATE, ["!a/b", "x/y"], False)
@@ -888,3 +888,16 @@ class TestActionsEnabled:
         plugin.apply(plugin.plan())
         assert client.call_json.call_args_list[-1].args[2] == {"enabled": False}
         assert not any("selected" in c.args[1] for c in client.call_json.call_args_list)
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_fork_profile_never_writes_actions_permissions(enabled):
+    """Writing them releases a fork's held workflows (#186)."""
+    path = Path(__file__).resolve().parent.parent / "examples" / "fork-of-upstream.ini"
+    config = ConfigManager(config_path=str(path), require_exists=True)
+    client = make_client()
+    plugin = ActionsPlugin(client, "a", "r", config, is_public=True)
+    current = dict(actions.GITHUB_DEFAULTS, enabled=enabled)
+    plugin.apply(apply_merge_policy(plugin.plan(current), config))
+    written = [c.args[1].split("actions/")[1] for c in client.call_json.call_args_list]
+    assert not {"permissions", "permissions/selected-actions"} & set(written)

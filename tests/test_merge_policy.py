@@ -642,7 +642,7 @@ class TestPluginAnnotations:
         rows = by_key(plan)
         assert rows["allowed_actions"].tier == SECURITY
         assert rows["allowed_actions"].github_default == "all"
-        assert rows["default_workflow_permissions"].github_default == "write"
+        assert rows["default_workflow_permissions"].github_default == "read"
         assert rows["fork_pr_approval_policy"].type == ChangeType.SKIP
 
     def test_branch_protection_rows_carry_tier_and_default(self):

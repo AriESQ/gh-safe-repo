@@ -128,29 +128,7 @@ class ActionsPlugin(BasePlugin):
         desired_allowed = settings.get("allowed_actions", GITHUB_DEFAULTS["allowed_actions"])
         current_allowed = baseline.get("allowed_actions", GITHUB_DEFAULTS["allowed_actions"])
 
-        if desired_allowed != current_allowed:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.UPDATE,
-                        category=ChangeCategory.ACTIONS,
-                        key="allowed_actions",
-                        old=current_allowed,
-                        new=desired_allowed,
-                    )
-                )
-            )
-        elif is_audit:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.SKIP,
-                        category=ChangeCategory.ACTIONS,
-                        key="allowed_actions",
-                        reason="Already at desired value",
-                    )
-                )
-            )
+        self._compare(plan, "allowed_actions", current_allowed, desired_allowed, is_audit)
 
         # --- selected-actions sub-settings (only when desired is "selected") ---
         if desired_allowed == "selected":
@@ -170,32 +148,28 @@ class ActionsPlugin(BasePlugin):
         if isinstance(current_sha_pinning, str):
             current_sha_pinning = _parse_bool(current_sha_pinning)
 
-        if desired_sha_pinning != current_sha_pinning:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.UPDATE,
-                        category=ChangeCategory.ACTIONS,
-                        key="sha_pinning_required",
-                        old=current_sha_pinning,
-                        new=desired_sha_pinning,
-                    )
-                )
-            )
-        elif is_audit:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.SKIP,
-                        category=ChangeCategory.ACTIONS,
-                        key="sha_pinning_required",
-                        reason="Already at desired value",
-                    )
-                )
-            )
+        self._compare(
+            plan, "sha_pinning_required", current_sha_pinning, desired_sha_pinning, is_audit
+        )
 
         self._plan_workflow_and_fork(plan, settings, baseline, is_audit)
         return plan
+
+    def _compare(self, plan, key, current, desired, is_audit):
+        """Plan one setting against ``current``.
+
+        With no repo state (creating), ``current`` is only the recorded GitHub
+        default, which may not be what the new repo gets (#211), so a value
+        equal to it is still written, as an ADD.
+        """
+        row = {"category": ChangeCategory.ACTIONS, "key": key}
+        if desired != current:
+            change = Change(type=ChangeType.UPDATE, old=current, new=desired, **row)
+        elif is_audit:
+            change = Change(type=ChangeType.SKIP, reason="Already at desired value", **row)
+        else:
+            change = Change(type=ChangeType.ADD, new=desired, **row)
+        plan.add(self.annotate(change))
 
     def _plan_workflow_and_fork(self, plan, settings, baseline, is_audit):
         """Plan workflow permissions and the fork-PR approval policy."""
@@ -209,29 +183,13 @@ class ActionsPlugin(BasePlugin):
             GITHUB_DEFAULTS["default_workflow_permissions"],
         )
 
-        if desired_workflow_perms != current_workflow_perms:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.UPDATE,
-                        category=ChangeCategory.ACTIONS,
-                        key="default_workflow_permissions",
-                        old=current_workflow_perms,
-                        new=desired_workflow_perms,
-                    )
-                )
-            )
-        elif is_audit:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.SKIP,
-                        category=ChangeCategory.ACTIONS,
-                        key="default_workflow_permissions",
-                        reason="Already at desired value",
-                    )
-                )
-            )
+        self._compare(
+            plan,
+            "default_workflow_permissions",
+            current_workflow_perms,
+            desired_workflow_perms,
+            is_audit,
+        )
 
         # --- can_approve_pull_request_reviews ---
         desired_can_approve = _parse_bool(
@@ -247,29 +205,13 @@ class ActionsPlugin(BasePlugin):
         if isinstance(current_can_approve, str):
             current_can_approve = _parse_bool(current_can_approve)
 
-        if desired_can_approve != current_can_approve:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.UPDATE,
-                        category=ChangeCategory.ACTIONS,
-                        key="can_approve_pull_request_reviews",
-                        old=current_can_approve,
-                        new=desired_can_approve,
-                    )
-                )
-            )
-        elif is_audit:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.SKIP,
-                        category=ChangeCategory.ACTIONS,
-                        key="can_approve_pull_request_reviews",
-                        reason="Already at desired value",
-                    )
-                )
-            )
+        self._compare(
+            plan,
+            "can_approve_pull_request_reviews",
+            current_can_approve,
+            desired_can_approve,
+            is_audit,
+        )
 
         # --- fork_pr_approval_policy ---
         # Not available for private repos (API returns 422)
@@ -291,29 +233,9 @@ class ActionsPlugin(BasePlugin):
                 "fork_pr_approval_policy",
                 GITHUB_DEFAULTS["fork_pr_approval_policy"],
             )
-            if desired_fork_policy != current_fork_policy:
-                plan.add(
-                    self.annotate(
-                        Change(
-                            type=ChangeType.UPDATE,
-                            category=ChangeCategory.ACTIONS,
-                            key="fork_pr_approval_policy",
-                            old=current_fork_policy,
-                            new=desired_fork_policy,
-                        )
-                    )
-                )
-            elif is_audit:
-                plan.add(
-                    self.annotate(
-                        Change(
-                            type=ChangeType.SKIP,
-                            category=ChangeCategory.ACTIONS,
-                            key="fork_pr_approval_policy",
-                            reason="Already at desired value",
-                        )
-                    )
-                )
+            self._compare(
+                plan, "fork_pr_approval_policy", current_fork_policy, desired_fork_policy, is_audit
+            )
 
     def _plan_selected_actions(self, plan, settings, baseline, is_audit):
         """Add plan entries for selected-actions sub-settings."""
@@ -331,29 +253,7 @@ class ActionsPlugin(BasePlugin):
         if isinstance(current_gh_owned, str):
             current_gh_owned = _parse_bool(current_gh_owned)
 
-        if desired_gh_owned != current_gh_owned:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.UPDATE,
-                        category=ChangeCategory.ACTIONS,
-                        key="github_owned_allowed",
-                        old=current_gh_owned,
-                        new=desired_gh_owned,
-                    )
-                )
-            )
-        elif is_audit:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.SKIP,
-                        category=ChangeCategory.ACTIONS,
-                        key="github_owned_allowed",
-                        reason="Already at desired value",
-                    )
-                )
-            )
+        self._compare(plan, "github_owned_allowed", current_gh_owned, desired_gh_owned, is_audit)
 
         # verified_allowed
         desired_verified = _parse_bool(
@@ -369,29 +269,7 @@ class ActionsPlugin(BasePlugin):
         if isinstance(current_verified, str):
             current_verified = _parse_bool(current_verified)
 
-        if desired_verified != current_verified:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.UPDATE,
-                        category=ChangeCategory.ACTIONS,
-                        key="verified_allowed",
-                        old=current_verified,
-                        new=desired_verified,
-                    )
-                )
-            )
-        elif is_audit:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.SKIP,
-                        category=ChangeCategory.ACTIONS,
-                        key="verified_allowed",
-                        reason="Already at desired value",
-                    )
-                )
-            )
+        self._compare(plan, "verified_allowed", current_verified, desired_verified, is_audit)
 
         # patterns_allowed
         desired_patterns = _parse_patterns(
@@ -401,29 +279,7 @@ class ActionsPlugin(BasePlugin):
             baseline.get("patterns_allowed", GITHUB_DEFAULTS["patterns_allowed"])
         )
 
-        if desired_patterns != current_patterns:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.UPDATE,
-                        category=ChangeCategory.ACTIONS,
-                        key="patterns_allowed",
-                        old=current_patterns,
-                        new=desired_patterns,
-                    )
-                )
-            )
-        elif is_audit:
-            plan.add(
-                self.annotate(
-                    Change(
-                        type=ChangeType.SKIP,
-                        category=ChangeCategory.ACTIONS,
-                        key="patterns_allowed",
-                        reason="Already at desired value",
-                    )
-                )
-            )
+        self._compare(plan, "patterns_allowed", current_patterns, desired_patterns, is_audit)
 
     def apply(self, plan: Plan) -> None:
         perms_body = {}

@@ -1518,3 +1518,17 @@ repo's Actions policy, the artifact round trip, `gh release view`'s
   (a one-way hash of the gh token, not a credential), `token_id`,
   `token_scopes` and `user_agent`, but no IPs. `request_id` ties together
   events from one API call.
+
+## New-repository Actions defaults (#211)
+
+A new personal-account repository starts with `default_workflow_permissions =
+read`, `can_approve_pull_request_reviews = false` and `approval_policy =
+first_time_contributors` (checked 2026-12-29 on a repository created in the web
+UI, and for the token settings against GitHub's docs). The registry had recorded
+the looser values, so creation skipped writing them when the config asked for
+them.
+
+Creation has no repository state to compare against, so `ActionsPlugin` writes
+every configured Actions setting instead of trusting the recorded defaults.
+Organization repositories inherit the organization's settings, so for `fix` and
+`audit` no fixed default is right for every repository.

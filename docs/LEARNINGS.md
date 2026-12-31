@@ -1545,3 +1545,12 @@ While disabled, `GET actions/permissions` returns only `{"enabled": false}` and
 Because the policy of a disabled repository cannot be read, `fix` enabling one
 writes every configured value, and reads the stored patterns after enabling so
 that `!` block patterns survive.
+
+## Explicit intent is per key (#201)
+
+The merge policy first enforced every setting in a section whose header the
+user wrote (`docs/2026-03-28-user-stories.md`). A file holding only `[repo]`
+then turned `delete_branch_on_merge` back off and re-enabled merge methods
+someone had disabled. Intent is now per key (`ConfigManager.is_written()`), and
+section headers only organize the file. A consequence for shipped configs:
+every setting in a template is commented out, or copying it enforces all of it.

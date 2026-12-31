@@ -674,9 +674,11 @@ class TestFixIntegration:
             {"allowed_actions": "selected", "patterns_allowed": ["astral-sh/setup-uv@*"]},
             WF,
         )
-        # Declared [actions]: the config wins, so the weaker allow patterns are replaced.
+        # A written key: the config wins, so the weaker allow patterns are replaced.
         config = make_config()
-        config._declared_sections = frozenset({"actions"})
+        config._written_keys = frozenset(
+            {("actions", "patterns_allowed"), ("actions", "verified_allowed")}
+        )
         code = run_fix(["audit", "alice/demo"], client, config)
         assert code == 3
         out = capsys.readouterr().out

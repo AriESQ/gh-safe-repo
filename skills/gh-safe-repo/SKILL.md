@@ -299,9 +299,8 @@ settings when the current value is *stricter* than the desired one (e.g.
   preserved: it is an `UPDATE` marked `⚠ weakened from default`
   (`"weakened": true`). Tell the user someone relaxed that control.
 - To enforce a preserved setting the user has two options, both their
-  call, not yours: declare the section (e.g. `[repo]`) in their config
-  file, which enforces every setting in that section (Actions `enabled` is
-  the exception: the file must set `enabled = true`), or pass `--all` to
+  call, not yours: set that key in their config file (only written keys are
+  enforced; a section header does nothing), or pass `--all` to
   `audit`/`fix`, which treats every difference as a change. Never add
   `--all` on your own to make a `PRESERVE` row go away.
 - A `SKIP` row reading `Not applicable while allowed_actions is 'local_only'

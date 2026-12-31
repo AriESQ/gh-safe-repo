@@ -2305,7 +2305,7 @@ class TestMergePolicyCli:
         assert "UPDATE" in out
         assert "pass --all" not in out
 
-    def test_audit_declared_section_enforces(self, tmp_path, capsys):
+    def test_audit_written_key_enforces(self, tmp_path, capsys):
         ini = tmp_path / "gh-safe-repo.ini"
         ini.write_text("[repo]\nhas_wiki = true\n")
         config = ConfigManager(config_path=str(ini))

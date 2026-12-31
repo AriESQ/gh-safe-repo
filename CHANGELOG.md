@@ -33,6 +33,17 @@ since the initial release.
   stdout (including `--json`) is unchanged (#199).
 
 ### Changed
+- **Breaking:** `fix` and `audit` now enforce only the keys your config file
+  writes. A section header no longer enforces every setting in the section, so
+  values someone changed on a repo are preserved unless you write the key or
+  pass `--all`. Security settings weakened below GitHub's default are still
+  fixed (#201).
+- `gh-safe-repo.ini.example` and `examples/fork-of-upstream.ini` ship with
+  settings commented out, so copying one does not enforce every key. If you
+  copied an earlier example, every key in your file is still written and
+  enforced: delete or comment out the ones you do not mean (#201).
+- `audit` and `fix` print how to keep a repo's current value when the plan has
+  updates (#201).
 - The `whitelist_pattern_removed` warning kind is now `allow_pattern_removed`,
   and its message reads `removes allow pattern <pattern>`, following GitHub's
   "allow or block" wording.

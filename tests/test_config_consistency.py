@@ -23,7 +23,8 @@ def _parse_example_ini():
     """Parse gh-safe-repo.ini.example and return {section: {key: value}}."""
     assert EXAMPLE_INI.exists(), f"Example config not found: {EXAMPLE_INI}"
     parser = configparser.ConfigParser()
-    parser.read(EXAMPLE_INI)
+    # The file ships with each setting commented out as "#key = value".
+    parser.read_string(re.sub(r"(?m)^#([a-z_]+ =)", r"\1", EXAMPLE_INI.read_text()))
     return {section: dict(parser[section]) for section in parser.sections()}
 
 
@@ -112,6 +113,12 @@ class TestExampleMatchesDefaults:
         assert example_val == default_val, (
             f"[{section}] {key}: example has {example_val!r}, " f"SAFE_DEFAULTS has {default_val!r}"
         )
+
+
+def test_copying_the_example_sets_nothing():
+    """A written key is enforced by fix/audit, so the example must write none."""
+    config = ConfigManager(config_path=str(EXAMPLE_INI), require_exists=True)
+    assert not any(config.is_written(s, k) for s, values in SAFE_DEFAULTS.items() for k in values)
 
 
 # ---------------------------------------------------------------------------

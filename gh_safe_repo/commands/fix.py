@@ -102,9 +102,10 @@ def apply_merge_policy(plan, config, all_=False):
         preference tier                     → PRESERVE
         security tier, theirs stricter      → PRESERVE
         security tier, otherwise            → UPDATE
-      except when the user's INI file declares the section: explicit config
-      wins, the row stays UPDATE. For Actions ``enabled`` the file has to set
-      the key itself; while Actions stays disabled its policy rows are SKIP.
+      except when the user's INI file sets that key: explicit config wins,
+      the row stays UPDATE.
+
+    While Actions stays disabled its policy rows are SKIP.
 
     ``weakened`` is set on a security-tier UPDATE whose current value is
     weaker than the *base* (someone relaxed a control below GitHub's
@@ -144,11 +145,7 @@ def apply_merge_policy(plan, config, all_=False):
             continue
         section = c.category.value
         weaker = c.tier == SECURITY and is_stricter(section, c.key, base, c.old)
-        declared = config.is_declared(section)
-        if (section, c.key) == ("actions", "enabled"):
-            # A section header alone never switches Actions back on (#189).
-            declared = config.is_written(section, c.key)
-        if declared:
+        if config.is_written(section, c.key):
             resolved.append(replace(c, weakened=weaker))
         elif c.tier == PREFERENCE:
             resolved.append(replace(c, type=ChangeType.PRESERVE, reason="changed from default"))
@@ -366,17 +363,19 @@ def run(args, audit=False):
         )
     )
     if preserved and not args.all:
-        # A section header is not enough for Actions "enabled" (#189).
-        how = "declare the section in your config"
-        if any(
-            (c.category.value, c.key) == ("actions", "enabled") for c in full_plan.preserved_changes
-        ):
-            how += " (for Actions, set enabled = true)"
         _info(
             _c(
                 _DIM,
                 "PRESERVE rows were changed from GitHub's default by a person and are "
-                f"left alone; {how}, or pass --all, to enforce them.",
+                "left alone; set those keys in your config, or pass --all, to enforce them.",
+            )
+        )
+    if not args.all and any(c.type == ChangeType.UPDATE and c.tier for c in full_plan.changes):
+        _info(
+            _c(
+                _DIM,
+                "To keep a repo's current value instead of an UPDATE, set that key to "
+                "it in your config.",
             )
         )
 

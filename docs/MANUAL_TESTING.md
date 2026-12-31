@@ -477,11 +477,11 @@ gh-safe-repo fix   YOUR_USERNAME/gsr-test-fix-target-01 --yes; echo "exit=$?"
 ```
 
 **Expected:** the first `audit` shows `UPDATE repo has_wiki False → True`
-(the section is declared in the config, so explicit config wins) and
+(the key is written in the config, so explicit config wins) and
 `PRESERVE branch_protection required_approving_review_count 3 (stricter than 1)`.
 Without the config, `has_wiki` is not managed at all. The summary line reads
 `N change(s) to apply, 1 preserved, M skipped` followed by the hint about
-declaring the section or passing `--all`. With `--all` the same row is
+setting those keys or passing `--all`. With `--all` the same row is
 `UPDATE 3 → 1` and there is no `PRESERVE` anywhere. `fix --yes` without
 `--all` applies whatever else drifted, the `Verified` block has no row for
 `required_approving_review_count`, and afterwards the ruleset still requires 3

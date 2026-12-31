@@ -291,6 +291,11 @@ repo would have, a person (or an upstream project you `copy`'d) chose it.
 default (the base), the repo's current value (theirs) and the safe default
 or your config (ours).
 
+**A key you write in your config wins** over what is on the repo, and what is on
+the repo wins over our defaults, except where it weakens security. Section
+headers only organize the file. The table below is for settings you have not
+written:
+
 | Current value | Tier | `fix` does |
 |---|---|---|
 | Equals the desired value | any | nothing (`SKIP`, already correct) |
@@ -319,7 +324,7 @@ are reported as `SKIP` (`Not applicable while allowed_actions is
 
 - A repo with Actions disabled is stricter than any policy, so `fix` leaves it
   disabled (`PRESERVE`). Only `enabled = true` written in your config file, or
-  `--all`, turns it back on. A bare `[actions]` header does not.
+  `--all`, turns it back on.
 - While Actions stays disabled, the policy settings (`allowed_actions`, the
   settings under it and `sha_pinning_required`) are `SKIP`. Workflow
   permissions and fork PR approval are still checked.
@@ -370,7 +375,7 @@ matched against the full `owner/repo@ref`: `astral-sh/setup-uv` with no
 These are warnings only. The change is still applied as planned (allow
 patterns are replaced, not merged), including under `--yes`, and the exit
 code is unchanged. To keep an action, add it to `patterns_allowed` in your
-config, pin it, or leave the section undeclared so a stricter or
+config, pin it, or leave the key unwritten so a stricter or
 hand-tuned value is preserved. Only the default branch is scanned;
 workflows on other branches run under the same policy. `push` scans the
 local default branch with `git` (also under `--dry-run`); `copy` scans the
@@ -379,14 +384,15 @@ source repo, and skips the scan under `--dry-run` (no API calls) with an
 
 Two ways to enforce a `PRESERVE` row:
 
-- **Declare the section in your config.** A `[repo]` section in your INI
-  file, even an empty one, means "I want these enforced": every `[repo]`
-  setting is then applied regardless of what someone changed. Only sections
-  present in the file count; values that fell through from the built-in
-  defaults do not. Actions `enabled` is the exception: a section header is not
-  enough, so write `enabled = true`.
+- **Write the key in your config.** `has_wiki = false` under `[repo]` means "I
+  want this enforced", whatever someone changed on the repo. Only that key is
+  affected.
 - **`--all`.** Treat every difference as a change, on `audit` and `fix`
   alike. This is "apply my whole config", not a factory reset.
+
+Writing a key is also how you keep a value instead of having it updated: set
+it to what the repo has. This includes a value that is GitHub's default, because
+a default someone chose on purpose looks the same as one nobody touched.
 
 `new`, `push` and `copy` never preserve anything: a repo that does not exist
 yet has no history to respect.
@@ -1119,75 +1125,84 @@ Section names are case-sensitive; key names are not.
 
 [`gh-safe-repo.ini.example`](gh-safe-repo.ini.example) is the canonical,
 fully annotated reference, and a test fails if it drifts from the code. Copy
-it to get started:
+it to get started, then uncomment only the settings you want to set. Every
+setting in it is commented out, because a key you write is enforced:
 
 ```bash
 mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}/gh-safe-repo"
 cp gh-safe-repo.ini.example "${XDG_CONFIG_HOME:-$HOME/.config}/gh-safe-repo/gh-safe-repo.ini"
 ```
 
-Abridged, with defaults:
+Abridged. Each setting shows its default; uncomment one to set it:
 
 ```ini
 [repo]
-private = true
-delete_branch_on_merge = false
+#private = true
+#delete_branch_on_merge = false
 # Not managed unless set:
 # has_wiki = false
 # has_projects = false
 # has_issues = false
 # At least one must stay true:
-allow_squash_merge = true
-allow_merge_commit = true
-allow_rebase_merge = true
+#allow_squash_merge = true
+#allow_merge_commit = true
+#allow_rebase_merge = true
 # Keep the auto-generated README on `new` (ignored by push/copy)
-auto_init = false
+#auto_init = false
 
 [actions]
-enabled = true
-allowed_actions = selected                # all | local_only | selected
-github_owned_allowed = true               # only when selected
-verified_allowed = true
+#enabled = true
+# all | local_only | selected
+#allowed_actions = selected
+# only when selected
+#github_owned_allowed = true
+#verified_allowed = true
 # patterns_allowed = myorg/*
-default_workflow_permissions = read       # read | write
-can_approve_pull_request_reviews = false
-sha_pinning_required = true
+# read | write
+#default_workflow_permissions = read
+#can_approve_pull_request_reviews = false
+#sha_pinning_required = true
 # all_external_contributors | first_time_contributors | first_time_contributors_new_to_github
-fork_pr_approval_policy = all_external_contributors
+#fork_pr_approval_policy = all_external_contributors
 
 [branch_protection]
-protected_branches = master, main         # branches that don't exist are ignored
-require_pull_request = true
-required_approving_review_count = 1
-dismiss_stale_reviews = true
-required_conversation_resolution = true
-allow_force_pushes = false
-allow_deletions = false
-enforce_admins = false
-use_rulesets = true                       # false = classic per-branch API
+# branches that don't exist are ignored
+#protected_branches = master, main
+#require_pull_request = true
+#required_approving_review_count = 1
+#dismiss_stale_reviews = true
+#required_conversation_resolution = true
+#allow_force_pushes = false
+#allow_deletions = false
+#enforce_admins = false
+# false = classic per-branch API
+#use_rulesets = true
 
 [tag_protection]
-protected_tags = *                        # comma-separated globs
-prevent_tag_deletion = true
-prevent_tag_update = true
+# comma-separated globs
+#protected_tags = *
+#prevent_tag_deletion = true
+#prevent_tag_update = true
 
 [security]
-dependabot_alerts = true
-dependabot_security_updates = true
-private_vulnerability_reporting = true
-secret_scanning_push_protection = true
+#dependabot_alerts = true
+#dependabot_security_updates = true
+#private_vulnerability_reporting = true
+#secret_scanning_push_protection = true
 
 [releases]
-immutable_releases = true                 # false = leave the repo's setting alone
+# false = leave the repo's setting alone
+#immutable_releases = true
 
 [pre_flight_scan]
-scan_for_secrets = true
-scan_for_emails = true
-scan_for_todos = true
-scan_email_history = true
-max_file_size_mb = 100
-warn_ai_context_files = true
-trufflehog_mode = auto                    # auto | native | docker | off
+#scan_for_secrets = true
+#scan_for_emails = true
+#scan_for_todos = true
+#scan_email_history = true
+#max_file_size_mb = 100
+#warn_ai_context_files = true
+# auto | native | docker | off
+#trufflehog_mode = auto
 # banned_strings = secret, password
 # scan_exclude_paths = tests/fixtures/
 # exclude_emails = noreply@github.com, @example.com
@@ -1197,7 +1212,7 @@ trufflehog_mode = auto                    # auto | native | docker | off
 #              setup and no credential helper (e.g. CI with GITHUB_TOKEN)
 # user_creds — never use the API token for git
 # token      — always HTTPS with the API token in the URL
-mode = auto
+#mode = auto
 ```
 
 ## GitHub plan limitations

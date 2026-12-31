@@ -77,6 +77,18 @@ def parse_repo_arg(arg):
     return owner, repo
 
 
+def reject_invalid_values(config):
+    """Stop before doing anything with a value that would be misread.
+
+    ``sha_pinning_required = ture`` would otherwise read as false.
+    """
+    problems = list(config.invalid_values)
+    for problem in problems:
+        error(f"{config.config_source}: {problem}")
+    if problems:
+        sys.exit(1)
+
+
 def build_context(args, expected_owner, require_owner_match=True, target=None):
     """Authenticate, load config, validate owner, detect plan. Returns CLIContext.
 
@@ -88,8 +100,9 @@ def build_context(args, expected_owner, require_owner_match=True, target=None):
     """
     # Load config
     try:
-        config_path = args.config or None  # "" (from --no-config) → defaults only
-        config = ConfigManager(config_path=config_path, require_exists=config_path is not None)
+        # "" (from --no-config) loads no file; None looks for one.
+        config = ConfigManager(config_path=args.config, require_exists=bool(args.config))
+        reject_invalid_values(config)
     except ConfigError as e:
         error(str(e))
         sys.exit(1)
@@ -185,7 +198,7 @@ def add_common_args(parser, *, json_flag=True, json_help=None, global_defaults=F
     parser.add_argument(
         "--config",
         metavar="PATH",
-        help="Config file to use (default: discovered from XDG dirs or the current directory)",
+        help="Config file to use (default: ./gh-safe-repo.ini, then the XDG config directory)",
         **default,
     )
     parser.add_argument(

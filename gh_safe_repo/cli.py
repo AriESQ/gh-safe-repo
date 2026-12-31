@@ -8,13 +8,14 @@ Usage:
     gh-safe-repo audit <owner/repo>                   [--json]
     gh-safe-repo fix   <owner/repo>                   [--dry-run] [--yes] [--json] [--migrate-branch-protection]
     gh-safe-repo scan  [path]                         [--json]
+    gh-safe-repo config                               [--diff] [--json]
 """
 
 import argparse
 import sys
 
 from . import __version__
-from .commands import audit, copy, create, fix, push, scan
+from .commands import audit, config, copy, create, fix, push, scan
 from .commands._common import add_common_args
 from .completion import SHELLS, generate
 
@@ -59,12 +60,18 @@ class _CompletionAction(argparse.Action):
 
 
 def build_parser():
-    """Build the top-level parser with its six subcommands."""
+    """Build the top-level parser with its seven subcommands."""
     h, r = _heading_style()
     parser = argparse.ArgumentParser(
         prog="gh-safe-repo",
         description=f"""\
 gh-safe-repo {__version__} — Manage safe defaults for GitHub repositories.
+
+{h}config file{r} (optional; without one the built-in safe defaults apply):
+  Read from --config PATH, or else the first of these that exists:
+    ./gh-safe-repo.ini
+    $XDG_CONFIG_HOME/gh-safe-repo/gh-safe-repo.ini   (~/.config if unset)
+  Only one file is read. --no-config reads none.
 
 {h}new repo{r} (all take --public, --dry-run, --yes, --json):
   new    <owner/repo>                   Create an empty repo with safe defaults
@@ -76,7 +83,10 @@ gh-safe-repo {__version__} — Manage safe defaults for GitHub repositories.
   fix    <owner/repo>                   Apply safe defaults (--dry-run, --yes, --json)
 
 {h}local code:{r}
-  scan   [path]                         Scan a directory for secrets (no GitHub calls)""",
+  scan   [path]                         Scan a directory for secrets (no GitHub calls)
+
+{h}settings:{r}
+  config                                Show the settings in effect (--diff, --json)""",
         epilog=f"""\
 {h}examples:{r}
   gh-safe-repo new alice/app --public
@@ -86,6 +96,7 @@ gh-safe-repo {__version__} — Manage safe defaults for GitHub repositories.
   gh-safe-repo fix alice/app --yes
   gh-safe-repo scan
   gh-safe-repo --no-config new alice/app --dry-run
+  gh-safe-repo config --diff
 """,
         formatter_class=argparse.RawDescriptionHelpFormatter,
         usage="gh-safe-repo [--config PATH | --no-config] [--debug] <command> [options]",
@@ -109,7 +120,7 @@ gh-safe-repo {__version__} — Manage safe defaults for GitHub repositories.
 
     subparsers = parser.add_subparsers(dest="command", title="commands", metavar="")
 
-    for cmd_module in (create, push, copy, audit, fix, scan):
+    for cmd_module in (create, push, copy, audit, fix, scan, config):
         sub = subparsers.add_parser(
             cmd_module.NAME,
             help=cmd_module.HELP,

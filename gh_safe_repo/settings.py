@@ -71,6 +71,8 @@ class Setting:
     name_note: str | None = None
     # (name in the same section, value it needs) for this setting to have effect.
     depends_on: tuple | None = None
+    # Values a tool setting accepts. Repo settings with a fixed set use ``stricter``.
+    choices: tuple | None = None
 
 
 def _repo(name, default=None, github_default=None, endpoint="repo"):
@@ -113,9 +115,9 @@ def _branch(name, default, github_default, tier, *, rulesets=None, classic=None,
     )
 
 
-def _tool(section, name, default=None):
+def _tool(section, name, default=None, **kw):
     """A setting for how the tool runs. Never repo state, never enforced."""
-    return Setting(section, name, default=default)
+    return Setting(section, name, default=default, **kw)
 
 
 _SELECTED_ONLY = ("allowed_actions", "selected")
@@ -365,7 +367,9 @@ SETTINGS = (
     _tool("pre_flight_scan", "scan_for_emails", "true"),
     _tool("pre_flight_scan", "scan_for_todos", "true"),
     _tool("pre_flight_scan", "max_file_size_mb", "100"),
-    _tool("pre_flight_scan", "trufflehog_mode", "auto"),
+    _tool(
+        "pre_flight_scan", "trufflehog_mode", "auto", choices=("auto", "native", "docker", "off")
+    ),
     _tool("pre_flight_scan", "banned_strings", ""),
     _tool("pre_flight_scan", "scan_email_history", "true"),
     _tool("pre_flight_scan", "exclude_emails", ""),
@@ -373,7 +377,7 @@ SETTINGS = (
     _tool("pre_flight_scan", "scan_exclude_paths", ""),
     # Legacy key, replaced by trufflehog_mode and still read.
     _tool("pre_flight_scan", "use_trufflehog"),
-    _tool("git_transport", "mode", "auto"),
+    _tool("git_transport", "mode", "auto", choices=("auto", "user_creds", "token")),
 )
 
 

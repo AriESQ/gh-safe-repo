@@ -406,6 +406,33 @@ gh-safe-repo scan ./src && git push # exit 1 on critical findings
 
 Local only. Nothing is sent to GitHub. See [Pre-flight scanner](#pre-flight-scanner).
 
+### Show the settings in effect
+
+```bash
+gh-safe-repo config          # every setting, and which file was loaded
+gh-safe-repo config --diff   # only values that differ from the defaults
+```
+
+`config` is offline: it reads the config file and nothing else. The output is
+itself a config file. Keys your file writes are uncommented and the rest are
+commented out, so saving it enforces nothing new:
+
+```bash
+gh-safe-repo config > gh-safe-repo.ini.new
+```
+
+With `--diff`, a key your file writes with its default value is not listed,
+so do not use that output to replace your file.
+
+It also checks the file. Unknown sections and keys are warnings (exit `0`). A
+value that cannot be used, such as `sha_pinning_required = ture`, or a file
+that cannot be parsed, is an error (exit `1`). Every other command that reads
+the file stops on the same errors, before doing anything. `--json` gives `file`,
+`lookup`, `errors`, `warnings` and `settings` (`section`, `key`, `value`,
+`default`, `from_file`).
+
+To see what would change on a repo, use `audit` or `fix --dry-run`.
+
 ## CLI reference
 
 ```
@@ -418,11 +445,13 @@ copy   <src-owner/repo> <owner/repo>  [--public] [--dry-run] [--yes] [--json]
 audit  <owner/repo>                   [--all] [--json]
 fix    <owner/repo>                   [--all] [--dry-run] [--yes] [--json] [--migrate-branch-protection]
 scan   [path]                         [--json]
+config                                [--diff] [--json]
 ```
 
 Two rules cover the options. Every command that creates a repo takes
 `--public`. Every command that changes GitHub takes `--dry-run`, `--yes` and
-`--json`; `audit` and `scan` are read-only and take only `--json`. The two
+`--json`; `audit` and `scan` are read-only and take only `--json`, and
+`config` takes `--diff` and `--json`. The two
 existing-repo commands, `audit` and `fix`, share `--all`. The one
 command-specific flag is `fix --migrate-branch-protection`.
 
@@ -1112,7 +1141,8 @@ is:
 2. `./gh-safe-repo.ini`
 3. `$XDG_CONFIG_HOME/gh-safe-repo/gh-safe-repo.ini` (`~/.config` when unset)
 
-`--no-config` skips the lookup and uses built-in defaults only.
+Only the first file found is read. `--no-config` skips the lookup and uses
+built-in defaults only. `gh-safe-repo config` shows which file was loaded.
 
 A section or key in the file that the tool does not read (a typo, a renamed
 option, or one from a newer release) is reported on stderr and ignored:

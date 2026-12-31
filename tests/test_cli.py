@@ -3717,3 +3717,27 @@ class TestScanRepoWithoutCommits:
         (tmp_path / "main.py").write_text("print('hello')")
         _, _, err = self._scan(tmp_path, capsys)
         assert "no commits" not in err
+
+
+@pytest.mark.parametrize("command", ["scan", "audit"])
+def test_no_config_ignores_a_config_file_that_is_there(command, tmp_path, monkeypatch):
+    """It used to fall through to the file lookup and load it anyway."""
+    (tmp_path / "gh-safe-repo.ini").write_text("[repo]\nhas_wiki = true\n")
+    monkeypatch.chdir(tmp_path)
+    loaded = []
+
+    class Spy(ConfigManager):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **kwargs)
+            loaded.append(self.config_source)
+            raise SystemExit(0)
+
+    target = "." if command == "scan" else "alice/app"
+    modules = ("commands.scan", "commands._common")
+    for module in modules:
+        monkeypatch.setattr(f"gh_safe_repo.{module}.ConfigManager", Spy)
+    monkeypatch.setattr("sys.argv", ["gh-safe-repo", "--no-config", command, target])
+    monkeypatch.setattr("gh_safe_repo.commands._common.GitHubClient", MagicMock())
+    with pytest.raises(SystemExit):
+        main()
+    assert loaded == ["built-in defaults"]

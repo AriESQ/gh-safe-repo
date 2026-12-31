@@ -18,6 +18,7 @@ from ._common import (
     error,
     format_findings_json,
     info,
+    reject_invalid_values,
     resolve_config_arg,
     warn,
 )
@@ -46,14 +47,15 @@ def run(args):
         sys.exit(2)
 
     try:
-        config_path = resolve_config_arg(args) or None  # "" → defaults only
-        config = ConfigManager(config_path=config_path, require_exists=config_path is not None)
+        config_path = resolve_config_arg(args)  # "" → defaults only
+        config = ConfigManager(config_path=config_path, require_exists=bool(config_path))
     except ConfigError as e:
         error(str(e))
         sys.exit(1)
 
     for entry in config.unknown_entries:
         warn(entry)
+    reject_invalid_values(config)
 
     if args.debug:
         print(f"[debug] config: {config.config_source}", file=sys.stderr)

@@ -1532,3 +1532,16 @@ Creation has no repository state to compare against, so `ActionsPlugin` writes
 every configured Actions setting instead of trusting the recorded defaults.
 Organization repositories inherit the organization's settings, so for `fix` and
 `audit` no fixed default is right for every repository.
+
+
+## Disabling and re-enabling Actions (#189)
+
+Probed on 2026-12-29 on an ordinary public repository: disabling through the API
+and re-enabling in the web UI kept `patterns_allowed`, and reset
+`github_owned_allowed`, `verified_allowed` and `sha_pinning_required` to false.
+While disabled, `GET actions/permissions` returns only `{"enabled": false}` and
+`selected-actions` answers 409. Forks are a separate case: see #186.
+
+Because the policy of a disabled repository cannot be read, `fix` enabling one
+writes every configured value, and reads the stored patterns after enabling so
+that `!` block patterns survive.

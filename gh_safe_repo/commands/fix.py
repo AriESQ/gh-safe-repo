@@ -14,7 +14,7 @@ from ..config_manager import (
 from ..diff import ChangeType, Plan
 from ..display import safe_display
 from ..errors import APIError, SafeRepoError
-from ..plugins.actions import ActionsPlugin
+from ..plugins.actions import DISABLED_REASON, POLICY_SETTINGS, ActionsPlugin
 from ..plugins.branch_protection import BranchProtectionPlugin
 from ..plugins.releases import ReleasesPlugin
 from ..plugins.repository import RepositoryPlugin
@@ -103,7 +103,8 @@ def apply_merge_policy(plan, config, all_=False):
         security tier, theirs stricter      → PRESERVE
         security tier, otherwise            → UPDATE
       except when the user's INI file declares the section: explicit config
-      wins, the row stays UPDATE.
+      wins, the row stays UPDATE. For Actions ``enabled`` the file has to set
+      the key itself; while Actions stays disabled its policy rows are SKIP.
 
     ``weakened`` is set on a security-tier UPDATE whose current value is
     weaker than the *base* (someone relaxed a control below GitHub's
@@ -143,7 +144,11 @@ def apply_merge_policy(plan, config, all_=False):
             continue
         section = c.category.value
         weaker = c.tier == SECURITY and is_stricter(section, c.key, base, c.old)
-        if config.is_declared(section):
+        declared = config.is_declared(section)
+        if (section, c.key) == ("actions", "enabled"):
+            # A section header alone never switches Actions back on (#189).
+            declared = config.is_written(section, c.key)
+        if declared:
             resolved.append(replace(c, weakened=weaker))
         elif c.tier == PREFERENCE:
             resolved.append(replace(c, type=ChangeType.PRESERVE, reason="changed from default"))
@@ -157,8 +162,16 @@ def apply_merge_policy(plan, config, all_=False):
     preserved = {
         (c.category.value, c.key): c.old for c in resolved if c.type == ChangeType.PRESERVE
     }
+    stays_disabled = ("actions", "enabled") in preserved
     out = Plan()
     for c in resolved:
+        if (
+            stays_disabled
+            and c.category.value == "actions"
+            and c.key in POLICY_SETTINGS
+            and c.type in (ChangeType.ADD, ChangeType.UPDATE)
+        ):
+            c = replace(c, type=ChangeType.SKIP, old=None, new=None, reason=DISABLED_REASON)
         dep = DEPENDENT_SETTINGS.get((c.category.value, c.key))
         if dep and c.type == ChangeType.UPDATE:
             parent_key, needs = dep
@@ -353,12 +366,17 @@ def run(args, audit=False):
         )
     )
     if preserved and not args.all:
+        # A section header is not enough for Actions "enabled" (#189).
+        how = "declare the section in your config"
+        if any(
+            (c.category.value, c.key) == ("actions", "enabled") for c in full_plan.preserved_changes
+        ):
+            how += " (for Actions, set enabled = true)"
         _info(
             _c(
                 _DIM,
                 "PRESERVE rows were changed from GitHub's default by a person and are "
-                "left alone; declare the section in your config, or pass --all, to "
-                "enforce them.",
+                f"left alone; {how}, or pass --all, to enforce them.",
             )
         )
 

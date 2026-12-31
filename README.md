@@ -149,6 +149,7 @@ Type    Category           Setting                           Value / Note
 ------  -----------------  --------------------------------  ----------------------------------------------------------------
 ADD     repo               repository                        AriESQ/demo-repo
 DELETE  file               readme                            README.md
+ADD     actions            enabled                           True
 UPDATE  actions            allowed_actions                   'all' → 'selected'
 ADD     actions            github_owned_allowed              True
 UPDATE  actions            verified_allowed                  False → True
@@ -166,7 +167,7 @@ SKIP    security           secret_scanning_push_protection   Requires a public r
 SKIP    tag_protection     tag_protection                    Tag protection rulesets require a public repo or paid GitHub plan
 ADD     releases           immutable_releases                True
 
-10 change(s) to apply, 8 skipped
+11 change(s) to apply, 8 skipped
 
 Dry run — no changes made.
 ```
@@ -314,11 +315,17 @@ is `selected`, so when the parent is preserved at `local_only` or `all` they
 are reported as `SKIP` (`Not applicable while allowed_actions is
 'local_only' (preserved)`) rather than as drift.
 
-If GitHub Actions is disabled for the repo, nothing runs, which is stricter
-than any Actions policy. `allowed_actions` and `sha_pinning_required` are
-then reported as `SKIP` (`GitHub Actions is disabled for this repository`),
-because writing either one would switch Actions back on. Workflow
-permissions and fork PR approval are still checked.
+**Turning Actions on or off.** `[actions] enabled` is applied by every command.
+
+- A repo with Actions disabled is stricter than any policy, so `fix` leaves it
+  disabled (`PRESERVE`). Only `enabled = true` written in your config file, or
+  `--all`, turns it back on. A bare `[actions]` header does not.
+- While Actions stays disabled, the policy settings (`allowed_actions`, the
+  settings under it and `sha_pinning_required`) are `SKIP`. Workflow
+  permissions and fork PR approval are still checked.
+- `enabled = false` disables Actions, with a warning. Turning it back on later
+  keeps the allow and block patterns, but resets "Allow actions created by
+  GitHub", "Allow actions by Marketplace verified creators" and SHA pinning.
 
 A ruleset counts as protection only when its enforcement is `active`. If the
 gh-safe-repo branch or tag ruleset has been set to `disabled` (or
@@ -376,7 +383,8 @@ Two ways to enforce a `PRESERVE` row:
   file, even an empty one, means "I want these enforced": every `[repo]`
   setting is then applied regardless of what someone changed. Only sections
   present in the file count; values that fell through from the built-in
-  defaults do not.
+  defaults do not. Actions `enabled` is the exception: a section header is not
+  enough, so write `enabled = true`.
 - **`--all`.** Treat every difference as a change, on `audit` and `fix`
   alike. This is "apply my whole config", not a factory reset.
 
@@ -549,7 +557,7 @@ prompts and the banner go to stderr.
 ```
 
 `warnings` is always present (often `[]`) and never changes what is applied
-or the exit code. `kind` is one of `allow_pattern_removed` (`pattern`),
+or the exit code. `kind` is one of `allow_pattern_removed` (`pattern`), `actions_disabled`,
 `actions_blocked` and `actions_unknown` (`branch`, `source`,
 `workflows_scanned`, `actions[]`: `uses`, `kind` = `action` /
 `reusable_workflow` / `docker`, `workflow`, `file` (differs from `workflow`

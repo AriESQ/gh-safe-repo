@@ -282,6 +282,12 @@ class TestPatternWarnings:
             "removes block pattern !x/y",
         )
 
+    def test_disabling_actions_warns_what_it_resets(self):
+        p = plan_of(update("enabled", True, False))
+        [w] = au.pattern_warnings(p)
+        assert w.kind == "actions_disabled"
+        assert "SHA pinning" in w.message
+
     def test_preserved_row_is_not_a_removal(self):
         p = plan_of(update("patterns_allowed", ["x/y"], [], ChangeType.PRESERVE))
         assert au.pattern_warnings(p) == []

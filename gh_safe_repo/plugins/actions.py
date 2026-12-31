@@ -9,6 +9,7 @@ Four API calls:
 """
 
 from ..diff import Change, ChangeCategory, ChangeType, Plan
+from ..config_manager import split_patterns
 from ..errors import APIError
 from ..settings import github_defaults
 from .base import BasePlugin
@@ -43,6 +44,18 @@ def _parse_patterns(value):
     if not value or not str(value).strip():
         return []
     return sorted(p.strip() for p in str(value).split(",") if p.strip())
+
+
+DISABLED_REASON = "GitHub Actions is disabled for this repository"
+
+# Settings that only exist while Actions is enabled.
+POLICY_SETTINGS = (
+    "allowed_actions",
+    "github_owned_allowed",
+    "verified_allowed",
+    "patterns_allowed",
+    "sha_pinning_required",
+)
 
 
 class ActionsPlugin(BasePlugin):
@@ -108,22 +121,39 @@ class ActionsPlugin(BasePlugin):
         baseline = current_state if current_state is not None else GITHUB_DEFAULTS
         is_audit = current_state is not None
 
-        # With Actions disabled no workflow runs, which is stricter than any
-        # policy. PUT actions/permissions requires "enabled", so changing the
-        # policy would switch Actions back on: leave it alone (#94).
-        if is_audit and baseline.get("enabled") is False:
+        # --- enabled ---
+        desired_enabled = _parse_bool(settings.get("enabled", GITHUB_DEFAULTS["enabled"]))
+        current_enabled = baseline.get("enabled") is not False
+        self._compare(plan, "enabled", current_enabled, desired_enabled, is_audit)
+
+        # With Actions disabled no policy applies. PUT actions/permissions with
+        # a policy needs "enabled", and selected-actions answers 409 (#94).
+        if not desired_enabled:
             for key in ("allowed_actions", "sha_pinning_required"):
                 plan.add(
                     Change(
                         type=ChangeType.SKIP,
                         category=ChangeCategory.ACTIONS,
                         key=key,
-                        reason="GitHub Actions is disabled for this repository",
+                        reason=DISABLED_REASON,
                     )
                 )
             self._plan_workflow_and_fork(plan, settings, baseline, is_audit)
             return plan
 
+        # A disabled repo's policy cannot be read, so when enabling it every
+        # configured value is written, as for a new repo. apply_merge_policy
+        # skips these rows if it keeps the repo disabled.
+        if current_enabled:
+            self._plan_policy(plan, settings, baseline, is_audit)
+        else:
+            self._plan_policy(plan, settings, {**GITHUB_DEFAULTS, **settings}, False)
+
+        self._plan_workflow_and_fork(plan, settings, baseline, is_audit)
+        return plan
+
+    def _plan_policy(self, plan, settings, baseline, is_audit):
+        """Plan which actions may run."""
         # --- allowed_actions ---
         desired_allowed = settings.get("allowed_actions", GITHUB_DEFAULTS["allowed_actions"])
         current_allowed = baseline.get("allowed_actions", GITHUB_DEFAULTS["allowed_actions"])
@@ -151,9 +181,6 @@ class ActionsPlugin(BasePlugin):
         self._compare(
             plan, "sha_pinning_required", current_sha_pinning, desired_sha_pinning, is_audit
         )
-
-        self._plan_workflow_and_fork(plan, settings, baseline, is_audit)
-        return plan
 
     def _compare(self, plan, key, current, desired, is_audit):
         """Plan one setting against ``current``.
@@ -286,10 +313,14 @@ class ActionsPlugin(BasePlugin):
         workflow_body = {}
         selected_body = {}
         fork_policy = None
+        enabling = False
         for change in plan.actionable_changes:
             if change.category != ChangeCategory.ACTIONS:
                 continue
-            if change.key == "allowed_actions":
+            if change.key == "enabled":
+                perms_body["enabled"] = change.new
+                enabling = change.type == ChangeType.UPDATE and change.new is True
+            elif change.key == "allowed_actions":
                 perms_body["allowed_actions"] = change.new
             elif change.key == "sha_pinning_required":
                 perms_body["sha_pinning_required"] = change.new
@@ -306,16 +337,22 @@ class ActionsPlugin(BasePlugin):
             elif change.key == "fork_pr_approval_policy":
                 fork_policy = change.new
 
-        if perms_body:
-            # enabled is required in the body for this endpoint
-            perms_body["enabled"] = True
-            path = self.client.repo_path(self.owner, self.repo, "actions/permissions")
-            self.client.call_json("PUT", path, perms_body)
+        disabling = perms_body.get("enabled") is False
+        if perms_body and not disabling:
+            self._put_permissions(perms_body)
 
         if selected_body:
             path = self.client.repo_path(
                 self.owner, self.repo, "actions/permissions/selected-actions"
             )
+            if enabling and "patterns_allowed" in selected_body:
+                # The repo's "!" block patterns could not be read while Actions
+                # was disabled; keep them (#212).
+                stored = self.client.get_json(path).get("patterns_allowed") or []
+                _, blocks = split_patterns(stored)
+                selected_body["patterns_allowed"] = sorted(
+                    set(selected_body["patterns_allowed"]) | blocks
+                )
             self.client.call_json("PUT", path, selected_body)
 
         if workflow_body:
@@ -327,3 +364,12 @@ class ActionsPlugin(BasePlugin):
                 self.owner, self.repo, "actions/permissions/fork-pr-contributor-approval"
             )
             self.client.call_json("PUT", path, {"approval_policy": fork_policy})
+
+        if disabling:
+            self._put_permissions(perms_body)
+
+    def _put_permissions(self, body):
+        # "enabled" is required in the body for this endpoint
+        body.setdefault("enabled", True)
+        path = self.client.repo_path(self.owner, self.repo, "actions/permissions")
+        self.client.call_json("PUT", path, body)

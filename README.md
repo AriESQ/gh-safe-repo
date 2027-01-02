@@ -1403,7 +1403,7 @@ gh-safe-repo/
 │   └── plugins/              # One plugin per settings category
 ├── completions/              # Generated bash, zsh, fish completion (tools/gen-completions.sh)
 ├── skills/gh-safe-repo/      # Agent-facing SKILL.md
-├── tools/                    # trufflehog wrapper, history scrubbing, API drift tracker, completion regeneration
+├── tools/                    # trufflehog wrapper, history scrubbing, API drift tracker, completion regeneration, releasing
 ├── gh-safe-repo.ini.example  # Annotated example config
 └── tests/                    # See tests/README.md
 ```
@@ -1436,16 +1436,20 @@ signature; CI publishes the GitHub Release.
    Preview the release notes with
    `uv run tools/release_notes.py vX.Y.Z --repo AriESQ/gh-safe-repo`; it
    runs the same checks as CI.
-2. Open the release PR and merge it.
-3. Pull `master`, check `HEAD` is the merge commit, then tag it and push the
-   tag:
+2. Open the release PR.
+3. Run the release script with the PR number and the version:
 
    ```bash
-   git tag -a vX.Y.Z -m vX.Y.Z      # annotated; signed when tag.gpgsign is on
-   git push origin vX.Y.Z
+   tools/release.sh PR X.Y.Z      # --admin skips the required review
    ```
 
-4. The `Release` workflow (`.github/workflows/release.yml`) does the rest:
+   It waits for the PR's checks, merges it, tags the merge commit (annotated;
+   signed when `tag.gpgsign` is on), pushes the tag, waits for the `Release`
+   workflow and checks the published release. Last, it moves the `stable`
+   branch to the release. If it stops partway, fix the cause and run it again;
+   finished steps are skipped.
+
+4. The `Release` workflow (`.github/workflows/release.yml`) builds and publishes:
 
    - **check** (read-only): the tag is annotated (warns if GitHub cannot
      verify its signature), points at a commit on `master`, and matches the
@@ -1465,16 +1469,10 @@ signature; CI publishes the GitHub Release.
    move a tag that already has a published release (GitHub refuses, and the
    tag name cannot be reused).
 
-5. Once the release is published, move the `stable` branch to it. The README's
-   install command and `uv tool upgrade` follow that branch, so users don't get
-   the release until this is done:
-
-   ```bash
-   git push origin 'vX.Y.Z^{commit}:refs/heads/stable'
-   ```
-
-   Never force it: a rejected push means the tag does not build on the release
-   `stable` points to. Skip this step for a release that is not marked Latest.
+5. The README's install command and `uv tool upgrade` follow `stable`, so users
+   get the release only once the script has moved it. It is skipped for a
+   release that is not marked Latest. Never force-push `stable`: a rejected
+   push means the tag does not build on the release it points to.
 
 Because assets are passed to `gh release create`, gh creates the release as a
 draft, uploads the files, and only then publishes it, which is the order

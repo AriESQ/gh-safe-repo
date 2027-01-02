@@ -159,9 +159,9 @@ Plan for YOUR_USERNAME/gsr-test-private-01:
   SKIP    SECURITY          ...                              ...
 ```
 
-> **Note on SECURITY rows:** On a free plan, private repos show SKIP for `dependabot_alerts` and `secret_scanning` with a reason like "Requires paid GitHub plan for private repositories". On a paid plan, both show ADD.
+> **Note on SECURITY rows:** Private repos show ADD for `dependabot_alerts` and `dependabot_security_updates`, and SKIP for the other security rows.
 >
-> **Note on BRANCH_PROTECTION:** On a free plan, private repos show SKIP for branch protection. On a paid plan, ADD rows appear.
+> **Note on BRANCH_PROTECTION:** Private repos show SKIP for branch protection. Expect this on a paid plan too: the default `gh` login does not reveal the plan (#132).
 
 Type `y` at the prompt.
 
@@ -180,7 +180,6 @@ Type `y` at the prompt.
 **Verify on GitHub:**
 - Go to `https://github.com/YOUR_USERNAME/gsr-test-private-01`
 - Settings → General: confirm Wiki disabled, Projects disabled, Squash merge ON, Merge commits OFF
-- Settings → Branches (paid plan): confirm branch protection rule exists on `main`
 - Settings → Actions → General: confirm "Allow <owner>, and select non-<owner>, actions and reusable workflows" is selected with "Allow actions created by GitHub" and "Allow actions by Marketplace verified creators" checked, "Read repository contents and packages permissions" selected, and "Require actions to be pinned to a full-length commit SHA" is checked
 
 ### 1.2 Attempt to create the same repo again
@@ -405,7 +404,6 @@ gh-safe-repo fix YOUR_USERNAME/gsr-test-fix-target-01
 - `has_wiki`: true → false
 - `has_projects`: true → false
 - `sha_pinning_required`: false → true
-- (Plus branch protection ADD if paid plan)
 
 ```
 Apply N changes to YOUR_USERNAME/gsr-test-fix-target-01? [y/N]:
@@ -805,7 +803,7 @@ gh-safe-repo new YOUR_USERNAME/gsr-test-config-01 --config /tmp/gsr-config-test/
 
 **Expected plan differences vs. defaults:**
 - `has_issues` shows ADD false (or UPDATE true → false in fix mode)
-- `has_wiki` shows SKIP (desired=true matches GitHub default=true, no change needed)
+- `has_wiki` shows SKIP (desired=true matches GitHub default=true, no change needed). On a free private repo GitHub turns the wiki off and ignores `has_wiki = true`
 - `required_approving_review_count` shows 2 instead of 1 in branch protection
 
 ### 9.2 Config file that doesn't exist
@@ -824,7 +822,7 @@ These tests verify the tool correctly detects GitHub plan level and gates featur
 
 > **Note:** `sha_pinning_required` is **not** plan-gated or visibility-gated. It appears as an ADD in every create plan.
 
-### 10.1 Free plan — private repo skips branch protection and security
+### 10.1 Free plan — private repo gets Dependabot only
 
 (Only relevant if you are on a free GitHub plan.)
 
@@ -832,8 +830,9 @@ These tests verify the tool correctly detects GitHub plan level and gates featur
 gh-safe-repo new YOUR_USERNAME/gsr-test-free-plan-private --dry-run
 ```
 
-**Expected plan:** BRANCH_PROTECTION and SECURITY rows show SKIP with reason text like:
-- "Requires paid GitHub plan for private repositories"
+**Expected plan:** SECURITY `dependabot_alerts` and `dependabot_security_updates` show ADD. The other SECURITY rows and BRANCH_PROTECTION show SKIP, with reasons like:
+- "Private repos need an organization with GitHub Secret Protection"
+- "Branch protection requires a public repo or paid GitHub plan"
 
 ### 10.2 Free plan — public repo gets branch protection and Dependabot
 
@@ -1129,5 +1128,5 @@ The manual test sections map naturally to E2E test cases. Key considerations:
 - **Two scanner configurations.** Test with trufflehog available and with
   `trufflehog_mode = off` to cover both the trufflehog and regex paths.
 - **Free vs. paid plan gating.** Most testers will be on free plans. Tests
-  should assert that free+private repos show SKIP for gated features, and
+  should assert that free+private repos show SKIP for gated features (not Dependabot), and
   free+public repos show ADD/UPDATE.

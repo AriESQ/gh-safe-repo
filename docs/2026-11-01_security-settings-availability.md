@@ -48,7 +48,8 @@ The org column assumes no organization security configuration manages the
 repo. Section 7 covers orgs on Free, and how org configurations and policies
 can override every cell above.
 
-**What `plugins/security.py` does today (v0.11.1), compared with the matrix:**
+**What `plugins/security.py` did in v0.11.1, compared with the matrix** (fixed
+2027-01-02, #131: one rule per setting):
 
 | Setting | Private + Free (`is_paid_plan` False) | Private + paid (`is_paid_plan` True) |
 |---|---|---|
@@ -327,6 +328,22 @@ on. Don't follow the hint.
   `AriESQ/gh-safe-repo-probe2-2026-11-01` deleted (2026-11-01). #131's live
   check will need a new scratch private repo.
 - [ ] Every organization row in section 7. No org account has been probed.
+
+### Added 2027-01-02
+
+From live checks on free private repos on 2026-12-30 and 2026-12-31 (#206),
+and a newer copy of GitHub's docs (`4810584fb4`, 2026-12-23):
+
+| Item | Result |
+|---|---|
+| Dependabot alerts, security updates | 204 and read back on, as in section 2; real alerts arrived |
+| Dependency graph, repo created private | SBOM 404 with alerts off; listed the dependencies after the alerts `PUT` |
+| Dependency graph, public repos | the docs now say "Not enabled by default" (`dependency-graph.md`), not "on by default" as quoted in 2.3. Not checked live |
+| `patterns_allowed` | enforced on a private repo, although the spec says "only applies to public repositories" |
+| `has_wiki: true` | accepted and ignored; reads back `false`. The docs limit private wikis to paid plans (`wikis.md`) |
+| Push protection | 200 and ignored again |
+| Fork PR approval policy | 422 "not allowed for private repositories" |
+| Rulesets on Pro | the API says "Upgrade to GitHub Pro"; the web UI says a GitHub Team organization is needed. The docs agree with the API. Not tested |
 
 ---
 

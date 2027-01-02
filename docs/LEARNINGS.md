@@ -931,8 +931,9 @@ endpoints we call. Codegen and ini sync were dropped. The tracker is
 `tools/api_drift/` (catalog + stdlib script + weekly workflow); usage is in
 `tools/README.md`.
 
-**Check the `2022-11-28` file, not the undated one.** `gh api` sends no
-`X-GitHub-Api-Version`, so GitHub answers as its default, `2022-11-28`. The
+**Check the `2022-11-28` file, not the undated one.** `gh` sends
+`X-GitHub-Api-Version: 2022-11-28` with every request
+(`cli/api/http_client.go`), and the tool does not override it. The
 undated `api.github.com.json` tracks the newest version, and so does
 `docs/api.github.com.json` (the February copy used for endpoint research).
 Diffing the catalog against the February copy shows `PATCH /repos` gaining
@@ -965,9 +966,11 @@ evidence:**
 - `PATCH rulesets/{id}` is not in the spec at all, and GitHub answers `404`,
   not `405`, so it looks like "ruleset missing".
 - The `patterns_allowed` description says the setting "only applies to
-  public repositories". Not verified: the whitelist probe (#111) ran on
-  public repos only, and the #62 private field repo got its action through
-  `verified_allowed`, so it says nothing either way.
+  public repositories". Live, it is enforced on a private repo too
+  (2026-12-31, free plan, #206): with one allow pattern and verified
+  creators off, the matching action ran and the unmatched one was blocked
+  ("is not allowed ... or match the pattern"). The tool is right to set it
+  on private repos.
 
 Several items people call "inconsistencies" are spec-consistent: the
 toggle GETs' `204` vs `200` split is documented exactly; `enabled` is
@@ -997,7 +1000,7 @@ them ("available for organization-owned and user-owned repositories"; "All
 repositories on GitHub"). `SecurityPlugin.plan()` SKIPs both on free+private
 with "Requires a public repo or paid GitHub plan", a premise carried over
 from Phase 4 (2026-02-22) that the 2026-03-02 research note already
-contradicted.
+contradicted. Fixed 2027-01-02 (#131): each security setting now has its own rule.
 
 **The dependency graph is switched by Dependabot alerts, nothing else.**
 `security_and_analysis` has no `dependency_graph` property in the spec, and

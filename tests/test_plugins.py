@@ -693,25 +693,79 @@ class TestBranchProtectionPlugin:
 
 
 class TestSecurityPlugin:
-    # --- Private repo (default) — all changes should be SKIP ---
+    # --- What each kind of repo gets (#131) ---
 
-    def test_plan_private_repo_emits_skips(self):
+    DEPENDABOT = {"dependabot_alerts", "dependabot_security_updates"}
+    SCANNING = {"secret_scanning", "secret_scanning_push_protection"}
+    PVR = {"private_vulnerability_reporting"}
+
+    @pytest.mark.parametrize(
+        "kw, expected",
+        [
+            ({"is_public": True}, DEPENDABOT | PVR | {"secret_scanning_push_protection"}),
+            ({}, DEPENDABOT),
+            ({"is_paid_plan": True}, DEPENDABOT),
+            ({"is_org_owned": True}, DEPENDABOT),
+            ({"is_org_owned": True, "is_paid_plan": True}, DEPENDABOT | SCANNING),
+        ],
+        ids=["public", "user-free", "user-paid", "org-free", "org-paid"],
+    )
+    def test_plan_matrix(self, kw, expected):
+        plan = SecurityPlugin(make_mock_client(), "alice", "my-repo", make_config(), **kw).plan()
+        rows = {c.key: c.type for c in plan.changes}
+        every = self.DEPENDABOT | self.SCANNING | self.PVR | {"dependency_graph"}
+        assert set(rows) == every
+        assert {k for k, v in rows.items() if v == ChangeType.ADD} == expected
+        assert all(rows[k] == ChangeType.SKIP for k in every - expected)
+
+    def test_private_skip_reasons(self):
+        plan = SecurityPlugin(make_mock_client(), "alice", "my-repo", make_config()).plan()
+        reasons = {c.key: c.reason for c in plan.changes if c.type == ChangeType.SKIP}
+        assert "Secret Protection" in reasons["secret_scanning"]
+        assert "Secret Protection" in reasons["secret_scanning_push_protection"]
+        assert "public" in reasons["private_vulnerability_reporting"]
+        assert reasons["dependency_graph"] == "Enabled with Dependabot alerts"
+
+    def test_apply_private_repo_enables_alerts_before_security_updates(self):
         client = make_mock_client()
         plugin = SecurityPlugin(client, "alice", "my-repo", make_config())
-        plan = plugin.plan()
-        assert all(c.type == ChangeType.SKIP for c in plan.changes)
-        # Should have skips for all security features
-        skip_keys = {c.key for c in plan.changes}
-        assert "dependabot_alerts" in skip_keys
-        assert "secret_scanning" in skip_keys
-        assert "dependabot_security_updates" in skip_keys
+        plugin.apply(plugin.plan())
+        assert [c.args for c in client.call_json.call_args_list] == [
+            ("PUT", "/repos/alice/my-repo/vulnerability-alerts"),
+            ("PUT", "/repos/alice/my-repo/automated-security-fixes"),
+        ]
 
-    def test_apply_private_repo_does_nothing(self):
-        client = make_mock_client()
-        plugin = SecurityPlugin(client, "alice", "my-repo", make_config())
-        plan = plugin.plan()
-        plugin.apply(plan)
-        client.call_json.assert_not_called()
+    def test_audit_private_repo_proposes_dependabot(self):
+        plugin = SecurityPlugin(make_mock_client(), "alice", "my-repo", make_config())
+        plan = plugin.plan(
+            {
+                "dependabot_alerts": False,
+                "dependabot_security_updates": False,
+                "private_vulnerability_reporting": False,
+                "secret_scanning": False,
+                "secret_scanning_push_protection": False,
+            }
+        )
+        updates = {c.key for c in plan.changes if c.type == ChangeType.UPDATE}
+        assert updates == self.DEPENDABOT
+
+    @pytest.mark.parametrize("is_public", [True, False])
+    def test_alerts_off_in_config_skips_what_needs_them(self, is_public):
+        config = make_config({("security", "dependabot_alerts"): "false"})
+        plugin = SecurityPlugin(make_mock_client(), "alice", "my-repo", config, is_public=is_public)
+        rows = {c.key: c for c in plugin.plan().changes}
+        assert "dependabot_alerts" not in rows
+        for key in ("dependabot_security_updates", "dependency_graph"):
+            assert rows[key].type == ChangeType.SKIP
+            assert rows[key].reason == "Needs Dependabot alerts, which are off"
+
+    def test_alerts_off_in_config_but_on_in_repo(self):
+        config = make_config({("security", "dependabot_alerts"): "false"})
+        plugin = SecurityPlugin(make_mock_client(), "alice", "my-repo", config)
+        plan = plugin.plan({"dependabot_alerts": True, "dependabot_security_updates": False})
+        rows = {c.key: c for c in plan.changes}
+        assert rows["dependabot_security_updates"].type == ChangeType.UPDATE
+        assert rows["dependency_graph"].reason == "Enabled with Dependabot alerts"
 
     # --- Public repo — should enable Dependabot ---
 
@@ -733,28 +787,6 @@ class TestSecurityPlugin:
         ss = next((c for c in skips if c.key == "secret_scanning"), None)
         assert ss is not None
         assert "automatic" in ss.reason.lower()
-
-    def test_plan_public_repo_dependency_graph_is_skip(self):
-        # Dependency graph is automatic for public repos
-        client = make_mock_client()
-        plugin = SecurityPlugin(client, "alice", "my-repo", make_config(), is_public=True)
-        plan = plugin.plan()
-        skips = [c for c in plan.changes if c.type == ChangeType.SKIP]
-        dg = next((c for c in skips if c.key == "dependency_graph"), None)
-        assert dg is not None
-        assert "automatic" in dg.reason.lower()
-
-    def test_plan_private_paid_repo_dependency_graph_is_skip_no_api(self):
-        # Dependency graph has no writable REST API for private repos
-        client = make_mock_client()
-        plugin = SecurityPlugin(
-            client, "alice", "my-repo", make_config(), is_public=False, is_paid_plan=True
-        )
-        plan = plugin.plan()
-        skips = [c for c in plan.changes if c.type == ChangeType.SKIP]
-        dg = next((c for c in skips if c.key == "dependency_graph"), None)
-        assert dg is not None
-        assert "no rest api" in dg.reason.lower()
 
     def test_apply_public_repo_enables_dependabot(self):
         client = make_mock_client()
@@ -863,7 +895,13 @@ class TestSecurityPlugin:
     def test_plan_private_paid_repo_has_secret_scanning_add(self):
         client = make_mock_client()
         plugin = SecurityPlugin(
-            client, "alice", "my-repo", make_config(), is_public=False, is_paid_plan=True
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=False,
+            is_paid_plan=True,
+            is_org_owned=True,
         )
         plan = plugin.plan()
         adds = [c for c in plan.changes if c.type == ChangeType.ADD]
@@ -874,7 +912,13 @@ class TestSecurityPlugin:
     def test_plan_private_paid_repo_has_all_new_features(self):
         client = make_mock_client()
         plugin = SecurityPlugin(
-            client, "alice", "my-repo", make_config(), is_public=False, is_paid_plan=True
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=False,
+            is_paid_plan=True,
+            is_org_owned=True,
         )
         plan = plugin.plan()
         adds = [c for c in plan.changes if c.type == ChangeType.ADD]
@@ -883,7 +927,7 @@ class TestSecurityPlugin:
         assert "secret_scanning_push_protection" in add_keys
         # private vulnerability reporting is public-only, even on paid plans
         assert "private_vulnerability_reporting" not in add_keys
-        # dependency_graph should be SKIP (no REST API)
+        # dependency_graph has no write of its own
         skips = [c for c in plan.changes if c.type == ChangeType.SKIP]
         assert any(c.key == "dependency_graph" for c in skips)
 
@@ -891,7 +935,13 @@ class TestSecurityPlugin:
         client = make_mock_client()
         client.call_json.return_value = {}
         plugin = SecurityPlugin(
-            client, "alice", "my-repo", make_config(), is_public=False, is_paid_plan=True
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=False,
+            is_paid_plan=True,
+            is_org_owned=True,
         )
         plan = plugin.plan()
         plugin.apply(plan)
@@ -1482,7 +1532,13 @@ class TestSecurityPluginAudit:
         client = make_mock_client()
         current_state = self._full_current_state(secret_scanning=False)
         plugin = SecurityPlugin(
-            client, "alice", "my-repo", make_config(), is_public=False, is_paid_plan=True
+            client,
+            "alice",
+            "my-repo",
+            make_config(),
+            is_public=False,
+            is_paid_plan=True,
+            is_org_owned=True,
         )
         plan = plugin.plan(current_state=current_state)
         updates = [c for c in plan.changes if c.type == ChangeType.UPDATE]

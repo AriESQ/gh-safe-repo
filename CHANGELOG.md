@@ -9,6 +9,8 @@ since the initial release.
 
 ## [Unreleased]
 
+## [0.17.0] - 2027-01-02
+
 ### Fixed
 - A config value that cannot be used now stops every command (exit 1). A
   misspelling such as `sha_pinning_required = ture` was silently read as
@@ -32,6 +34,10 @@ since the initial release.
 - `fix` no longer removes `!` block patterns from a repo's
   `patterns_allowed`, and `audit` no longer reports them as drift. `--all`
   still replaces the list, and now warns for each block pattern it removes (#212).
+- Docs name the Actions settings with the GitHub UI's own labels, and the
+  README's "GitHub default" column is corrected: a new personal-account repo has
+  a read-only token, cannot create or approve pull requests, and requires
+  approval for first-time contributors.
 
 ### Added
 - Install without a clone:
@@ -80,12 +86,6 @@ since the initial release.
   | `protected_branch` (config) | `protected_branches` |
 
   Plan row names are also the `key` values in `--json` output.
-
-### Fixed
-- Docs name the Actions settings with the GitHub UI's own labels, and the
-  README's "GitHub default" column is corrected: a new personal-account repo has
-  a read-only token, cannot create or approve pull requests, and requires
-  approval for first-time contributors.
 
 ## [0.16.3] - 2026-12-21
 

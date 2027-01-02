@@ -34,6 +34,11 @@ since the initial release.
   still replaces the list, and now warns for each block pattern it removes (#212).
 
 ### Added
+- Install without a clone:
+  `uv tool install git+https://github.com/AriESQ/gh-safe-repo@stable`, then
+  `uv tool upgrade gh-safe-repo` for later releases. `stable` is a new branch
+  that points to the latest release (#197).
+- The README's Install section covers the config file.
 - `gh-safe-repo config [--diff] [--json]`: shows the settings in effect, which
   file was loaded and where it looks, and checks values. Offline; its output
   can be saved as a config file (#202).

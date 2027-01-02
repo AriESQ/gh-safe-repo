@@ -20,7 +20,7 @@ your machine.
 ## Contents
 
 - [What you get](#what-you-get)
-- [Install](#install) — and [shell completion](#shell-completion)
+- [Install](#install) — and [shell completion](#shell-completion), [config file](#config-file)
 - [Quick start](#quick-start)
 - [Commands](#commands)
 - [CLI reference](#cli-reference)
@@ -70,7 +70,7 @@ Requirements:
 - Python 3.10+
 - [`gh` CLI](https://cli.github.com/) logged in (`gh auth login`), or
   `GITHUB_TOKEN` set in the environment
-- [`uv`](https://docs.astral.sh/uv/) to install from source
+- [`uv`](https://docs.astral.sh/uv/) and `git` to install
 - truffleHog v3 (optional) for the pre-flight scanner. It is found on `PATH`
   or run via podman/docker; without either, a regex scanner is used.
 
@@ -78,18 +78,23 @@ Pushing code with `push` or `copy` also needs your normal git
 credentials for GitHub. See [Pushing code](#pushing-code).
 
 ```bash
-git clone https://github.com/AriESQ/gh-safe-repo
-cd gh-safe-repo
-uv tool install .
+uv tool install git+https://github.com/AriESQ/gh-safe-repo@stable
 gh-safe-repo --help
 ```
 
-To run without installing:
+`stable` is a branch that always points to the latest release. To upgrade to
+a newer one:
 
 ```bash
-uv sync
-./gh-safe-repo new <owner/repo>
+uv tool upgrade gh-safe-repo
 ```
+
+To stay on one release, install its tag instead, e.g. `@v0.16.3`; `upgrade`
+then leaves it there. gh-safe-repo is not published on PyPI, so
+`uv tool install gh-safe-repo` does not install this project.
+
+`uv` does not set up shell completion; that is one more line, below. To run or
+install from a checkout, see [Development](#development).
 
 ### Shell completion
 
@@ -124,8 +129,8 @@ cp completions/_gh-safe-repo ~/.zsh/completions/_gh-safe-repo
 cp completions/gh-safe-repo.fish ~/.config/fish/completions/gh-safe-repo.fish
 ```
 
-Completion is registered for the `gh-safe-repo` command on `PATH` (as
-installed by `uv tool install`), not for `./gh-safe-repo`. `--completion`
+Completion is registered for the installed `gh-safe-repo` command, not for
+`./gh-safe-repo` in a checkout. `--completion`
 is deliberately left out of `--help` and out of the completion itself.
 
 For packagers: install the three files from `completions/` (in Homebrew,
@@ -134,6 +139,25 @@ For packagers: install the three files from `completions/` (in Homebrew,
 `fish_completion.install "completions/gh-safe-repo.fish"`), or generate them
 at build time with `generate_completions_from_executable(bin/"gh-safe-repo",
 shell_parameter_format: "--completion=")`.
+
+### Config file
+
+None is needed: every setting has a safe default. To change one, create
+`gh-safe-repo.ini`. The first of these that applies is used:
+
+1. `--config PATH`
+2. `./gh-safe-repo.ini`
+3. `$XDG_CONFIG_HOME/gh-safe-repo/gh-safe-repo.ini` (`~/.config` if unset)
+
+Only one file is read, and other names, such as `config.ini`, are ignored.
+
+Start from [`gh-safe-repo.ini.example`](gh-safe-repo.ini.example). Everything
+in it is commented out, so a plain copy sets nothing; uncomment only what you
+want to set, because `fix` and `audit` enforce every key you write, even over
+a value someone chose on the repo. `gh-safe-repo config` shows which file was
+loaded and the settings in effect, and `config --diff` the differences from the
+defaults: see [Show the settings in effect](#show-the-settings-in-effect). For
+the details, see [Configuration](#configuration).
 
 ## Quick start
 
@@ -1440,6 +1464,17 @@ signature; CI publishes the GitHub Release.
    `master` and tag a new patch version; with immutable releases on, never
    move a tag that already has a published release (GitHub refuses, and the
    tag name cannot be reused).
+
+5. Once the release is published, move the `stable` branch to it. The README's
+   install command and `uv tool upgrade` follow that branch, so users don't get
+   the release until this is done:
+
+   ```bash
+   git push origin 'vX.Y.Z^{commit}:refs/heads/stable'
+   ```
+
+   Never force it: a rejected push means the tag does not build on the release
+   `stable` points to. Skip this step for a release that is not marked Latest.
 
 Because assets are passed to `gh release create`, gh creates the release as a
 draft, uploads the files, and only then publishes it, which is the order

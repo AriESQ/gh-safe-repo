@@ -10,9 +10,9 @@ gh-safe-repo new <owner/repo>
 
 What it sets up depends on who can see the repo:
 
-- **Every repo:** locked-down Actions and immutable releases.
-- **Public repos:** also branch protection, immutable tags, Dependabot,
-  secret scanning with push protection, and private vulnerability reporting.
+- **Every repo:** locked-down Actions, immutable releases and Dependabot.
+- **Public repos:** also branch protection, immutable tags, secret scanning
+  with push protection, and private vulnerability reporting.
 
 New repos are private unless you pass `--public`. For private repos on a paid
 plan, see [GitHub plan limitations](#github-plan-limitations).
@@ -56,6 +56,7 @@ anything.
   are locked and the tag name can never be reused. See
   [Immutable releases](#immutable-releases) for how this changes cutting a
   release.
+- **Dependabot on.** Vulnerability alerts plus automatic fix PRs.
 - **Pre-flight secret scan.** When pushing existing code, the working tree
   and git history are scanned locally first.
 - **Opt-in extras.** Wiki, projects and issues are left alone unless you
@@ -66,7 +67,6 @@ anything.
 - **Branch protection.** PR required, one approving review, stale reviews
   dismissed, conversations resolved, no force pushes, no branch deletion.
 - **Immutable tags.** Release tags cannot be rewritten or deleted.
-- **Dependabot on.** Vulnerability alerts plus automatic fix PRs.
 - **Secret scanning with push protection.** Commits containing supported
   secrets are blocked.
 - **Private vulnerability reporting.** Researchers can reach you privately.
@@ -192,7 +192,7 @@ Configuring AriESQ/demo-repo...
 
 Planned Changes
 Type    Category           Setting                           Value / Note
-------  -----------------  --------------------------------  ----------------------------------------------------------------
+------  -----------------  --------------------------------  -----------------------------------------------------------------
 ADD     repo               repository                        AriESQ/demo-repo
 DELETE  file               readme                            README.md
 ADD     actions            enabled                           True
@@ -204,16 +204,16 @@ UPDATE  actions            sha_pinning_required              False → True
 ADD     actions            default_workflow_permissions      read
 ADD     actions            can_approve_pull_request_reviews  False
 SKIP    branch_protection  branch_protection                 Branch protection requires a public repo or paid GitHub plan
-SKIP    security           dependabot_alerts                 Requires a public repo or paid GitHub plan
-SKIP    security           secret_scanning                   Requires a public repo or paid GitHub plan
-SKIP    security           dependabot_security_updates       Requires a public repo or paid GitHub plan
-SKIP    security           private_vulnerability_reporting   Requires a public repo or paid GitHub plan
-SKIP    security           dependency_graph                  Requires a public repo or paid GitHub plan
-SKIP    security           secret_scanning_push_protection   Requires a public repo or paid GitHub plan
+ADD     security           dependabot_alerts                 True
+SKIP    security           secret_scanning                   Private repos need an organization with GitHub Secret Protection
+ADD     security           dependabot_security_updates       True
+SKIP    security           private_vulnerability_reporting   Only available for public repositories
+SKIP    security           dependency_graph                  Enabled with Dependabot alerts
+SKIP    security           secret_scanning_push_protection   Private repos need an organization with GitHub Secret Protection
 SKIP    tag_protection     tag_protection                    Tag protection rulesets require a public repo or paid GitHub plan
 ADD     releases           immutable_releases                True
 
-11 change(s) to apply, 8 skipped
+13 change(s) to apply, 6 skipped
 
 Dry run — no changes made.
 ```
@@ -221,10 +221,10 @@ Dry run — no changes made.
 Every Actions setting is written to a new repo, including ones shown as `ADD`
 that usually match what GitHub would have set anyway.
 
-The `SKIP` rows are what a private repo on a free plan looks like: the tool
-leaves those settings alone and says so. GitHub does offer Dependabot on these
-repos, and the tool does not turn it on yet. See [GitHub plan
-limitations](#github-plan-limitations).
+The `SKIP` rows are what a private repo on a free plan looks like: GitHub does
+not offer those settings there, and the tool says so. The dependency graph is
+the exception: it has no switch of its own and comes on with Dependabot
+alerts. See [GitHub plan limitations](#github-plan-limitations).
 
 **2. Apply.** Drop `--dry-run`. You see the same plan, then a confirmation
 prompt (`--yes` skips it).
@@ -875,17 +875,17 @@ turns immutability off.
 
 ### Security
 
-These apply to public repos. For private repos, see [GitHub plan
-limitations](#github-plan-limitations).
+| Feature | Repos | Behaviour |
+|---|---|---|
+| Dependabot alerts | Every repo | Enabled |
+| Dependabot security updates | Every repo | Enabled; opens PRs for vulnerable dependencies. Needs the alerts |
+| Dependency graph | Every repo | Comes on with Dependabot alerts; no setting of its own |
+| Secret scanning | Public | GitHub turns it on; `fix` turns it back on if it is off |
+| Push protection | Public | Enabled; blocks commits containing supported secrets |
+| Private vulnerability reporting | Public | Enabled |
 
-| Feature | On a public repo |
-|---|---|
-| Dependabot alerts | Enabled |
-| Dependabot security updates | Enabled; opens PRs for vulnerable dependencies |
-| Secret scanning | GitHub turns it on; `fix` turns it back on if it is off |
-| Push protection | Enabled; blocks commits containing supported secrets |
-| Private vulnerability reporting | Enabled |
-| Dependency graph | Turned on by enabling Dependabot alerts; no setting of its own |
+For private repos in an organization, see [GitHub plan
+limitations](#github-plan-limitations).
 
 ## Pushing code
 
@@ -1338,14 +1338,10 @@ Pro/Team column comes from GitHub's docs and has not been tested. Secret
 Protection is a paid add-on for organizations; a Pro account cannot get it for
 its own private repos.
 
-What the tool does differently today:
-
-- **Dependabot on free private repos is skipped** ([#131](https://github.com/AriESQ/gh-safe-repo/issues/131)).
-  Turn on Dependabot alerts and security updates yourself, in the repo's
-  settings under **Advanced Security**.
-- **Paid plans are usually not detected** ([#132](https://github.com/AriESQ/gh-safe-repo/issues/132)).
-  GitHub does not report the plan to a default `gh` login, so private repos
-  are treated as free and branch and tag protection are skipped.
+**Paid plans are usually not detected** ([#132](https://github.com/AriESQ/gh-safe-repo/issues/132)).
+GitHub does not report the plan to a default `gh` login, so private repos are
+treated as free: branch protection, tag protection, secret scanning and push
+protection are skipped.
 
 A setting the tool leaves alone appears as `SKIP` with a reason. The fork
 pull request approval setting is the exception: it has no row on a private

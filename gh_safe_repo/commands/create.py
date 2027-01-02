@@ -543,6 +543,7 @@ def run(args):
             is_paid_plan=is_paid_plan,
             branches=branches,
         ),
+        # Never org-owned: these commands create repos for the authenticated user.
         SecurityPlugin(
             client, owner, repo_name, config, is_public=is_public, is_paid_plan=is_paid_plan
         ),

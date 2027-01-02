@@ -159,7 +159,7 @@ Plan for YOUR_USERNAME/gsr-test-private-01:
   SKIP    SECURITY          ...                              ...
 ```
 
-> **Note on SECURITY rows:** Private repos show SKIP for every security row, with the reason "Requires a public repo or paid GitHub plan". For Dependabot this is a limit of the tool, not of GitHub (#131).
+> **Note on SECURITY rows:** Private repos show ADD for `dependabot_alerts` and `dependabot_security_updates`, and SKIP for the other security rows.
 >
 > **Note on BRANCH_PROTECTION:** Private repos show SKIP for branch protection. Expect this on a paid plan too: the default `gh` login does not reveal the plan (#132).
 
@@ -822,7 +822,7 @@ These tests verify the tool correctly detects GitHub plan level and gates featur
 
 > **Note:** `sha_pinning_required` is **not** plan-gated or visibility-gated. It appears as an ADD in every create plan.
 
-### 10.1 Free plan — private repo skips branch protection and security
+### 10.1 Free plan — private repo gets Dependabot only
 
 (Only relevant if you are on a free GitHub plan.)
 
@@ -830,8 +830,8 @@ These tests verify the tool correctly detects GitHub plan level and gates featur
 gh-safe-repo new YOUR_USERNAME/gsr-test-free-plan-private --dry-run
 ```
 
-**Expected plan:** BRANCH_PROTECTION and SECURITY rows show SKIP with reason text like:
-- "Requires a public repo or paid GitHub plan"
+**Expected plan:** SECURITY `dependabot_alerts` and `dependabot_security_updates` show ADD. The other SECURITY rows and BRANCH_PROTECTION show SKIP, with reasons like:
+- "Private repos need an organization with GitHub Secret Protection"
 - "Branch protection requires a public repo or paid GitHub plan"
 
 ### 10.2 Free plan — public repo gets branch protection and Dependabot
@@ -1128,5 +1128,5 @@ The manual test sections map naturally to E2E test cases. Key considerations:
 - **Two scanner configurations.** Test with trufflehog available and with
   `trufflehog_mode = off` to cover both the trufflehog and regex paths.
 - **Free vs. paid plan gating.** Most testers will be on free plans. Tests
-  should assert that free+private repos show SKIP for gated features, and
+  should assert that free+private repos show SKIP for gated features (not Dependabot), and
   free+public repos show ADD/UPDATE.

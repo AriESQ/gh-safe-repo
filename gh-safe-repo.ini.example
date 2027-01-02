@@ -119,11 +119,11 @@
 #prevent_tag_update = true
 
 [security]
-# Enable Dependabot vulnerability alerts. Also turns on the dependency graph.
-# GitHub offers this on every repo, but the tool skips free private repos (#131).
+# Enable Dependabot vulnerability alerts, on every repo. Also turns on the
+# dependency graph.
 #dependabot_alerts = true
 
-# Auto-open PRs to fix vulnerable dependencies (same limits as the alerts)
+# Auto-open PRs to fix vulnerable dependencies, on every repo. Needs the alerts.
 #dependabot_security_updates = true
 
 # Let security researchers report vulnerabilities privately (public repos only)

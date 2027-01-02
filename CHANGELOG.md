@@ -9,12 +9,25 @@ since the initial release.
 
 ## [Unreleased]
 
+### Changed
+- `new`, `push`, `copy` and `fix` now turn on Dependabot alerts and security
+  updates on private repos, on every plan. They were skipped on free private
+  repos although GitHub offers them. `audit` reports them as drift (exit `3`)
+  until they are on. To leave a repo alone, set `dependabot_alerts = false` and
+  `dependabot_security_updates = false` under `[security]` (#131).
+
 ### Fixed
-- The docs now say what applies to free public and free private repos. The
-  README claimed every protection for every repo, listed Dependabot as
-  unavailable on free private repos (GitHub offers it; the tool skips it, #131),
-  and described new repos as having write access for Actions. It also notes
-  that paid plans are usually not detected (#132).
+- Security `SKIP` reasons say what each setting needs, instead of "Requires a
+  public repo or paid GitHub plan" for all of them (#131).
+- Secret scanning and push protection are skipped on private repos owned by a
+  user, on every plan. GitHub offers them on private repos only to organizations
+  with Secret Protection (#131).
+- With `dependabot_alerts = false` and alerts off, security updates are now
+  skipped, because they need the alerts (#131).
+- The docs say what applies to free public and free private repos. The README
+  claimed every protection for every repo, and described new repos as having
+  write access for Actions. It also notes that paid plans are usually not
+  detected (#132).
 - `patterns_allowed` is documented with an example, and as working on private
   repos.
 

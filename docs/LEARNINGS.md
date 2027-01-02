@@ -1000,7 +1000,7 @@ them ("available for organization-owned and user-owned repositories"; "All
 repositories on GitHub"). `SecurityPlugin.plan()` SKIPs both on free+private
 with "Requires a public repo or paid GitHub plan", a premise carried over
 from Phase 4 (2026-02-22) that the 2026-03-02 research note already
-contradicted.
+contradicted. Fixed 2027-01-02 (#131): each security setting now has its own rule.
 
 **The dependency graph is switched by Dependabot alerts, nothing else.**
 `security_and_analysis` has no `dependency_graph` property in the spec, and

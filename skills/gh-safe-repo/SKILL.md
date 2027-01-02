@@ -272,15 +272,16 @@ What GitHub offers (the paid column is from GitHub's docs, not tested):
 | Private vulnerability reporting | ✅ | ❌ | ❌ |
 | Wiki (`has_wiki = true`) | ✅ | ❌ (GitHub ignores it) | ✅ |
 
-Two `SKIP`s are limits of this tool, not of GitHub. The printed reason
-("Requires a public repo or paid GitHub plan") does not say so:
+Some `SKIP`s are limits of this tool, not of GitHub: branch and tag protection on
+a private repo with a paid plan, and secret scanning in an organization with
+Secret Protection. The default `gh` login does not reveal the plan, so the tool assumes free. If
+the user says they pay, tell them the tool did not detect it.
 
-- **Dependabot on a free private repo.** Do not tell the user GitHub lacks it.
-  They can turn on Dependabot alerts and security updates in the repo's
-  settings, under Advanced Security.
-- **Branch and tag protection on a private repo with a paid plan.** The
-  default `gh` login does not reveal the plan, so the tool assumes free. If
-  the user says they pay, tell them the tool did not detect it.
+`security/dependency_graph` is always a `SKIP`, because it has no write of its
+own. `Enabled with Dependabot alerts` means it comes on with them; the graph
+itself is not read. `Needs Dependabot alerts, which are off` (also shown for
+`dependabot_security_updates`) means the config sets `dependabot_alerts =
+false`.
 
 `releases/immutable_releases` is never skipped by plan. Its only `SKIP` besides
 "already at desired value" is `Enforced by the repository owner's

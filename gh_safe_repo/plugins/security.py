@@ -2,18 +2,19 @@
 Security plugin — enables Dependabot alerts, secret scanning, push protection,
 private vulnerability reporting, and Dependabot security updates.
 
-Dependabot alerts: available for public repos on free plan; private repos need paid plan.
-Secret scanning: automatically enabled by GitHub for all public repos (no API call needed);
-    for private repos on paid plans, enabled via PATCH security_and_analysis.
-Push protection: blocks commits containing supported secrets.
-Private vulnerability reporting: lets security researchers report vulnerabilities privately;
-    public repos only, on every plan (SKIP for private repos, paid or not).
-Dependabot security updates: auto-opens PRs for vulnerable dependencies.
+Each setting has its own availability (#131); the evidence is in
+docs/2026-11-01_security-settings-availability.md:
+
+Dependabot alerts and security updates: every repo, every plan.
+Dependency graph: no write of its own. Enabling Dependabot alerts turns it on.
+Secret scanning and push protection: public repos (GitHub turns secret scanning
+    on by itself); private repos only in an organization with GitHub Secret
+    Protection. A user-owned private repo never gets them, Pro included.
+Private vulnerability reporting: public repos only, on every plan.
 
 Not available via REST API (UI-only or dependabot.yml):
     - Grouped security updates: configure via dependabot.yml groups with applies-to: security-updates
     - Automatic dependency submission: UI toggle only, no REST endpoint
-    - Dependency graph: auto-enabled for public repos; no writable REST API for private
 """
 
 import json
@@ -42,20 +43,27 @@ PUT_TOGGLE_SETTINGS = {
     "private_vulnerability_reporting": "private-vulnerability-reporting",
 }
 
-# Settings that are auto-enabled for public repos (no API call needed)
-AUTO_PUBLIC_SETTINGS = {
-    "dependency_graph",
-}
+NEEDS_SECRET_PROTECTION = "Private repos need an organization with GitHub Secret Protection"
 
 
 class SecurityPlugin(BasePlugin):
     section = "security"
     github_defaults = GITHUB_DEFAULTS
 
-    def __init__(self, client, owner, repo, config, is_public=False, is_paid_plan=False):
+    def __init__(
+        self,
+        client,
+        owner,
+        repo,
+        config,
+        is_public=False,
+        is_paid_plan=False,
+        is_org_owned=False,
+    ):
         super().__init__(client, owner, repo, config)
         self.is_public = is_public
         self.is_paid_plan = is_paid_plan
+        self.is_org_owned = is_org_owned
 
     def _is_enabled(self, suffix, strict=False):
         """Check a toggle endpoint: 2xx = enabled, 404 = disabled.
@@ -111,12 +119,10 @@ class SecurityPlugin(BasePlugin):
         if self.is_public:
             # GitHub turns secret scanning on for public repos, but an admin
             # can turn it off, and GET /repos then says "disabled" (#94).
-            # Only a missing key falls back to GitHub's default. The
-            # dependency graph has no read endpoint, so it stays assumed.
+            # Only a missing key falls back to GitHub's default.
             result["secret_scanning"] = (
                 ss.get("status") == "enabled" if isinstance(ss, dict) else True
             )
-            result["dependency_graph"] = True
         else:
             result["secret_scanning"] = (ss or {}).get("status") == "enabled"
 
@@ -130,43 +136,23 @@ class SecurityPlugin(BasePlugin):
         plan = Plan()
         is_audit = current_state is not None
 
-        if not self.is_public and not self.is_paid_plan:
-            for key in [
-                "dependabot_alerts",
-                "secret_scanning",
-                "dependabot_security_updates",
-                "private_vulnerability_reporting",
-                "dependency_graph",
-                "secret_scanning_push_protection",
-            ]:
-                plan.add(
-                    Change(
-                        type=ChangeType.SKIP,
-                        category=ChangeCategory.SECURITY,
-                        key=key,
-                        reason="Requires a public repo or paid GitHub plan",
-                    )
-                )
-            return plan
+        # Dependabot alerts come first: security updates and the dependency
+        # graph depend on them.
+        self._plan_toggle(plan, is_audit, current_state, key="dependabot_alerts")
 
-        # Dependabot alerts
-        self._plan_toggle(
-            plan,
-            is_audit,
-            current_state,
-            key="dependabot_alerts",
+        alerts_on = self.config.getbool("security", "dependabot_alerts", fallback=True) or (
+            is_audit and current_state.get("dependabot_alerts", False)
         )
+
+        has_secret_scanning = self.is_public or (self.is_org_owned and self.is_paid_plan)
 
         # Secret scanning: on by default for public repos, so only an audit
         # that reads it as off proposes anything there.
-        if self.is_public and not (is_audit and not current_state.get("secret_scanning", True)):
-            plan.add(
-                Change(
-                    type=ChangeType.SKIP,
-                    category=ChangeCategory.SECURITY,
-                    key="secret_scanning",
-                    reason="Automatically enabled for public repositories by GitHub",
-                )
+        if not has_secret_scanning:
+            self._skip(plan, "secret_scanning", NEEDS_SECRET_PROTECTION)
+        elif self.is_public and not (is_audit and not current_state.get("secret_scanning", True)):
+            self._skip(
+                plan, "secret_scanning", "Automatically enabled for public repositories by GitHub"
             )
         else:
             self._plan_toggle(
@@ -177,58 +163,43 @@ class SecurityPlugin(BasePlugin):
                 always_enable=True,
             )
 
-        # Dependabot security updates (PUT toggle)
-        self._plan_toggle(
-            plan,
-            is_audit,
-            current_state,
-            key="dependabot_security_updates",
-        )
-
-        # Private vulnerability reporting (PUT toggle): public repos only, on
-        # every plan; a paid plan does not unlock it for private repos.
-        if self.is_public:
-            self._plan_toggle(
-                plan,
-                is_audit,
-                current_state,
-                key="private_vulnerability_reporting",
-            )
+        if alerts_on:
+            self._plan_toggle(plan, is_audit, current_state, key="dependabot_security_updates")
         else:
-            plan.add(
-                Change(
-                    type=ChangeType.SKIP,
-                    category=ChangeCategory.SECURITY,
-                    key="private_vulnerability_reporting",
-                    reason="Only available for public repositories",
-                )
+            self._skip(
+                plan, "dependabot_security_updates", "Needs Dependabot alerts, which are off"
             )
+
+        if self.is_public:
+            self._plan_toggle(plan, is_audit, current_state, key="private_vulnerability_reporting")
+        else:
+            self._skip(
+                plan, "private_vulnerability_reporting", "Only available for public repositories"
+            )
+
+        self._skip(
+            plan,
+            "dependency_graph",
+            (
+                "Enabled with Dependabot alerts"
+                if alerts_on
+                else "Needs Dependabot alerts, which are off"
+            ),
+        )
 
         # security_and_analysis settings (push protection)
         for key in SECURITY_ANALYSIS_SETTINGS:
-            self._plan_toggle(plan, is_audit, current_state, key=key)
-
-        # Dependency graph: auto for public, no writable API for private
-        if self.is_public:
-            plan.add(
-                Change(
-                    type=ChangeType.SKIP,
-                    category=ChangeCategory.SECURITY,
-                    key="dependency_graph",
-                    reason="Automatically enabled for public repositories by GitHub",
-                )
-            )
-        else:
-            plan.add(
-                Change(
-                    type=ChangeType.SKIP,
-                    category=ChangeCategory.SECURITY,
-                    key="dependency_graph",
-                    reason="No REST API available; enable via repository settings UI",
-                )
-            )
+            if has_secret_scanning:
+                self._plan_toggle(plan, is_audit, current_state, key=key)
+            else:
+                self._skip(plan, key, NEEDS_SECRET_PROTECTION)
 
         return plan
+
+    def _skip(self, plan, key, reason):
+        plan.add(
+            Change(type=ChangeType.SKIP, category=ChangeCategory.SECURITY, key=key, reason=reason)
+        )
 
     def _plan_toggle(self, plan, is_audit, current_state, key, always_enable=False):
         """Helper to plan an enable/disable toggle setting."""

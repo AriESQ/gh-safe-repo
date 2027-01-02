@@ -261,6 +261,7 @@ def run(args, audit=False):
         sys.exit(1)
 
     is_public = not repo_data.get("private", True)
+    is_org_owned = repo_data.get("owner", {}).get("type") == "Organization"
     audit_default_branch = repo_data.get("default_branch")
 
     audit_branches = [audit_default_branch] if audit_default_branch else _resolve_branches(config)
@@ -286,6 +287,7 @@ def run(args, audit=False):
             config,
             is_public=is_public,
             is_paid_plan=is_paid_plan,
+            is_org_owned=is_org_owned,
         ),
         TagProtectionPlugin(
             client,

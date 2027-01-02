@@ -254,6 +254,24 @@ heading; with `--repo`, a `**Full changelog**` compare link from the previous
 version section is appended. Tested by `tests/test_release_notes.py`, which
 also runs it on the real `CHANGELOG.md`.
 
+## release.sh
+
+Runs a release from a reviewed release PR: merges it, tags the merge commit,
+waits for `.github/workflows/release.yml` to publish, then moves the `stable`
+branch. See [Releasing](../README.md#releasing) for the whole process.
+
+```bash
+tools/release.sh 196 0.16.3            # PR number, version
+tools/release.sh --admin 196 0.16.3    # skip the required review
+```
+
+Needs `uv`, `gh` (it uses the active login) and push access through your own git
+credentials. It stops before merging if the PR does not target `master`, does
+not set that version, or fails the `release_notes.py` checks, and moves `stable` only after the release is published
+and checked. It never changes the working tree or the checked-out branch.
+Finished steps are skipped, so it is safe to run again after a failure. On a
+terminal it offers to retry a git step that fails.
+
 ## api_drift
 
 Tracks where GitHub's published REST description (the OpenAPI files in

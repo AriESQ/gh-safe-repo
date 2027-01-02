@@ -45,7 +45,9 @@
 # "Allow or block specified actions and reusable workflows": comma-separated,
 # wildcards allowed, ! prefix to block.
 # Entire organization or repository: octo-org/*, octo-org/octo-repo/*
-# Example: myorg/*, actions/setup-node@*
+# Needed for any action that is not from GitHub or a verified creator. Works on
+# private repos too. Include the @ part: owner/action alone matches nothing.
+# Example: zizmorcore/zizmor-action@*
 #patterns_allowed =
 
 # "Workflow permissions": the default permissions of GITHUB_TOKEN. Read-only by default.
@@ -59,7 +61,8 @@
 # "Require actions to be pinned to a full-length commit SHA"
 #sha_pinning_required = true
 
-# "Approval for running fork pull request workflows from contributors":
+# "Approval for running fork pull request workflows from contributors"
+# (public repos only):
 #   first_time_contributors_new_to_github
 #       "Require approval for first-time contributors who are new to GitHub"
 #   first_time_contributors
@@ -69,7 +72,8 @@
 #fork_pr_approval_policy = all_external_contributors
 
 [branch_protection]
-# Only applied to public repos (free plan) or any repo on a paid plan.
+# On a free plan, applied to public repos only. Paid plans are usually not
+# detected (#132), so expect private repos to be skipped there too.
 # Branch(es) to protect — comma-separated. The tool auto-detects your default
 # branch at runtime; this is only used as a fallback when detection is unavailable.
 #protected_branches = master, main
@@ -104,7 +108,7 @@
 
 [tag_protection]
 # Immutable tags via Rulesets API.
-# Only works on public repos or paid GitHub plans (same restriction as branch protection).
+# Same plan limits as branch protection.
 # Glob pattern(s) for tags to protect — comma-separated.
 #protected_tags = *
 
@@ -115,22 +119,23 @@
 #prevent_tag_update = true
 
 [security]
-# Enable Dependabot vulnerability alerts (public repos only on free plan)
+# Enable Dependabot vulnerability alerts. Also turns on the dependency graph.
+# GitHub offers this on every repo, but the tool skips free private repos (#131).
 #dependabot_alerts = true
 
-# Auto-open PRs to fix vulnerable dependencies
+# Auto-open PRs to fix vulnerable dependencies (same limits as the alerts)
 #dependabot_security_updates = true
 
-# Let security researchers report vulnerabilities privately
+# Let security researchers report vulnerabilities privately (public repos only)
 #private_vulnerability_reporting = true
 
-# Block commits that contain supported secrets
+# Block commits that contain supported secrets (public repos; private repos need
+# an organization with GitHub Secret Protection)
 #secret_scanning_push_protection = true
 
 # Note: The following features have no REST API and must be configured via UI or dependabot.yml:
 #   - Grouped security updates: use dependabot.yml groups with applies-to: security-updates
 #   - Automatic dependency submission: enable via repository settings UI
-#   - Dependency graph: automatic for public repos; enable via UI for private repos
 
 [releases]
 # Immutable releases: once a release is published, its assets cannot be

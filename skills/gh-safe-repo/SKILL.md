@@ -167,7 +167,10 @@ though the run would succeed:
   `actions_blocked`: GitHub runs them only under `allowed_actions = all`.)
 - An allow pattern must include an `@` part to match anything:
   `owner/action@*`, not `owner/action`. When suggesting a
-  `patterns_allowed` entry, always write the `@*` form.
+  `patterns_allowed` entry, always write the `@*` form. Any action that is
+  not from GitHub or a verified creator needs one, for example
+  `zizmorcore/zizmor-action@*`; without it the workflow ends in
+  `startup_failure`.
 - `actions_scan_skipped`: the workflows were not checked (`reason`: `copy
   --dry-run` makes no API calls, or the read failed). For `copy`, the real
   run checks them before its prompt.
@@ -255,14 +258,29 @@ is unchanged, but "no findings" then says little: tell the user.
 Most `SKIP` rows mean the feature does not exist on the user's plan/visibility
 combination. Explain them; never loop trying to force them.
 
+What GitHub offers (the paid column is from GitHub's docs, not tested):
+
 | Feature | Free + public | Free + private | Paid + private |
 |---|:--:|:--:|:--:|
+| Actions settings, including `patterns_allowed` | ✅ | ✅ | ✅ |
+| `fork_pr_approval_policy` (no row at all on private repos) | ✅ | ❌ | ❌ |
+| Immutable releases (`releases/immutable_releases`) | ✅ | ✅ (confirmed live 2026-11-26) | ✅ |
+| Dependabot alerts + security updates | ✅ | ✅ | ✅ |
 | Branch protection / rulesets | ✅ | ❌ | ✅ |
 | Tag protection | ✅ | ❌ | ✅ |
-| Dependabot alerts + security updates | ✅ | ❌ | ✅ |
-| Secret scanning + push protection | ✅ | ❌ | ✅ |
-| Private vulnerability reporting | ✅ | ❌ | ❌ (public only) |
-| Immutable releases (`releases/immutable_releases`) | ✅ | ✅ (confirmed live 2026-11-26) | ✅ |
+| Secret scanning + push protection | ✅ | ❌ | organizations with Secret Protection only |
+| Private vulnerability reporting | ✅ | ❌ | ❌ |
+| Wiki (`has_wiki = true`) | ✅ | ❌ (GitHub ignores it) | ✅ |
+
+Two `SKIP`s are limits of this tool, not of GitHub. The printed reason
+("Requires a public repo or paid GitHub plan") does not say so:
+
+- **Dependabot on a free private repo.** Do not tell the user GitHub lacks it.
+  They can turn on Dependabot alerts and security updates in the repo's
+  settings, under Advanced Security.
+- **Branch and tag protection on a private repo with a paid plan.** The
+  default `gh` login does not reveal the plan, so the tool assumes free. If
+  the user says they pay, tell them the tool did not detect it.
 
 `releases/immutable_releases` is never skipped by plan. Its only `SKIP` besides
 "already at desired value" is `Enforced by the repository owner's

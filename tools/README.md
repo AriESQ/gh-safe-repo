@@ -292,8 +292,8 @@ calls (#27). Stdlib only. Not part of the installed CLI.
 - `api_drift/api_drift.py` reads both.
 
 ```bash
-# The spec file gh-safe-repo talks to (gh sends no X-GitHub-Api-Version,
-# so GitHub answers as 2022-11-28):
+# The spec file gh-safe-repo talks to (gh sends
+# X-GitHub-Api-Version: 2022-11-28):
 curl -fsSL -o /tmp/spec.json \
   https://raw.githubusercontent.com/github/rest-api-description/main/descriptions/api.github.com/api.github.com.2022-11-28.json
 

@@ -9,6 +9,15 @@ since the initial release.
 
 ## [Unreleased]
 
+### Fixed
+- The docs now say what applies to free public and free private repos. The
+  README claimed every protection for every repo, listed Dependabot as
+  unavailable on free private repos (GitHub offers it; the tool skips it, #131),
+  and described new repos as having write access for Actions. It also notes
+  that paid plans are usually not detected (#132).
+- `patterns_allowed` is documented with an example, and as working on private
+  repos.
+
 ## [0.17.0] - 2027-01-02
 
 ### Fixed

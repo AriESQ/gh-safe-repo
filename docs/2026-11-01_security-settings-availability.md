@@ -328,6 +328,22 @@ on. Don't follow the hint.
   check will need a new scratch private repo.
 - [ ] Every organization row in section 7. No org account has been probed.
 
+### Added 2027-01-02
+
+From live checks on free private repos on 2026-12-30 and 2026-12-31 (#206),
+and a newer copy of GitHub's docs (`4810584fb4`, 2026-12-23):
+
+| Item | Result |
+|---|---|
+| Dependabot alerts, security updates | 204 and read back on, as in section 2; real alerts arrived |
+| Dependency graph, repo created private | SBOM 404 with alerts off; listed the dependencies after the alerts `PUT` |
+| Dependency graph, public repos | the docs now say "Not enabled by default" (`dependency-graph.md`), not "on by default" as quoted in 2.3. Not checked live; `plugins/security.py` still assumes it is on |
+| `patterns_allowed` | enforced on a private repo, although the spec says "only applies to public repositories" |
+| `has_wiki: true` | accepted and ignored; reads back `false`. The docs limit private wikis to paid plans (`wikis.md`) |
+| Push protection | 200 and ignored again |
+| Fork PR approval policy | 422 "not allowed for private repositories" |
+| Rulesets on Pro | the API says "Upgrade to GitHub Pro"; the web UI says a GitHub Team organization is needed. The docs agree with the API. Not tested |
+
 ---
 
 ## 7. Organization-owned repositories

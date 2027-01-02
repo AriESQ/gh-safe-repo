@@ -8,11 +8,17 @@ Create GitHub repositories with safe defaults applied, in one command.
 gh-safe-repo new <owner/repo>
 ```
 
-Branch protection, immutable tags and releases, locked-down Actions,
-Dependabot, secret scanning with push protection, and private vulnerability
-reporting are all configured before you push your first commit. The same tool audits and fixes
-repos you already have, and scans local code for secrets before it leaves
-your machine.
+What it sets up depends on who can see the repo:
+
+- **Every repo:** locked-down Actions and immutable releases.
+- **Public repos:** also branch protection, immutable tags, Dependabot,
+  secret scanning with push protection, and private vulnerability reporting.
+
+New repos are private unless you pass `--public`. For private repos on a paid
+plan, see [GitHub plan limitations](#github-plan-limitations).
+
+The same tool audits and fixes repos you already have, and scans local code
+for secrets before you publish it.
 
 > **Status:** the core workflow is stable and verified end to end, but the
 > CLI is still being polished. Expect occasional breaking changes before 1.0.
@@ -36,32 +42,48 @@ your machine.
 
 ## What you get
 
-GitHub's defaults favour discoverability over safety: a new repo has no
-branch protection, no Dependabot, and Actions that can write to the repo and
-approve their own pull requests. `gh-safe-repo` changes that, and shows you
-the plan before it touches anything:
+A new GitHub repo has no branch protection and no Dependabot alerts, and its
+workflows can run any action from anyone, without pinning it to a commit.
+`gh-safe-repo` shows you a plan of what it will change before it touches
+anything.
+
+**Every repo**
 
 - **Private by default.** Pass `--public` to make it public.
-- **Branch protection.** PR required, one approving review, stale reviews
-  dismissed, conversations resolved, no force pushes, no branch deletion.
-- **Immutable tags.** Release tags cannot be rewritten or deleted.
+- **Actions locked down.** Read-only token, no self-approving PRs, SHA-pinned
+  actions, GitHub-owned and verified creators only.
 - **Immutable releases.** Once a release is published, its assets and tag
   are locked and the tag name can never be reused. See
   [Immutable releases](#immutable-releases) for how this changes cutting a
   release.
-- **Actions locked down.** Read-only token, no self-approving PRs, SHA-pinned
-  actions, GitHub-owned and verified creators only.
-- **Dependabot on.** Vulnerability alerts plus automatic fix PRs.
-- **Secret scanning with push protection.** Commits containing supported
-  secrets are blocked.
-- **Private vulnerability reporting.** Researchers can reach you privately.
 - **Pre-flight secret scan.** When pushing existing code, the working tree
   and git history are scanned locally first.
 - **Opt-in extras.** Wiki, projects and issues are left alone unless you
   manage them in config.
 
+**Public repos**
+
+- **Branch protection.** PR required, one approving review, stale reviews
+  dismissed, conversations resolved, no force pushes, no branch deletion.
+- **Immutable tags.** Release tags cannot be rewritten or deleted.
+- **Dependabot on.** Vulnerability alerts plus automatic fix PRs.
+- **Secret scanning with push protection.** Commits containing supported
+  secrets are blocked.
+- **Private vulnerability reporting.** Researchers can reach you privately.
+
 Every setting is configurable. See [Safe defaults](#safe-defaults) for the
 exact values and [Configuration](#configuration) for how to change them.
+
+### What it does not set up
+
+`gh-safe-repo` changes settings on GitHub. It does not add files to your
+repo, so these are yours to add:
+
+- `.github/dependabot.yml`, which turns on Dependabot **version** updates.
+  Alerts and security updates are settings and need no file.
+- Workflows, including checks such as zizmor and CodeQL. An action that is
+  not from GitHub or a verified creator also needs an
+  [allow pattern](#allowing-other-actions).
 
 ## Install
 
@@ -199,9 +221,10 @@ Dry run — no changes made.
 Every Actions setting is written to a new repo, including ones shown as `ADD`
 that usually match what GitHub would have set anyway.
 
-The `SKIP` rows are what a private repo on a free plan looks like. Those
-features need a public repo or a paid plan, and the tool says so rather than
-failing silently. See [GitHub plan limitations](#github-plan-limitations).
+The `SKIP` rows are what a private repo on a free plan looks like: the tool
+leaves those settings alone and says so. GitHub does offer Dependabot on these
+repos, and the tool does not turn it on yet. See [GitHub plan
+limitations](#github-plan-limitations).
 
 **2. Apply.** Drop `--dry-run`. You see the same plan, then a confirmation
 prompt (`--yes` skips it).
@@ -748,7 +771,7 @@ declines (exit `0`).
 | Setting | GitHub default | Safe default | Notes |
 |---|---|---|---|
 | Visibility | Public | **Private** | `--public` to override |
-| Wiki, projects, issues | Enabled | Not managed | Opt in with `has_wiki = false` etc. in `[repo]` |
+| Wiki, projects, issues | Enabled | Not managed | Opt in with `has_wiki = false` etc. in `[repo]`. Free private repos have no wiki, and GitHub ignores `has_wiki = true` there |
 | Delete branch on merge | Off | Off | `delete_branch_on_merge = true` for auto-cleanup |
 | Merge commit / squash / rebase | On | On | At least one must stay on; GitHub rejects all-off |
 
@@ -760,13 +783,31 @@ declines (exit `0`).
 | Workflow permissions | Read repository contents and packages permissions | **Read repository contents and packages permissions** |
 | Allow GitHub Actions to create and approve pull requests | No | **No** |
 | Require actions to be pinned to a full-length commit SHA | No | **Yes** |
-| Approval for running fork pull request workflows from contributors | Require approval for first-time contributors | **Require approval for all external contributors** |
+| Approval for running fork pull request workflows from contributors (public repos only) | Require approval for first-time contributors | **Require approval for all external contributors** |
 
 GitHub defaults are those of a new repository in a personal account. A repository in an organization inherits the organization's settings.
 
+#### Allowing other actions
+
+With these defaults, an action runs only if it is from GitHub, a verified
+creator or your own account. To allow any other action, add an allow pattern for it. For example,
+zizmor's action needs one:
+
+```ini
+[actions]
+patterns_allowed = zizmorcore/zizmor-action@*
+```
+
+This works on public and private repos, including private repos on a free
+plan. Without the pattern the whole workflow fails to start
+(`startup_failure`), not only the step that uses the action. The `@*` is
+required. The action must still be pinned to a full-length commit SHA in the
+workflow.
+
 ### Branch protection
 
-Public repos on any plan, or any repo on a paid plan.
+Public repos. For private repos, see [GitHub plan
+limitations](#github-plan-limitations).
 
 | Rule | Value |
 |---|---|
@@ -799,7 +840,8 @@ classic protection on each branch so the two do not stack.
 
 ### Tag protection
 
-Public repos on any plan, or any repo on a paid plan. A ruleset targeting
+Public repos. For private repos, see [GitHub plan
+limitations](#github-plan-limitations). A ruleset targeting
 `*` (configurable via `protected_tags`) enables **restrict updates** and
 **restrict deletions**, so tags cannot be force-pushed or deleted. Repo
 admins are on the bypass list, matching `enforce_admins = false`.
@@ -833,14 +875,17 @@ turns immutability off.
 
 ### Security
 
-| Feature | Behaviour |
+These apply to public repos. For private repos, see [GitHub plan
+limitations](#github-plan-limitations).
+
+| Feature | On a public repo |
 |---|---|
 | Dependabot alerts | Enabled |
 | Dependabot security updates | Enabled; opens PRs for vulnerable dependencies |
-| Secret scanning | Automatic on public repos; enabled on private paid-plan repos |
+| Secret scanning | GitHub turns it on; `fix` turns it back on if it is off |
 | Push protection | Enabled; blocks commits containing supported secrets |
 | Private vulnerability reporting | Enabled |
-| Dependency graph | Automatic on public repos; private repos need the UI (no REST API) |
+| Dependency graph | Turned on by enabling Dependabot alerts; no setting of its own |
 
 ## Pushing code
 
@@ -1211,7 +1256,7 @@ Abridged. Each setting shows its default; uncomment one to set it:
 # only when selected
 #github_owned_allowed = true
 #verified_allowed = true
-# patterns_allowed = myorg/*
+# patterns_allowed = zizmorcore/zizmor-action@*
 # read | write
 #default_workflow_permissions = read
 #can_approve_pull_request_reviews = false
@@ -1271,20 +1316,40 @@ Abridged. Each setting shows its default; uncomment one to set it:
 
 ## GitHub plan limitations
 
+What GitHub offers:
+
 | Feature | Free + Public | Free + Private | Pro/Team + Private |
 |---|:---:|:---:|:---:|
+| Actions settings (except the row below) | Yes | Yes | Yes |
+| Approval for fork pull request workflows | Yes | No | No |
+| Immutable releases | Yes | Yes | Yes |
+| Dependabot alerts | Yes | Yes | Yes |
+| Dependabot security updates | Yes | Yes | Yes |
+| Dependency graph (turned on by Dependabot alerts) | Yes | Yes | Yes |
 | Branch protection / Rulesets | Yes | No | Yes |
 | Tag protection (Rulesets) | Yes | No | Yes |
-| Dependabot alerts | Yes | No | Yes |
-| Dependabot security updates | Yes | No | Yes |
-| Secret scanning | Auto | No | Yes |
-| Push protection | Yes | No | Yes |
-| Private vulnerability reporting | Yes | No | No (public repos only) |
-| Dependency graph | Auto | No | Yes |
-| Immutable releases | Yes | Yes | Yes |
+| Secret scanning | Auto | No | Team with Secret Protection |
+| Push protection | Yes | No | Team with Secret Protection |
+| Private vulnerability reporting | Yes | No | No |
+| Wiki | Yes | No | Yes |
 
-Plan level and visibility are detected at runtime. Unavailable features
-appear as `SKIP` with a reason; nothing fails silently.
+The Free + Private column was checked on live repos in December 2026. The
+Pro/Team column comes from GitHub's docs and has not been tested. Secret
+Protection is a paid add-on for organizations; a Pro account cannot get it for
+its own private repos.
+
+What the tool does differently today:
+
+- **Dependabot on free private repos is skipped** ([#131](https://github.com/AriESQ/gh-safe-repo/issues/131)).
+  Turn on Dependabot alerts and security updates yourself, in the repo's
+  settings under **Advanced Security**.
+- **Paid plans are usually not detected** ([#132](https://github.com/AriESQ/gh-safe-repo/issues/132)).
+  GitHub does not report the plan to a default `gh` login, so private repos
+  are treated as free and branch and tag protection are skipped.
+
+A setting the tool leaves alone appears as `SKIP` with a reason. The fork
+pull request approval setting is the exception: it has no row on a private
+repo.
 
 GitHub's docs list immutable releases for every plan, so they are never
 skipped by plan. Free + private was confirmed on a live repo on 2026-11-26.
